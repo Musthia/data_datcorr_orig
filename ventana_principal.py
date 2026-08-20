@@ -64,7 +64,9 @@ from ui.styles import (
     style_combobox_dark,
 )
 
-from utils import obtener_ruta_bases
+from ui.theme import aplicar_tema_dark
+
+from utils import obtener_ruta_bases, ruta_recurso
 
 # =========================
 # Librerías estándar
@@ -111,6 +113,9 @@ class VentanaPrincipal(QMainWindow):
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)
 
+        # Tema negro
+        aplicar_tema_dark(self)
+
         self.base_actual = None  # 👈 CLAVE
 
         self.ui.entry_consultar.textChanged.connect(self.actualizar_resaltado)
@@ -146,7 +151,7 @@ class VentanaPrincipal(QMainWindow):
         }
         
         # Ícono de la ventana
-        self.setWindowIcon(QIcon("img/datcorr.ico"))
+        self.setWindowIcon(QIcon(ruta_recurso("img/datcorr.ico")))
 
         # Asegurar que exista central widget si el UI no lo define
         if not self.centralWidget():
@@ -174,9 +179,7 @@ class VentanaPrincipal(QMainWindow):
         self.ruta_aplicaciones = os.path.join(os.getcwd(), "aplicaciones")
         self.launcher_data = self.cargar_launcher_data()
 
-        self.ui.pushButton_aplicaciones.clicked.connect(
-            self.mostrar_launcher
-        )
+        
 
         self.ui.tabwidget_resultados_consulta.setTabsClosable(True)
         self.ui.tabwidget_resultados_consulta.tabCloseRequested.connect(
@@ -197,7 +200,7 @@ class VentanaPrincipal(QMainWindow):
         self.pushButton_backups.setToolTip(
             "Realizar y programar respaldos de las bases de datos"
         )
-        self.ui.gridLayout_2.addWidget(self.pushButton_backups, 8, 3, 1, 1)
+        self.ui.gridLayout_2.addWidget(self.pushButton_backups, 8, 2, 1, 1)
         self.pushButton_backups.clicked.connect(self.abrir_dialogo_backups)
 
     def abrir_dialogo_backups(self):
@@ -782,7 +785,7 @@ class VentanaPrincipal(QMainWindow):
 
             contenedor.setStyleSheet("""
                 QWidget {
-                    background-color: #80ccff;   /* elegí el color */
+                    background-color: #0d0d0d;   /* superficie oscura */
                 }
             """)
 
@@ -815,18 +818,18 @@ class VentanaPrincipal(QMainWindow):
 
             tree.setStyleSheet("""
             QHeaderView::section {
-                background-color: #cfcfcf;
-                color: #000020;
+                background-color: #1a1a1a;
+                color: #ffffff;
                 padding: 4px;
-                border: 1px solid #d7d7d7;
+                border: 1px solid #2a2a2a;
                 font-weight: bold;
             }
             QHeaderView::section:hover {
-                background-color: #debef1;
+                background-color: #2a2a2a;
             }
 
             QHeaderView::section:checked {
-                background-color: #aedfff;
+                background-color: #1f3a4d;
             }
             """)            
 
@@ -1009,7 +1012,7 @@ class VentanaEdicionRegistro(QDialog):
         super().__init__(parent)
 
         # Ícono de la ventana
-        self.setWindowIcon(QIcon("img/datcorr.ico"))
+        self.setWindowIcon(QIcon(ruta_recurso("img/datcorr.ico")))
 
         # Tamaño fijo exacto
         self.resize(550, 500)
@@ -1189,6 +1192,8 @@ class ResaltadoCoincidenciaDelegate(QStyledItemDelegate):
 # ----------------------------
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    from ui.theme import aplicar_tema_app
+    aplicar_tema_app(app)
     ventana = VentanaPrincipal()
     ventana.show()
     sys.exit(app.exec())

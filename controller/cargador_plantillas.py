@@ -3,6 +3,8 @@
 import importlib
 from PySide6.QtWidgets import QMessageBox
 
+from ui.theme import aplicar_tema_dark
+
 
 def cargar_plantilla(nombre_base, tabwidget, parent=None):
     modulo_nombre = f"ui.plantilla_{nombre_base}"
@@ -39,6 +41,9 @@ def cargar_plantilla(nombre_base, tabwidget, parent=None):
         base_actual=nombre_base,
         parent=parent
     )
+
+    # Aplicar tema negro (sobrescribe estilos inline claros del .ui)
+    aplicar_tema_dark(widget)
 
     widget.setProperty("base_nombre", nombre_base)
 

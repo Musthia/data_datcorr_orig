@@ -3,7 +3,7 @@
 ################################################################################
 ## Form generated from reading UI file 'AplicacionPrincipal.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.10.1
+## Created by: Qt User Interface Compiler version 6.11.2
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
@@ -305,6 +305,33 @@ class Ui_MainWindow(object):
 
         self.gridLayout.addWidget(self.line_2, 1, 0, 1, 1)
 
+        self.pushButton_carga_datos = QPushButton(self.frame)
+        self.pushButton_carga_datos.setObjectName(u"pushButton_carga_datos")
+        self.pushButton_carga_datos.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.pushButton_carga_datos.setStyleSheet(u"QPushButton {\n"
+"    background-color: #455a50;\n"
+"    color: #ecf0f1;\n"
+"    border: 1px solid #1a252f;\n"
+" \n"
+"    padding: 6px 12px;\n"
+"    font-weight: bold;\n"
+"    font-size: 11px;\n"
+"}\n"
+"QPushButton:hover {\n"
+"    background-color: #546e7a;     /* tono m\u00e1s claro al pasar el mouse */\n"
+"}\n"
+"QPushButton:pressed {\n"
+"    background-color: #2e4053;     /* m\u00e1s oscuro al presionar */\n"
+"    border: 2px solid #1a252f;\n"
+"}\n"
+"QPushButton:disabled {\n"
+"    background-color: #a7b0b5;\n"
+"    color: #dfe4e8;\n"
+"    border: 1px solid #95a5a6;\n"
+"}")
+
+        self.gridLayout.addWidget(self.pushButton_carga_datos, 2, 0, 1, 1)
+
         self.pushButton_consulta_bases = QPushButton(self.frame)
         self.pushButton_consulta_bases.setObjectName(u"pushButton_consulta_bases")
         self.pushButton_consulta_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
@@ -332,32 +359,16 @@ class Ui_MainWindow(object):
 
         self.gridLayout.addWidget(self.pushButton_consulta_bases, 0, 0, 1, 1)
 
-        self.pushButton_carga_datos = QPushButton(self.frame)
-        self.pushButton_carga_datos.setObjectName(u"pushButton_carga_datos")
-        self.pushButton_carga_datos.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.pushButton_carga_datos.setStyleSheet(u"QPushButton {\n"
-"    background-color: #455a50;\n"
-"    color: #ecf0f1;\n"
-"    border: 1px solid #1a252f;\n"
-" \n"
-"    padding: 6px 12px;\n"
-"    font-weight: bold;\n"
-"    font-size: 11px;\n"
-"}\n"
-"QPushButton:hover {\n"
-"    background-color: #546e7a;     /* tono m\u00e1s claro al pasar el mouse */\n"
-"}\n"
-"QPushButton:pressed {\n"
-"    background-color: #2e4053;     /* m\u00e1s oscuro al presionar */\n"
-"    border: 2px solid #1a252f;\n"
-"}\n"
-"QPushButton:disabled {\n"
-"    background-color: #a7b0b5;\n"
-"    color: #dfe4e8;\n"
-"    border: 1px solid #95a5a6;\n"
-"}")
+        self.line_4 = QFrame(self.frame)
+        self.line_4.setObjectName(u"line_4")
+        sizePolicy2.setHeightForWidth(self.line_4.sizePolicy().hasHeightForWidth())
+        self.line_4.setSizePolicy(sizePolicy2)
+        self.line_4.setMinimumSize(QSize(0, 10))
+        self.line_4.setLineWidth(100)
+        self.line_4.setFrameShape(QFrame.Shape.HLine)
+        self.line_4.setFrameShadow(QFrame.Shadow.Sunken)
 
-        self.gridLayout.addWidget(self.pushButton_carga_datos, 2, 0, 1, 1)
+        self.gridLayout.addWidget(self.line_4, 3, 0, 1, 1)
 
 
         self.gridLayout_2.addWidget(self.frame, 7, 5, 2, 1)
@@ -395,33 +406,6 @@ class Ui_MainWindow(object):
 
         self.gridLayout_2.addWidget(self.line_3, 8, 0, 1, 2)
 
-        self.pushButton_aplicaciones = QPushButton(self.centralwidget)
-        self.pushButton_aplicaciones.setObjectName(u"pushButton_aplicaciones")
-        self.pushButton_aplicaciones.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.pushButton_aplicaciones.setStyleSheet(u"QPushButton {\n"
-"    background-color: #455a50;\n"
-"    color: #ecf0f1;\n"
-"    border: 1px solid #1a252f;\n"
-" \n"
-"    padding: 6px 12px;\n"
-"    font-weight: bold;\n"
-"    font-size: 11px;\n"
-"}\n"
-"QPushButton:hover {\n"
-"    background-color: #546e7a;     /* tono m\u00e1s claro al pasar el mouse */\n"
-"}\n"
-"QPushButton:pressed {\n"
-"    background-color: #2e4053;     /* m\u00e1s oscuro al presionar */\n"
-"    border: 2px solid #1a252f;\n"
-"}\n"
-"QPushButton:disabled {\n"
-"    background-color: #a7b0b5;\n"
-"    color: #dfe4e8;\n"
-"    border: 1px solid #95a5a6;\n"
-"}")
-
-        self.gridLayout_2.addWidget(self.pushButton_aplicaciones, 8, 2, 1, 1)
-
         MainWindow.setCentralWidget(self.centralwidget)
 
         self.retranslateUi(MainWindow)
@@ -448,19 +432,15 @@ class Ui_MainWindow(object):
 #endif // QT_CONFIG(tooltip)
         self.entry_consultar.setText("")
 #if QT_CONFIG(tooltip)
-        self.pushButton_consulta_bases.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\"><span style=\" font-weight:700;\">BASE DE<br/>DATOS<br/>DATCORR</span></p></body></html>", None))
-#endif // QT_CONFIG(tooltip)
-        self.pushButton_consulta_bases.setText(QCoreApplication.translate("MainWindow", u"Base de Datos", None))
-#if QT_CONFIG(tooltip)
         self.pushButton_carga_datos.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\">INICIAR SESION <br/>DE <br/>CARGA DE DATOS</p></body></html>", None))
 #endif // QT_CONFIG(tooltip)
         self.pushButton_carga_datos.setText(QCoreApplication.translate("MainWindow", u"Carga de Datos", None))
 #if QT_CONFIG(tooltip)
+        self.pushButton_consulta_bases.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\"><span style=\" font-weight:700;\">BASE DE<br/>DATOS<br/>DATCORR</span></p></body></html>", None))
+#endif // QT_CONFIG(tooltip)
+        self.pushButton_consulta_bases.setText(QCoreApplication.translate("MainWindow", u"Base de Datos", None))
+#if QT_CONFIG(tooltip)
         self.combo_bases.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\"><span style=\" font-weight:700;\">SELECCIONAR BASE <br/>DE DATOS</span></p></body></html>", None))
 #endif // QT_CONFIG(tooltip)
-#if QT_CONFIG(tooltip)
-        self.pushButton_aplicaciones.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\">INICIAR SESION <br/>DE <br/>CARGA DE DATOS</p></body></html>", None))
-#endif // QT_CONFIG(tooltip)
-        self.pushButton_aplicaciones.setText(QCoreApplication.translate("MainWindow", u"Aplicaciones", None))
     # retranslateUi
 

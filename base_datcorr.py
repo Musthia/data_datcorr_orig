@@ -13,6 +13,12 @@ from ui.inicio_sesion_ui import Ui_MainWindow
 # Ventana principal
 from ventana_principal import VentanaPrincipal
 
+# Tema oscuro
+from ui.theme import aplicar_tema_app, aplicar_tema_dark
+
+# Utilidades (rutas de recursos empaquetados)
+from utils import ruta_recurso
+
 def configurar_logging():
     nivel = logging.DEBUG  # en producción podés cambiar a INFO
 
@@ -40,8 +46,11 @@ class InicioSesion(QMainWindow):
         self.ui.setupUi(self)
         self.ventana_principal = None  # ← Referencia guardada
 
+        # Tema negro
+        aplicar_tema_dark(self)
+
         # Configurar icono y fondo
-        self.setWindowIcon(QIcon("img/Datcorr.ico"))
+        self.setWindowIcon(QIcon(ruta_recurso("img/Datcorr.ico")))
        # self.ui.imagen_fondo.setPixmap(QPixmap("img/fondo_login.png"))
         #self.ui.imagen_fondo.setScaledContents(True)
 
@@ -87,6 +96,7 @@ class InicioSesion(QMainWindow):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    aplicar_tema_app(app)
     ventana = InicioSesion()
     ventana.show()
     sys.exit(app.exec())

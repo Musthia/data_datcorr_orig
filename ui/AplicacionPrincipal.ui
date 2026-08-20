@@ -898,6 +898,42 @@ QLineEdit:focus {
          </property>
         </widget>
        </item>
+       <item row="2" column="0">
+        <widget class="QPushButton" name="pushButton_carga_datos">
+         <property name="cursor">
+          <cursorShape>PointingHandCursor</cursorShape>
+         </property>
+         <property name="toolTip">
+          <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p align=&quot;center&quot;&gt;INICIAR SESION &lt;br/&gt;DE &lt;br/&gt;CARGA DE DATOS&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+         </property>
+         <property name="styleSheet">
+          <string notr="true">QPushButton {
+    background-color: #455a50;
+    color: #ecf0f1;
+    border: 1px solid #1a252f;
+ 
+    padding: 6px 12px;
+    font-weight: bold;
+    font-size: 11px;
+}
+QPushButton:hover {
+    background-color: #546e7a;     /* tono más claro al pasar el mouse */
+}
+QPushButton:pressed {
+    background-color: #2e4053;     /* más oscuro al presionar */
+    border: 2px solid #1a252f;
+}
+QPushButton:disabled {
+    background-color: #a7b0b5;
+    color: #dfe4e8;
+    border: 1px solid #95a5a6;
+}</string>
+         </property>
+         <property name="text">
+          <string>Carga de Datos</string>
+         </property>
+        </widget>
+       </item>
        <item row="0" column="0">
         <widget class="QPushButton" name="pushButton_consulta_bases">
          <property name="cursor">
@@ -934,39 +970,25 @@ QPushButton:disabled {
          </property>
         </widget>
        </item>
-       <item row="2" column="0">
-        <widget class="QPushButton" name="pushButton_carga_datos">
-         <property name="cursor">
-          <cursorShape>PointingHandCursor</cursorShape>
+       <item row="3" column="0">
+        <widget class="Line" name="line_4">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Minimum" vsizetype="Fixed">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
          </property>
-         <property name="toolTip">
-          <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p align=&quot;center&quot;&gt;INICIAR SESION &lt;br/&gt;DE &lt;br/&gt;CARGA DE DATOS&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+         <property name="minimumSize">
+          <size>
+           <width>0</width>
+           <height>10</height>
+          </size>
          </property>
-         <property name="styleSheet">
-          <string notr="true">QPushButton {
-    background-color: #455a50;
-    color: #ecf0f1;
-    border: 1px solid #1a252f;
- 
-    padding: 6px 12px;
-    font-weight: bold;
-    font-size: 11px;
-}
-QPushButton:hover {
-    background-color: #546e7a;     /* tono más claro al pasar el mouse */
-}
-QPushButton:pressed {
-    background-color: #2e4053;     /* más oscuro al presionar */
-    border: 2px solid #1a252f;
-}
-QPushButton:disabled {
-    background-color: #a7b0b5;
-    color: #dfe4e8;
-    border: 1px solid #95a5a6;
-}</string>
+         <property name="lineWidth">
+          <number>100</number>
          </property>
-         <property name="text">
-          <string>Carga de Datos</string>
+         <property name="orientation">
+          <enum>Qt::Orientation::Horizontal</enum>
          </property>
         </widget>
        </item>
@@ -1099,42 +1121,6 @@ QPushButton:disabled {
       </property>
       <property name="orientation">
        <enum>Qt::Orientation::Horizontal</enum>
-      </property>
-     </widget>
-    </item>
-    <item row="8" column="2">
-     <widget class="QPushButton" name="pushButton_aplicaciones">
-      <property name="cursor">
-       <cursorShape>PointingHandCursor</cursorShape>
-      </property>
-      <property name="toolTip">
-       <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p align=&quot;center&quot;&gt;INICIAR SESION &lt;br/&gt;DE &lt;br/&gt;CARGA DE DATOS&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-      </property>
-      <property name="styleSheet">
-       <string notr="true">QPushButton {
-    background-color: #455a50;
-    color: #ecf0f1;
-    border: 1px solid #1a252f;
- 
-    padding: 6px 12px;
-    font-weight: bold;
-    font-size: 11px;
-}
-QPushButton:hover {
-    background-color: #546e7a;     /* tono más claro al pasar el mouse */
-}
-QPushButton:pressed {
-    background-color: #2e4053;     /* más oscuro al presionar */
-    border: 2px solid #1a252f;
-}
-QPushButton:disabled {
-    background-color: #a7b0b5;
-    color: #dfe4e8;
-    border: 1px solid #95a5a6;
-}</string>
-      </property>
-      <property name="text">
-       <string>Aplicaciones</string>
       </property>
      </widget>
     </item>
