@@ -1,0 +1,5 @@
+<RCC>
+  <qresource prefix="ips">
+    <file>img/base_ips.png</file>
+  </qresource>
+</RCC>
