@@ -876,30 +876,8 @@ QLineEdit:focus {
        <enum>QFrame::Shadow::Raised</enum>
       </property>
       <layout class="QGridLayout" name="gridLayout">
-       <item row="1" column="0">
-        <widget class="Line" name="line_2">
-         <property name="sizePolicy">
-          <sizepolicy hsizetype="Minimum" vsizetype="Fixed">
-           <horstretch>0</horstretch>
-           <verstretch>0</verstretch>
-          </sizepolicy>
-         </property>
-         <property name="minimumSize">
-          <size>
-           <width>0</width>
-           <height>10</height>
-          </size>
-         </property>
-         <property name="lineWidth">
-          <number>100</number>
-         </property>
-         <property name="orientation">
-          <enum>Qt::Orientation::Horizontal</enum>
-         </property>
-        </widget>
-       </item>
-       <item row="2" column="0">
-        <widget class="QPushButton" name="pushButton_carga_datos">
+       <item row="0" column="1">
+        <widget class="QPushButton" name="pushButton_respaldar_bases">
          <property name="cursor">
           <cursorShape>PointingHandCursor</cursorShape>
          </property>
@@ -930,7 +908,43 @@ QPushButton:disabled {
 }</string>
          </property>
          <property name="text">
-          <string>Carga de Datos</string>
+          <string>Respaldo de Bases</string>
+         </property>
+        </widget>
+       </item>
+       <item row="2" column="1">
+        <widget class="QPushButton" name="pushButton_restaurar_bases">
+         <property name="cursor">
+          <cursorShape>PointingHandCursor</cursorShape>
+         </property>
+         <property name="toolTip">
+          <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p align=&quot;center&quot;&gt;&lt;span style=&quot; font-weight:700;&quot;&gt;BASE DE&lt;br/&gt;DATOS&lt;br/&gt;DATCORR&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+         </property>
+         <property name="styleSheet">
+          <string notr="true">QPushButton {
+    background-color:#9b759e;
+    color: #ecf0f1;
+    border: 1px solid #1a252f;
+ 
+    padding: 6px 12px;
+    font-weight: bold;
+    font-size: 11px;
+}
+QPushButton:hover {
+    background-color: #948d76;     /* tono más claro al pasar el mouse */
+}
+QPushButton:pressed {
+    background-color: #bab9b5;     /* más oscuro al presionar */
+    border: 2px solid #1a252f;
+}
+QPushButton:disabled {
+    background-color: #a7b0b5;
+    color: #dfe4e8;
+    border: 1px solid #95a5a6;
+}</string>
+         </property>
+         <property name="text">
+          <string>Restaurar Base</string>
          </property>
         </widget>
        </item>
@@ -970,8 +984,80 @@ QPushButton:disabled {
          </property>
         </widget>
        </item>
-       <item row="3" column="0">
-        <widget class="Line" name="line_4">
+       <item row="2" column="0">
+        <widget class="QPushButton" name="pushButton_carga_datos">
+         <property name="cursor">
+          <cursorShape>PointingHandCursor</cursorShape>
+         </property>
+         <property name="toolTip">
+          <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p align=&quot;center&quot;&gt;INICIAR SESION &lt;br/&gt;DE &lt;br/&gt;CARGA DE DATOS&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+         </property>
+         <property name="styleSheet">
+          <string notr="true">QPushButton {
+    background-color: #455a50;
+    color: #ecf0f1;
+    border: 1px solid #1a252f;
+ 
+    padding: 6px 12px;
+    font-weight: bold;
+    font-size: 11px;
+}
+QPushButton:hover {
+    background-color: #546e7a;     /* tono más claro al pasar el mouse */
+}
+QPushButton:pressed {
+    background-color: #2e4053;     /* más oscuro al presionar */
+    border: 2px solid #1a252f;
+}
+QPushButton:disabled {
+    background-color: #a7b0b5;
+    color: #dfe4e8;
+    border: 1px solid #95a5a6;
+}</string>
+         </property>
+         <property name="text">
+          <string>Carga de Datos</string>
+         </property>
+        </widget>
+       </item>
+       <item row="0" column="2">
+        <widget class="QPushButton" name="pushButton_estadisticas">
+         <property name="cursor">
+          <cursorShape>PointingHandCursor</cursorShape>
+         </property>
+         <property name="toolTip">
+          <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p align=&quot;center&quot;&gt;INICIAR SESION &lt;br/&gt;DE &lt;br/&gt;CARGA DE DATOS&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+         </property>
+         <property name="styleSheet">
+          <string notr="true">QPushButton {
+    background-color: #455a50;
+    color: #ecf0f1;
+    border: 1px solid #1a252f;
+ 
+    padding: 6px 12px;
+    font-weight: bold;
+    font-size: 11px;
+}
+QPushButton:hover {
+    background-color: #546e7a;     /* tono más claro al pasar el mouse */
+}
+QPushButton:pressed {
+    background-color: #2e4053;     /* más oscuro al presionar */
+    border: 2px solid #1a252f;
+}
+QPushButton:disabled {
+    background-color: #a7b0b5;
+    color: #dfe4e8;
+    border: 1px solid #95a5a6;
+}</string>
+         </property>
+         <property name="text">
+          <string>Estadisticas</string>
+         </property>
+        </widget>
+       </item>
+       <item row="1" column="0" colspan="3">
+        <widget class="Line" name="line_2">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Minimum" vsizetype="Fixed">
            <horstretch>0</horstretch>
@@ -1102,7 +1188,7 @@ QPushButton:disabled {
       </property>
      </widget>
     </item>
-    <item row="8" column="0" colspan="2">
+    <item row="8" column="0" colspan="3">
      <widget class="Line" name="line_3">
       <property name="sizePolicy">
        <sizepolicy hsizetype="Minimum" vsizetype="Fixed">

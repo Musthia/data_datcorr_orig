@@ -18,7 +18,7 @@ from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication, QWidget
 
 # Color principal: negro absoluto
-COLOR_FONDO = "#4d4a4a"
+COLOR_FONDO = "#414244"
 COLOR_SUPERFICIE = "#0d0d0d"
 COLOR_INPUT = "#101010"
 COLOR_BORDE = "#333333"
@@ -30,7 +30,7 @@ COLOR_ERROR = "#e53935"
 
 TEMA_DARK = """
 * {
-    background-color: #4d4a4a;
+    background-color: #414244;
     color: #f0f0f0;
     font-family: "Segoe UI";
     selection-background-color: #3daee9;
@@ -38,12 +38,12 @@ TEMA_DARK = """
 }
 
 QWidget {
-    background-color: #4d4a4a;
+    background-color: #414244;
     color: #f0f0f0;
 }
 
 QMainWindow, QDialog {
-    background-color: #4d4a4a;
+    background-color: #414244;
 }
 
 QLabel {
@@ -170,7 +170,7 @@ QCheckBox::indicator:checked {
 }
 
 QGroupBox {
-    background-color: #4d4a4a;
+    background-color: #414244;
     color: #ffffff;
     border: 1px solid #2a2a2a;
     border-radius: 6px;
@@ -215,7 +215,7 @@ QHeaderView::section:checked {
 
 QTabWidget::pane {
     border: 1px solid #2a2a2a;
-    background-color: #4d4a4a;
+    background-color: #414244;
 }
 QTabBar::tab {
     background-color: #121212;

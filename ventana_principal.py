@@ -191,22 +191,53 @@ class VentanaPrincipal(QMainWindow):
         # =========================
         self.gestor_backups = GestorBackups(self)
 
-        self.pushButton_backups = QPushButton(
-            "Respaldo de Bases",
-            self.ui.centralwidget,
+        self.ui.pushButton_respaldar_bases.setCursor(
+            QCursor(Qt.CursorShape.PointingHandCursor)
         )
-        self.pushButton_backups.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.pushButton_backups.setStyleSheet(style_pushbutton_dark())
-        self.pushButton_backups.setToolTip(
+        self.ui.pushButton_respaldar_bases.setStyleSheet(style_pushbutton_dark())
+        self.ui.pushButton_respaldar_bases.setToolTip(
             "Realizar y programar respaldos de las bases de datos"
         )
-        self.ui.gridLayout_2.addWidget(self.pushButton_backups, 8, 2, 1, 1)
-        self.pushButton_backups.clicked.connect(self.abrir_dialogo_backups)
+        self.ui.pushButton_respaldar_bases.clicked.connect(self.abrir_dialogo_backups)
+
+        self.ui.pushButton_restaurar_bases.setCursor(
+            QCursor(Qt.CursorShape.PointingHandCursor)
+        )
+        self.ui.pushButton_restaurar_bases.setStyleSheet(style_pushbutton_dark())
+        self.ui.pushButton_restaurar_bases.setToolTip(
+            "Restaurar bases de datos desde un respaldo previo"
+        )
+        self.ui.pushButton_restaurar_bases.clicked.connect(
+            self.abrir_dialogo_restaurar_backups
+        )
+
+        self.ui.pushButton_estadisticas.setCursor(
+            QCursor(Qt.CursorShape.PointingHandCursor)
+        )
+        self.ui.pushButton_estadisticas.setStyleSheet(style_pushbutton_dark())
+        self.ui.pushButton_estadisticas.setToolTip(
+            "Ver estadísticas y gráficos de las bases de datos"
+        )
+        self.ui.pushButton_estadisticas.clicked.connect(
+            self.abrir_dialogo_estadisticas
+        )
 
     def abrir_dialogo_backups(self):
         from controller.dialogo_backups import DialogoBackups
 
         dialogo = DialogoBackups(self.gestor_backups, parent=self)
+        dialogo.exec()
+
+    def abrir_dialogo_restaurar_backups(self):
+        from controller.dialogo_restaurar_backups import DialogoRestaurarBackups
+
+        dialogo = DialogoRestaurarBackups(parent=self)
+        dialogo.exec()
+
+    def abrir_dialogo_estadisticas(self):
+        from controller.dialogo_estadisticas import DialogoEstadisticas
+
+        dialogo = DialogoEstadisticas(parent=self)
         dialogo.exec()
 
     def cerrar_pestana_resultado(self, index):

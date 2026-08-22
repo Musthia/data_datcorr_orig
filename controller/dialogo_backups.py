@@ -127,7 +127,9 @@ class DialogoBackups(QDialog):
         layout.addLayout(fila_botones)
 
         # ---------------- Estado inicial ----------------
+        self.chk_automatico.blockSignals(True)
         self.chk_automatico.setChecked(self.gestor.respaldo_automatico_activo())
+        self.chk_automatico.blockSignals(False)
         self._actualizar_estado()
 
     # ------------------------------------------------------------------

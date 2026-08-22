@@ -291,24 +291,10 @@ class Ui_MainWindow(object):
         self.gridLayout.setSpacing(2)
         self.gridLayout.setContentsMargins(2, 2, 2, 2)
         self.gridLayout.setObjectName(u"gridLayout")
-        self.line_2 = QFrame(self.frame)
-        self.line_2.setObjectName(u"line_2")
-        sizePolicy2 = QSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
-        sizePolicy2.setHorizontalStretch(0)
-        sizePolicy2.setVerticalStretch(0)
-        sizePolicy2.setHeightForWidth(self.line_2.sizePolicy().hasHeightForWidth())
-        self.line_2.setSizePolicy(sizePolicy2)
-        self.line_2.setMinimumSize(QSize(0, 10))
-        self.line_2.setLineWidth(100)
-        self.line_2.setFrameShape(QFrame.Shape.HLine)
-        self.line_2.setFrameShadow(QFrame.Shadow.Sunken)
-
-        self.gridLayout.addWidget(self.line_2, 1, 0, 1, 1)
-
-        self.pushButton_carga_datos = QPushButton(self.frame)
-        self.pushButton_carga_datos.setObjectName(u"pushButton_carga_datos")
-        self.pushButton_carga_datos.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.pushButton_carga_datos.setStyleSheet(u"QPushButton {\n"
+        self.pushButton_respaldar_bases = QPushButton(self.frame)
+        self.pushButton_respaldar_bases.setObjectName(u"pushButton_respaldar_bases")
+        self.pushButton_respaldar_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.pushButton_respaldar_bases.setStyleSheet(u"QPushButton {\n"
 "    background-color: #455a50;\n"
 "    color: #ecf0f1;\n"
 "    border: 1px solid #1a252f;\n"
@@ -330,7 +316,34 @@ class Ui_MainWindow(object):
 "    border: 1px solid #95a5a6;\n"
 "}")
 
-        self.gridLayout.addWidget(self.pushButton_carga_datos, 2, 0, 1, 1)
+        self.gridLayout.addWidget(self.pushButton_respaldar_bases, 0, 1, 1, 1)
+
+        self.pushButton_restaurar_bases = QPushButton(self.frame)
+        self.pushButton_restaurar_bases.setObjectName(u"pushButton_restaurar_bases")
+        self.pushButton_restaurar_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.pushButton_restaurar_bases.setStyleSheet(u"QPushButton {\n"
+"    background-color:#9b759e;\n"
+"    color: #ecf0f1;\n"
+"    border: 1px solid #1a252f;\n"
+" \n"
+"    padding: 6px 12px;\n"
+"    font-weight: bold;\n"
+"    font-size: 11px;\n"
+"}\n"
+"QPushButton:hover {\n"
+"    background-color: #948d76;     /* tono m\u00e1s claro al pasar el mouse */\n"
+"}\n"
+"QPushButton:pressed {\n"
+"    background-color: #bab9b5;     /* m\u00e1s oscuro al presionar */\n"
+"    border: 2px solid #1a252f;\n"
+"}\n"
+"QPushButton:disabled {\n"
+"    background-color: #a7b0b5;\n"
+"    color: #dfe4e8;\n"
+"    border: 1px solid #95a5a6;\n"
+"}")
+
+        self.gridLayout.addWidget(self.pushButton_restaurar_bases, 2, 1, 1, 1)
 
         self.pushButton_consulta_bases = QPushButton(self.frame)
         self.pushButton_consulta_bases.setObjectName(u"pushButton_consulta_bases")
@@ -359,16 +372,73 @@ class Ui_MainWindow(object):
 
         self.gridLayout.addWidget(self.pushButton_consulta_bases, 0, 0, 1, 1)
 
-        self.line_4 = QFrame(self.frame)
-        self.line_4.setObjectName(u"line_4")
-        sizePolicy2.setHeightForWidth(self.line_4.sizePolicy().hasHeightForWidth())
-        self.line_4.setSizePolicy(sizePolicy2)
-        self.line_4.setMinimumSize(QSize(0, 10))
-        self.line_4.setLineWidth(100)
-        self.line_4.setFrameShape(QFrame.Shape.HLine)
-        self.line_4.setFrameShadow(QFrame.Shadow.Sunken)
+        self.pushButton_carga_datos = QPushButton(self.frame)
+        self.pushButton_carga_datos.setObjectName(u"pushButton_carga_datos")
+        self.pushButton_carga_datos.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.pushButton_carga_datos.setStyleSheet(u"QPushButton {\n"
+"    background-color: #455a50;\n"
+"    color: #ecf0f1;\n"
+"    border: 1px solid #1a252f;\n"
+" \n"
+"    padding: 6px 12px;\n"
+"    font-weight: bold;\n"
+"    font-size: 11px;\n"
+"}\n"
+"QPushButton:hover {\n"
+"    background-color: #546e7a;     /* tono m\u00e1s claro al pasar el mouse */\n"
+"}\n"
+"QPushButton:pressed {\n"
+"    background-color: #2e4053;     /* m\u00e1s oscuro al presionar */\n"
+"    border: 2px solid #1a252f;\n"
+"}\n"
+"QPushButton:disabled {\n"
+"    background-color: #a7b0b5;\n"
+"    color: #dfe4e8;\n"
+"    border: 1px solid #95a5a6;\n"
+"}")
 
-        self.gridLayout.addWidget(self.line_4, 3, 0, 1, 1)
+        self.gridLayout.addWidget(self.pushButton_carga_datos, 2, 0, 1, 1)
+
+        self.pushButton_estadisticas = QPushButton(self.frame)
+        self.pushButton_estadisticas.setObjectName(u"pushButton_estadisticas")
+        self.pushButton_estadisticas.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.pushButton_estadisticas.setStyleSheet(u"QPushButton {\n"
+"    background-color: #455a50;\n"
+"    color: #ecf0f1;\n"
+"    border: 1px solid #1a252f;\n"
+" \n"
+"    padding: 6px 12px;\n"
+"    font-weight: bold;\n"
+"    font-size: 11px;\n"
+"}\n"
+"QPushButton:hover {\n"
+"    background-color: #546e7a;     /* tono m\u00e1s claro al pasar el mouse */\n"
+"}\n"
+"QPushButton:pressed {\n"
+"    background-color: #2e4053;     /* m\u00e1s oscuro al presionar */\n"
+"    border: 2px solid #1a252f;\n"
+"}\n"
+"QPushButton:disabled {\n"
+"    background-color: #a7b0b5;\n"
+"    color: #dfe4e8;\n"
+"    border: 1px solid #95a5a6;\n"
+"}")
+
+        self.gridLayout.addWidget(self.pushButton_estadisticas, 0, 2, 1, 1)
+
+        self.line_2 = QFrame(self.frame)
+        self.line_2.setObjectName(u"line_2")
+        sizePolicy2 = QSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
+        sizePolicy2.setHorizontalStretch(0)
+        sizePolicy2.setVerticalStretch(0)
+        sizePolicy2.setHeightForWidth(self.line_2.sizePolicy().hasHeightForWidth())
+        self.line_2.setSizePolicy(sizePolicy2)
+        self.line_2.setMinimumSize(QSize(0, 10))
+        self.line_2.setLineWidth(100)
+        self.line_2.setFrameShape(QFrame.Shape.HLine)
+        self.line_2.setFrameShadow(QFrame.Shadow.Sunken)
+
+        self.gridLayout.addWidget(self.line_2, 1, 0, 1, 3)
 
 
         self.gridLayout_2.addWidget(self.frame, 7, 5, 2, 1)
@@ -404,7 +474,7 @@ class Ui_MainWindow(object):
         self.line_3.setFrameShape(QFrame.Shape.HLine)
         self.line_3.setFrameShadow(QFrame.Shadow.Sunken)
 
-        self.gridLayout_2.addWidget(self.line_3, 8, 0, 1, 2)
+        self.gridLayout_2.addWidget(self.line_3, 8, 0, 1, 3)
 
         MainWindow.setCentralWidget(self.centralwidget)
 
@@ -432,13 +502,25 @@ class Ui_MainWindow(object):
 #endif // QT_CONFIG(tooltip)
         self.entry_consultar.setText("")
 #if QT_CONFIG(tooltip)
-        self.pushButton_carga_datos.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\">INICIAR SESION <br/>DE <br/>CARGA DE DATOS</p></body></html>", None))
+        self.pushButton_respaldar_bases.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\">INICIAR SESION <br/>DE <br/>CARGA DE DATOS</p></body></html>", None))
 #endif // QT_CONFIG(tooltip)
-        self.pushButton_carga_datos.setText(QCoreApplication.translate("MainWindow", u"Carga de Datos", None))
+        self.pushButton_respaldar_bases.setText(QCoreApplication.translate("MainWindow", u"Respaldo de Bases", None))
+#if QT_CONFIG(tooltip)
+        self.pushButton_restaurar_bases.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\"><span style=\" font-weight:700;\">BASE DE<br/>DATOS<br/>DATCORR</span></p></body></html>", None))
+#endif // QT_CONFIG(tooltip)
+        self.pushButton_restaurar_bases.setText(QCoreApplication.translate("MainWindow", u"Restaurar Base", None))
 #if QT_CONFIG(tooltip)
         self.pushButton_consulta_bases.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\"><span style=\" font-weight:700;\">BASE DE<br/>DATOS<br/>DATCORR</span></p></body></html>", None))
 #endif // QT_CONFIG(tooltip)
         self.pushButton_consulta_bases.setText(QCoreApplication.translate("MainWindow", u"Base de Datos", None))
+#if QT_CONFIG(tooltip)
+        self.pushButton_carga_datos.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\">INICIAR SESION <br/>DE <br/>CARGA DE DATOS</p></body></html>", None))
+#endif // QT_CONFIG(tooltip)
+        self.pushButton_carga_datos.setText(QCoreApplication.translate("MainWindow", u"Carga de Datos", None))
+#if QT_CONFIG(tooltip)
+        self.pushButton_estadisticas.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\">INICIAR SESION <br/>DE <br/>CARGA DE DATOS</p></body></html>", None))
+#endif // QT_CONFIG(tooltip)
+        self.pushButton_estadisticas.setText(QCoreApplication.translate("MainWindow", u"Estadisticas", None))
 #if QT_CONFIG(tooltip)
         self.combo_bases.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\"><span style=\" font-weight:700;\">SELECCIONAR BASE <br/>DE DATOS</span></p></body></html>", None))
 #endif // QT_CONFIG(tooltip)
