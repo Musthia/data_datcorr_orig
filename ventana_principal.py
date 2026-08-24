@@ -222,6 +222,19 @@ class VentanaPrincipal(QMainWindow):
             self.abrir_dialogo_estadisticas
         )
 
+        # Cerrar diálogo de estadísticas al cerrar ventana principal
+        self._dialogo_estadisticas = None
+
+    def closeEvent(self, event):
+        if hasattr(self, "_dialogo_estadisticas") and self._dialogo_estadisticas is not None:
+            try:
+                if self._dialogo_estadisticas.isVisible():
+                    self._dialogo_estadisticas.close()
+            except RuntimeError:
+                pass
+            self._dialogo_estadisticas = None
+        super().closeEvent(event)
+
     def abrir_dialogo_backups(self):
         from controller.dialogo_backups import DialogoBackups
 
@@ -237,8 +250,23 @@ class VentanaPrincipal(QMainWindow):
     def abrir_dialogo_estadisticas(self):
         from controller.dialogo_estadisticas import DialogoEstadisticas
 
-        dialogo = DialogoEstadisticas(parent=self)
-        dialogo.exec()
+        # Si ya está abierto, traer al frente
+        if hasattr(self, "_dialogo_estadisticas") and self._dialogo_estadisticas is not None:
+            try:
+                if self._dialogo_estadisticas.isVisible():
+                    self._dialogo_estadisticas.raise_()
+                    self._dialogo_estadisticas.activateWindow()
+                    return
+            except RuntimeError:
+                # Objeto ya destruido (WA_DeleteOnClose)
+                self._dialogo_estadisticas = None
+
+        self._dialogo_estadisticas = DialogoEstadisticas(parent=self)
+        # Limpiar referencia al cerrar
+        self._dialogo_estadisticas.finished.connect(lambda: setattr(self, "_dialogo_estadisticas", None))
+        self._dialogo_estadisticas.show()
+        self._dialogo_estadisticas.raise_()
+        self._dialogo_estadisticas.activateWindow()
 
     def cerrar_pestana_resultado(self, index):
 

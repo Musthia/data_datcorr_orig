@@ -7,7 +7,7 @@ superposición de datos. Cada base tiene sus propias pestañas
 según sus columnas disponibles.
 """
 
-from PySide6.QtCore import QMargins, Qt
+from PySide6.QtCore import QMargins, Qt, QThread, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen
 from PySide6.QtCharts import (
     QBarCategoryAxis,
@@ -19,13 +19,16 @@ from PySide6.QtCharts import (
     QValueAxis,
 )
 from PySide6.QtWidgets import (
+    QApplication,
     QComboBox,
     QDialog,
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QProgressBar,
     QPushButton,
+    QScrollArea,
     QTabWidget,
     QTableWidget,
     QTableWidgetItem,
@@ -35,13 +38,17 @@ from PySide6.QtWidgets import (
 
 from ui.styles import style_pushbutton_dark, style_combobox_dark
 from controller.estadisticas import (
-    distribucion_egreso_anual,
-    distribucion_fecha_anual,
-    distribucion_ingreso_anual,
-    distribucion_registro_anual,
-    distribucion_ultimo_movimiento_anual,
+    columnas_dinamicas,
+    datos_campo_completos,
     lista_bases,
+    lista_valores,
     resumen_base,
+    stats_caja,
+    stats_campo,
+    stats_estado,
+    tabla_combinada_entrada_egreso,
+    tabla_egresos_ordenados,
+    tabla_registros_ordenados,
 )
 
 COLORES = [
@@ -50,6 +57,30 @@ COLORES = [
     "#26a69a", "#d81b60", "#6d4c41", "#78909c",
     "#ab47bc", "#ef5350", "#29b6f6", "#9ccc65",
 ]
+
+
+class _Worker(QThread):
+    """Worker genérico para no bloquear UI en bases grandes (ej. IPS)."""
+
+    resultReady = Signal(object)
+    errorOccurred = Signal(str)
+
+    def __init__(self, func, *args, **kwargs):
+        super().__init__()
+        self.func = func
+        self.args = args
+        self.kwargs = kwargs
+        self._result = None
+
+    def run(self):
+        try:
+            self._result = self.func(*self.args, **self.kwargs)
+            self.resultReady.emit(self._result)
+        except Exception as e:
+            import traceback
+
+            traceback.print_exc()
+            self.errorOccurred.emit(str(e))
 
 
 def _colores_pie(n):
@@ -98,6 +129,7 @@ def _crear_pie(datos, titulo):
 
     view = QChartView(chart)
     view.setRenderHint(QPainter.RenderHint.Antialiasing)
+    view.setMinimumHeight(380)
     return view
 
 
@@ -190,6 +222,7 @@ def _crear_barras_mensuales(datos, titulo, color="#3daee9"):
 
     view = QChartView(chart)
     view.setRenderHint(QPainter.RenderHint.Antialiasing)
+    view.setMinimumHeight(380)
     return view
 
 
@@ -297,6 +330,514 @@ def _crear_stats_card(stats, campo):
     return group
 
 
+def _crear_card_caja(info):
+    """Crea una tarjeta resumen para una caja específica."""
+    card = QWidget()
+    card.setStyleSheet(
+        "QWidget { background-color: #1a1a1a; border: 1px solid #333333;"
+        " border-radius: 8px; padding: 10px; }"
+    )
+    lay = QHBoxLayout(card)
+    lay.setContentsMargins(15, 10, 15, 10)
+    lay.setSpacing(30)
+
+    font_label = QFont("Segoe UI", 10)
+    font_value = QFont("Segoe UI", 14, QFont.Weight.Bold)
+
+    # Total de la caja
+    grp1 = QWidget()
+    lay1 = QVBoxLayout(grp1)
+    lbl1 = QLabel("Registros")
+    lbl1.setFont(font_label)
+    lbl1.setStyleSheet("color: #999999;")
+    lbl1.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay1.addWidget(lbl1)
+    val1 = QLabel(str(info["total_caja"]))
+    val1.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
+    val1.setStyleSheet("color: #3daee9;")
+    val1.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay1.addWidget(val1)
+    lay.addWidget(grp1)
+
+    # Porcentaje del total
+    grp2 = QWidget()
+    lay2 = QVBoxLayout(grp2)
+    lbl2 = QLabel("del total")
+    lbl2.setFont(font_label)
+    lbl2.setStyleSheet("color: #999999;")
+    lbl2.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay2.addWidget(lbl2)
+    val2 = QLabel(f"{info['porcentaje_base']}%")
+    val2.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
+    val2.setStyleSheet("color: #43a047;")
+    val2.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay2.addWidget(val2)
+    lay.addWidget(grp2)
+
+    # Total de la base
+    grp3 = QWidget()
+    lay3 = QVBoxLayout(grp3)
+    lbl3 = QLabel("Base total")
+    lbl3.setFont(font_label)
+    lbl3.setStyleSheet("color: #999999;")
+    lbl3.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay3.addWidget(lbl3)
+    val3 = QLabel(str(info["total_base"]))
+    val3.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
+    val3.setStyleSheet("color: #fdd835;")
+    val3.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay3.addWidget(val3)
+    lay.addWidget(grp3)
+
+    return card
+
+
+def _crear_card_temporal_caja(stats, campo, caja):
+    """Crea un QGroupBox con las métricas temporales de una caja específica."""
+    if not stats or stats.get("con_fecha", 0) == 0:
+        return None
+
+    group = QGroupBox(f"Métricas temporales de {caja} ({campo.title()})")
+    grid = QGridLayout(group)
+    grid.setSpacing(6)
+
+    font_label = QFont("Segoe UI", 10)
+    font_value = QFont("Segoe UI", 10, QFont.Weight.Bold)
+
+    metricas = [
+        ("Registros con fecha:", f"{stats['con_fecha']} ({stats['porcentaje']}% del total base)"),
+        ("Desde:", stats["min"]),
+        ("Hasta:", stats["max"]),
+        ("Días de rango:", f"{stats['dias_rango']} días"),
+        ("Promedio mensual:", f"{stats['promedio_por_mes']} registros/mes"),
+    ]
+
+    por_anio = stats.get("por_anio", {})
+    if por_anio:
+        anio_max = max(por_anio, key=por_anio.get)
+        metricas.append(("Año con más registros:", f"{anio_max} ({por_anio[anio_max]})"))
+
+    for i, (lbl_text, val_text) in enumerate(metricas):
+        lbl = QLabel(lbl_text)
+        lbl.setFont(font_label)
+        lbl.setStyleSheet("color: #cccccc;")
+        val = QLabel(str(val_text))
+        val.setFont(font_value)
+        val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        val.setStyleSheet("color: #ffffff;")
+        grid.addWidget(lbl, i, 0)
+        grid.addWidget(val, i, 1)
+
+    return group
+
+
+def _crear_card_estado(info):
+    """Crea una tarjeta resumen para un estado específico."""
+    card = QWidget()
+    card.setStyleSheet(
+        "QWidget { background-color: #1a1a1a; border: 1px solid #333333;"
+        " border-radius: 8px; padding: 10px; }"
+    )
+    lay = QHBoxLayout(card)
+    lay.setContentsMargins(15, 10, 15, 10)
+    lay.setSpacing(30)
+
+    font_label = QFont("Segoe UI", 10)
+
+    grp1 = QWidget()
+    lay1 = QVBoxLayout(grp1)
+    lbl1 = QLabel("Registros")
+    lbl1.setFont(font_label)
+    lbl1.setStyleSheet("color: #999999;")
+    lbl1.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay1.addWidget(lbl1)
+    val1 = QLabel(str(info["total_estado"]))
+    val1.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
+    val1.setStyleSheet("color: #e53935;")
+    val1.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay1.addWidget(val1)
+    lay.addWidget(grp1)
+
+    grp2 = QWidget()
+    lay2 = QVBoxLayout(grp2)
+    lbl2 = QLabel("del total")
+    lbl2.setFont(font_label)
+    lbl2.setStyleSheet("color: #999999;")
+    lbl2.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay2.addWidget(lbl2)
+    val2 = QLabel(f"{info['porcentaje_base']}%")
+    val2.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
+    val2.setStyleSheet("color: #43a047;")
+    val2.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay2.addWidget(val2)
+    lay.addWidget(grp2)
+
+    grp3 = QWidget()
+    lay3 = QVBoxLayout(grp3)
+    lbl3 = QLabel("Base total")
+    lbl3.setFont(font_label)
+    lbl3.setStyleSheet("color: #999999;")
+    lbl3.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay3.addWidget(lbl3)
+    val3 = QLabel(str(info["total_base"]))
+    val3.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
+    val3.setStyleSheet("color: #fdd835;")
+    val3.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay3.addWidget(val3)
+    lay.addWidget(grp3)
+
+    return card
+
+
+def _crear_card_temporal_estado(stats, campo, estado):
+    """Métricas temporales de un estado específico."""
+    if not stats or stats.get("con_fecha", 0) == 0:
+        return None
+
+    group = QGroupBox(f"Métricas temporales de {estado} ({campo.title()})")
+    grid = QGridLayout(group)
+    grid.setSpacing(6)
+
+    font_label = QFont("Segoe UI", 10)
+    font_value = QFont("Segoe UI", 10, QFont.Weight.Bold)
+
+    metricas = [
+        ("Registros con fecha:", f"{stats['con_fecha']} ({stats['porcentaje']}% del total base)"),
+        ("Desde:", stats["min"]),
+        ("Hasta:", stats["max"]),
+        ("Días de rango:", f"{stats['dias_rango']} días"),
+        ("Promedio mensual:", f"{stats['promedio_por_mes']} registros/mes"),
+    ]
+
+    por_anio = stats.get("por_anio", {})
+    if por_anio:
+        anio_max = max(por_anio, key=por_anio.get)
+        metricas.append(("Año con más registros:", f"{anio_max} ({por_anio[anio_max]})"))
+
+    for i, (lbl_text, val_text) in enumerate(metricas):
+        lbl = QLabel(lbl_text)
+        lbl.setFont(font_label)
+        lbl.setStyleSheet("color: #cccccc;")
+        val = QLabel(str(val_text))
+        val.setFont(font_value)
+        val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        val.setStyleSheet("color: #ffffff;")
+        grid.addWidget(lbl, i, 0)
+        grid.addWidget(val, i, 1)
+
+    return group
+
+
+def _crear_card_campo(info):
+    """Tarjeta resumen para campo dinámico."""
+    card = QWidget()
+    card.setStyleSheet(
+        "QWidget { background-color: #1a1a1a; border: 1px solid #333333;"
+        " border-radius: 8px; padding: 10px; }"
+    )
+    lay = QHBoxLayout(card)
+    lay.setContentsMargins(15, 10, 15, 10)
+    lay.setSpacing(30)
+
+    font_label = QFont("Segoe UI", 10)
+
+    grp1 = QWidget()
+    lay1 = QVBoxLayout(grp1)
+    lbl1 = QLabel("Registros")
+    lbl1.setFont(font_label)
+    lbl1.setStyleSheet("color: #999999;")
+    lbl1.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay1.addWidget(lbl1)
+    val1 = QLabel(str(info["total_valor"]))
+    val1.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
+    val1.setStyleSheet("color: #fb8c00;")
+    val1.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay1.addWidget(val1)
+    lay.addWidget(grp1)
+
+    grp2 = QWidget()
+    lay2 = QVBoxLayout(grp2)
+    lbl2 = QLabel("del total")
+    lbl2.setFont(font_label)
+    lbl2.setStyleSheet("color: #999999;")
+    lbl2.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay2.addWidget(lbl2)
+    val2 = QLabel(f"{info['porcentaje_base']}%")
+    val2.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
+    val2.setStyleSheet("color: #43a047;")
+    val2.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay2.addWidget(val2)
+    lay.addWidget(grp2)
+
+    grp3 = QWidget()
+    lay3 = QVBoxLayout(grp3)
+    lbl3 = QLabel("Base total")
+    lbl3.setFont(font_label)
+    lbl3.setStyleSheet("color: #999999;")
+    lbl3.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay3.addWidget(lbl3)
+    val3 = QLabel(str(info["total_base"]))
+    val3.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
+    val3.setStyleSheet("color: #fdd835;")
+    val3.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay3.addWidget(val3)
+    lay.addWidget(grp3)
+
+    grp4 = QWidget()
+    lay4 = QVBoxLayout(grp4)
+    lbl4 = QLabel(f"{info['campo']}")
+    lbl4.setFont(font_label)
+    lbl4.setStyleSheet("color: #999999;")
+    lbl4.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay4.addWidget(lbl4)
+    val4 = QLabel(str(info["valor"])[:18])
+    val4.setFont(QFont("Segoe UI", 12, QFont.Weight.Bold))
+    val4.setStyleSheet("color: #ffffff;")
+    val4.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay4.addWidget(val4)
+    lay.addWidget(grp4)
+
+    return card
+
+
+def _crear_card_temporal_campo(stats, campo_temporal, campo, valor):
+    if not stats or stats.get("con_fecha", 0) == 0:
+        return None
+    group = QGroupBox(f"Métricas temporales de {campo}={valor} ({campo_temporal.title()})")
+    grid = QGridLayout(group)
+    grid.setSpacing(6)
+    font_label = QFont("Segoe UI", 10)
+    font_value = QFont("Segoe UI", 10, QFont.Weight.Bold)
+    metricas = [
+        ("Registros con fecha:", f"{stats['con_fecha']} ({stats['porcentaje']}% del total base)"),
+        ("Desde:", stats["min"]),
+        ("Hasta:", stats["max"]),
+        ("Días de rango:", f"{stats['dias_rango']} días"),
+        ("Promedio mensual:", f"{stats['promedio_por_mes']} registros/mes"),
+    ]
+    por_anio = stats.get("por_anio", {})
+    if por_anio:
+        anio_max = max(por_anio, key=por_anio.get)
+        metricas.append(("Año con más registros:", f"{anio_max} ({por_anio[anio_max]})"))
+    for i, (lbl_text, val_text) in enumerate(metricas):
+        lbl = QLabel(lbl_text)
+        lbl.setFont(font_label)
+        lbl.setStyleSheet("color: #cccccc;")
+        val = QLabel(str(val_text))
+        val.setFont(font_value)
+        val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        val.setStyleSheet("color: #ffffff;")
+        grid.addWidget(lbl, i, 0)
+        grid.addWidget(val, i, 1)
+    return group
+
+
+def _crear_tabla_fechas(lista_fechas, titulo, limite_muestra=200):
+    """Tabla de fechas ordenadas (registro)."""
+    if not lista_fechas:
+        return _sin_datos_label(titulo)
+
+    container = QWidget()
+    lay = QVBoxLayout(container)
+    lay.setContentsMargins(0, 0, 0, 0)
+
+    lbl = QLabel(titulo)
+    lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lbl.setStyleSheet("font-size: 13px; font-weight: bold; color: #ffffff; padding: 6px;")
+    lay.addWidget(lbl)
+
+    mostrar = lista_fechas[:limite_muestra]
+    tabla = QTableWidget(len(mostrar), 2)
+    tabla.setHorizontalHeaderLabels(["#", "Fecha entrada (registro)"])
+    tabla.horizontalHeader().setStyleSheet(
+        "QHeaderView::section { background-color: #2a2a2a; color: #ffffff;"
+        " padding: 6px; border: 1px solid #333333; font-weight: bold; }"
+    )
+    tabla.verticalHeader().setVisible(False)
+    tabla.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+    tabla.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+    tabla.setAlternatingRowColors(True)
+    tabla.setStyleSheet(
+        "QTableWidget { background-color: #0d0d0d; color: #f0f0f0;"
+        " gridline-color: #333333; border: 1px solid #333333; }"
+        "QTableWidget::item { padding: 4px; }"
+        "QTableWidget::item:alternate { background-color: #141414; }"
+        "QTableWidget::item:selected { background-color: #1f3a4d; }"
+    )
+    for i, fecha in enumerate(mostrar):
+        item_n = QTableWidgetItem(str(i + 1))
+        item_n.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+        item_f = QTableWidgetItem(str(fecha))
+        item_f.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        tabla.setItem(i, 0, item_n)
+        tabla.setItem(i, 1, item_f)
+
+    tabla.setColumnWidth(0, 50)
+    tabla.horizontalHeader().setStretchLastSection(True)
+    # Altura dinámica pero legible
+    tabla.setMinimumHeight(min(len(mostrar) * 28 + 40, 380))
+    tabla.setMaximumHeight(380)
+    lay.addWidget(tabla)
+
+    if len(lista_fechas) > limite_muestra:
+        lbl_mas = QLabel(f"... y {len(lista_fechas) - limite_muestra} más")
+        lbl_mas.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lbl_mas.setStyleSheet("color: #999999; font-style: italic;")
+        lay.addWidget(lbl_mas)
+
+    return container
+
+
+def _crear_tabla_egresos(lista_egresos, titulo, limite_muestra=200):
+    """Tabla de cambios de estado (egreso + estado) ordenados."""
+    if not lista_egresos:
+        return _sin_datos_label(titulo)
+
+    container = QWidget()
+    lay = QVBoxLayout(container)
+    lay.setContentsMargins(0, 0, 0, 0)
+
+    lbl = QLabel(titulo)
+    lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lbl.setStyleSheet("font-size: 13px; font-weight: bold; color: #ffffff; padding: 6px;")
+    lay.addWidget(lbl)
+
+    mostrar = lista_egresos[:limite_muestra]
+    tiene_estado = any(e[1] for e in mostrar)
+    cols = 3 if tiene_estado else 2
+    tabla = QTableWidget(len(mostrar), cols)
+    headers = ["#", "Fecha egreso", "Estado"] if tiene_estado else ["#", "Fecha egreso"]
+    tabla.setHorizontalHeaderLabels(headers)
+    tabla.horizontalHeader().setStyleSheet(
+        "QHeaderView::section { background-color: #2a2a2a; color: #ffffff;"
+        " padding: 6px; border: 1px solid #333333; font-weight: bold; }"
+    )
+    tabla.verticalHeader().setVisible(False)
+    tabla.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+    tabla.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+    tabla.setAlternatingRowColors(True)
+    tabla.setStyleSheet(
+        "QTableWidget { background-color: #0d0d0d; color: #f0f0f0;"
+        " gridline-color: #333333; border: 1px solid #333333; }"
+        "QTableWidget::item { padding: 4px; }"
+        "QTableWidget::item:alternate { background-color: #141414; }"
+        "QTableWidget::item:selected { background-color: #1f3a4d; }"
+    )
+    for i, (fecha, estado) in enumerate(mostrar):
+        item_n = QTableWidgetItem(str(i + 1))
+        item_n.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+        item_f = QTableWidgetItem(str(fecha))
+        item_f.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        tabla.setItem(i, 0, item_n)
+        tabla.setItem(i, 1, item_f)
+        if tiene_estado:
+            item_e = QTableWidgetItem(str(estado))
+            item_e.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+            tabla.setItem(i, 2, item_e)
+
+    tabla.setColumnWidth(0, 50)
+    tabla.setColumnWidth(1, 160)
+    if tiene_estado:
+        tabla.horizontalHeader().setStretchLastSection(True)
+    tabla.setMinimumHeight(min(len(mostrar) * 28 + 40, 380))
+    tabla.setMaximumHeight(380)
+    lay.addWidget(tabla)
+
+    if len(lista_egresos) > limite_muestra:
+        lbl_mas = QLabel(f"... y {len(lista_egresos) - limite_muestra} más")
+        lbl_mas.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lbl_mas.setStyleSheet("color: #999999; font-style: italic;")
+        lay.addWidget(lbl_mas)
+
+    return container
+
+
+def _crear_tabla_combinada(lista_combinada, titulo, limite_muestra=200):
+    """Tabla combinada entrada (registro) + egreso + estado, ordenada por fecha ascendente."""
+    if not lista_combinada:
+        return _sin_datos_label(titulo)
+
+    container = QWidget()
+    lay = QVBoxLayout(container)
+    lay.setContentsMargins(0, 0, 0, 0)
+
+    lbl = QLabel(titulo)
+    lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lbl.setStyleSheet("font-size: 13px; font-weight: bold; color: #ffffff; padding: 6px;")
+    lay.addWidget(lbl)
+
+    mostrar = lista_combinada[:limite_muestra]
+    tiene_egreso = any(r[1] for r in mostrar)
+    tiene_estado = any(r[2] for r in mostrar)
+
+    # Columnas dinámicas según datos disponibles
+    headers = ["#", "Entrada (registro)"]
+    if tiene_egreso:
+        headers.append("Egreso")
+    if tiene_estado:
+        headers.append("Estado")
+
+    tabla = QTableWidget(len(mostrar), len(headers))
+    tabla.setHorizontalHeaderLabels(headers)
+    tabla.horizontalHeader().setStyleSheet(
+        "QHeaderView::section { background-color: #2a2a2a; color: #ffffff;"
+        " padding: 6px; border: 1px solid #333333; font-weight: bold; }"
+    )
+    tabla.verticalHeader().setVisible(False)
+    tabla.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+    tabla.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+    tabla.setAlternatingRowColors(True)
+    tabla.setStyleSheet(
+        "QTableWidget { background-color: #0d0d0d; color: #f0f0f0;"
+        " gridline-color: #333333; border: 1px solid #333333; }"
+        "QTableWidget::item { padding: 4px; }"
+        "QTableWidget::item:alternate { background-color: #141414; }"
+        "QTableWidget::item:selected { background-color: #1f3a4d; }"
+    )
+    for i, (registro, egreso, estado) in enumerate(mostrar):
+        col = 0
+        item_n = QTableWidgetItem(str(i + 1))
+        item_n.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+        tabla.setItem(i, col, item_n)
+        col += 1
+        item_r = QTableWidgetItem(str(registro) if registro else "—")
+        item_r.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        if not registro:
+            item_r.setForeground(QColor("#666666"))
+        tabla.setItem(i, col, item_r)
+        col += 1
+        if tiene_egreso:
+            item_e = QTableWidgetItem(str(egreso) if egreso else "—")
+            item_e.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+            if not egreso:
+                item_e.setForeground(QColor("#666666"))
+            tabla.setItem(i, col, item_e)
+            col += 1
+        if tiene_estado:
+            item_s = QTableWidgetItem(str(estado) if estado else "—")
+            item_s.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+            tabla.setItem(i, col, item_s)
+
+    tabla.setColumnWidth(0, 40)
+    if len(headers) > 2:
+        tabla.setColumnWidth(1, 160)
+        if tiene_egreso:
+            tabla.setColumnWidth(2, 140)
+    tabla.horizontalHeader().setStretchLastSection(True)
+    # Altura para lectura sin colapsar, con scroll de página
+    tabla.setMinimumHeight(min(len(mostrar) * 28 + 40, 420))
+    tabla.setMaximumHeight(420)
+    lay.addWidget(tabla)
+
+    if len(lista_combinada) > limite_muestra:
+        lbl_mas = QLabel(f"... y {len(lista_combinada) - limite_muestra} más (ordenados por fecha ascendente)")
+        lbl_mas.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lbl_mas.setStyleSheet("color: #999999; font-style: italic;")
+        lay.addWidget(lbl_mas)
+
+    return container
+
+
 class DialogoEstadisticas(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -306,6 +847,11 @@ class DialogoEstadisticas(QDialog):
         self.setStyleSheet(
             "QDialog { background-color: #000000; color: #f0f0f0; }"
         )
+        # No modal: no bloquea ventana principal, se cierra con X o al cerrar principal
+        self.setWindowModality(Qt.WindowModality.NonModal)
+        self.setModal(False)
+        # Permitir cerrar con X y que se destruya
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
 
         layout = QVBoxLayout(self)
 
@@ -327,9 +873,45 @@ class DialogoEstadisticas(QDialog):
         self.btn_cerrar.setStyleSheet(style_pushbutton_dark())
         self.btn_cerrar.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_cerrar.clicked.connect(self.accept)
+        # Evitar que Enter active el botón y cierre el diálogo
+        self.btn_cerrar.setAutoDefault(False)
+        self.btn_cerrar.setDefault(False)
         fila_sel.addWidget(self.btn_cerrar)
 
         layout.addLayout(fila_sel)
+
+        # ─── Barra de progreso (no bloquea UI) ───
+        fila_carga = QHBoxLayout()
+        self.lbl_cargando = QLabel("")
+        self.lbl_cargando.setStyleSheet("color: #3daee9; font-style: italic; font-size: 12px;")
+        self.lbl_cargando.setVisible(False)
+        fila_carga.addWidget(self.lbl_cargando)
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 0)  # indeterminado
+        self.progress.setTextVisible(False)
+        self.progress.setFixedHeight(6)
+        self.progress.setVisible(False)
+        self.progress.setStyleSheet(
+            "QProgressBar { background-color: #1a1a1a; border: 1px solid #333333; border-radius: 3px; }"
+            "QProgressBar::chunk { background-color: #3daee9; border-radius: 3px; }"
+        )
+        fila_carga.addWidget(self.progress)
+        layout.addLayout(fila_carga)
+
+        # Workers (para no congelar en bases grandes como IPS) - lista para evitar QThread destroyed while running
+        self._all_workers = []
+        self._worker_base = None
+        self._worker_caja = None
+        self._worker_estado = None
+        self._worker_campo = None
+        self._worker_valores = None
+        self._base_actual = None
+        self._is_closing = False
+        self._pending_base = None
+        self._pending_caja = None
+        self._pending_estado = None
+        self._pending_campo = None
+        self._pending_valores = None
 
         # ─── Tabs ───
         self.tabs = QTabWidget()
@@ -345,6 +927,147 @@ class DialogoEstadisticas(QDialog):
         if bases:
             self.combo_bases.addItems(bases)
 
+    def keyPressEvent(self, event):
+        # No cerrar el diálogo con Enter/Return en ningún widget
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            event.ignore()
+            return
+        super().keyPressEvent(event)
+
+    def closeEvent(self, event):
+        self._is_closing = True
+        for w in [self._worker_base, self._worker_caja, self._worker_estado, self._worker_campo, self._worker_valores] + list(self._all_workers):
+            if w is None:
+                continue
+            try:
+                is_running = w.isRunning()
+            except RuntimeError:
+                continue
+            # Desconectar todo para que no intente actualizar UI ya destruida
+            try:
+                w.resultReady.disconnect()
+            except Exception:
+                pass
+            try:
+                w.errorOccurred.disconnect()
+            except Exception:
+                pass
+            try:
+                w.finished.disconnect()
+            except Exception:
+                pass
+        super().closeEvent(event)
+
+    def _retain_worker(self, worker):
+        """Guarda worker viejo para evitar QThread destroyed while running."""
+        if worker is not None and worker.isRunning():
+            self._all_workers.append(worker)
+            try:
+                worker.resultReady.disconnect()
+            except Exception:
+                pass
+            try:
+                worker.errorOccurred.disconnect()
+            except Exception:
+                pass
+            try:
+                worker.finished.disconnect()
+            except Exception:
+                pass
+            worker.finished.connect(lambda w=worker: self._cleanup_worker(w))
+
+    def _cleanup_worker(self, worker):
+        try:
+            if worker in self._all_workers:
+                self._all_workers.remove(worker)
+            worker.deleteLater()
+        except Exception:
+            pass
+
+    def _start_tracked_worker(self, attr_name, func, *args, **kwargs):
+        old = getattr(self, attr_name, None)
+        if old is not None:
+            try:
+                is_running = old.isRunning()
+            except RuntimeError:
+                # Ya fue borrado (deleteLater), ignorar
+                is_running = False
+                try:
+                    setattr(self, attr_name, None)
+                except Exception:
+                    pass
+                old = None
+            if old is not None and is_running:
+                self._all_workers.append(old)
+                try:
+                    old.resultReady.disconnect()
+                except Exception:
+                    pass
+                try:
+                    old.errorOccurred.disconnect()
+                except Exception:
+                    pass
+                try:
+                    old.finished.disconnect()
+                except Exception:
+                    pass
+                old.finished.connect(lambda w=old: self._cleanup_worker(w))
+        new_worker = _Worker(func, *args, **kwargs)
+        setattr(self, attr_name, new_worker)
+        return new_worker
+
+    # ─── Helpers progreso ───
+    def _mostrar_carga(self, texto="Cargando..."):
+        self.lbl_cargando.setText(texto)
+        self.lbl_cargando.setVisible(True)
+        self.progress.setVisible(True)
+        self.combo_bases.setEnabled(False)
+        self.tabs.setEnabled(False)
+        QApplication.processEvents()
+
+    def _ocultar_carga(self):
+        self.lbl_cargando.setVisible(False)
+        self.progress.setVisible(False)
+        self.combo_bases.setEnabled(True)
+        self.tabs.setEnabled(True)
+
+    def _mostrar_carga_contenedor(self, contenedor, texto="Cargando..."):
+        """Muestra indicador dentro del contenedor scrolleable."""
+        lay = contenedor.layout()
+        if lay is None:
+            lay = QVBoxLayout(contenedor)
+            lay.setSpacing(10)
+            lay.setContentsMargins(0, 0, 0, 0)
+        else:
+            while lay.count():
+                item = lay.takeAt(0)
+                w = item.widget()
+                if w is not None:
+                    w.deleteLater()
+                else:
+                    sub = item.layout()
+                    if sub is not None:
+                        while sub.count():
+                            si = sub.takeAt(0)
+                            sw = si.widget()
+                            if sw:
+                                sw.deleteLater()
+        lbl = QLabel(texto)
+        lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lbl.setStyleSheet("color: #3daee9; font-style: italic; font-size: 13px; padding: 20px;")
+        lay.addWidget(lbl)
+        prog = QProgressBar()
+        prog.setRange(0, 0)
+        prog.setTextVisible(False)
+        prog.setFixedHeight(6)
+        prog.setStyleSheet(
+            "QProgressBar { background-color: #1a1a1a; border: 1px solid #333333; border-radius: 3px; }"
+            "QProgressBar::chunk { background-color: #3daee9; border-radius: 3px; }"
+        )
+        lay.addWidget(prog)
+        QApplication.processEvents()
+        return lay
+
     def _limpiar_tabs(self):
         while self.tabs.count():
             widget = self.tabs.widget(0)
@@ -352,110 +1075,587 @@ class DialogoEstadisticas(QDialog):
             widget.deleteLater()
 
     def _actualizar(self):
-        self._limpiar_tabs()
-
         base = self.combo_bases.currentText()
         if not base:
             return
 
-        info = resumen_base(base)
+        self._limpiar_tabs()
+        self._base_actual = base
+        self._mostrar_carga(f"Cargando {base}...")
 
-        # ── Tab 1: Resumen con promedios ──
-        self._agregar_tab_resumen(base, info)
+        worker = self._start_tracked_worker("_worker_base", resumen_base, base)
+        worker.resultReady.connect(self._on_base_cargada)
+        worker.errorOccurred.connect(lambda e, b=base: self._on_base_error(e, b))
+        worker.finished.connect(self._ocultar_carga)
+        worker.finished.connect(lambda w=worker: self._cleanup_worker(w))
+        worker.start()
 
-        # ── Tab 2: Estados (pie con porcentajes) ──
-        if info["tiene_estado"]:
-            datos = info.get("estados", [])
-            if datos:
-                chart = _crear_pie(
-                    datos, f"Estados — {base}\n(porcentaje del total)"
-                )
-                if chart:
-                    self.tabs.addTab(chart, "Estados")
+    def _on_base_finished(self):
+        self._ocultar_carga()
 
-        # ── Tab 3: Cajas (tabla) ──
-        if info["tiene_caja"]:
-            datos = info.get("cajas", [])
-            if datos:
-                tabla = _crear_tabla(
-                    datos, f"Cajas — {base}"
-                )
-                if tabla:
-                    self.tabs.addTab(tabla, "Cajas")
+    def _on_base_cargada(self, info):
+        if getattr(self, "_is_closing", False):
+            return
+        # Verificar que la base sigue siendo la actual (evita race)
+        base = info.get("base") if isinstance(info, dict) else self._base_actual
+        if base != self._base_actual:
+            # Si es pendiente, ya se manejará en finished
+            return
+        if not info:
+            return
+        # Crear pestañas
+        if info.get("tiene_caja"):
+            caja_tab = self._crear_tab_caja_especifica(base, info)
+            if caja_tab:
+                self.tabs.addTab(caja_tab, "Caja")
 
-        # ── Tabs de fechas: barras anuales + métricas ──
-        fecha_tabs = [
-            ("ingreso", "Ingresos", distribucion_ingreso_anual, "#3daee9"),
-            ("egreso", "Egresos", distribucion_egreso_anual, "#e53935"),
-            ("registro", "Registros", distribucion_registro_anual, "#43a047"),
-            ("fecha", "Fecha", distribucion_fecha_anual, "#8e24aa"),
-            ("ultimo_movimiento", "Últ. Movimiento", distribucion_ultimo_movimiento_anual, "#fb8c00"),
-        ]
+        if info.get("tiene_estado"):
+            estado_tab = self._crear_tab_estado_especifica(base, info)
+            if estado_tab:
+                self.tabs.addTab(estado_tab, "Estado")
 
-        for campo, label, func, color in fecha_tabs:
-            if not info.get(f"tiene_{campo}"):
-                continue
+        campo_tab = self._crear_tab_campo_dinamico(base, info)
+        if campo_tab:
+            self.tabs.addTab(campo_tab, "Campo")
 
-            stats = info.get(f"stats_{campo}", {})
-            datos_anuales = func(base)
+    def _on_base_error(self, msg, base):
+        self._ocultar_carga()
+        # Si hay pendiente, intentar igual
+        if self._pending_base is not None:
+            self._on_base_finished()
+            return
+        lbl = QLabel(f"Error cargando {base}: {msg}")
+        lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lbl.setStyleSheet("color: #e53935; padding: 20px;")
+        self.tabs.addTab(lbl, "Error")
 
-            if not datos_anuales and not stats:
-                continue
+    def _crear_tab_caja_especifica(self, base, info):
+        if not info.get("tiene_caja"):
+            return None
 
-            tab = QWidget()
-            lay = QVBoxLayout(tab)
+        datos_cajas = info.get("cajas", [])
+        if not datos_cajas:
+            return None
+
+        tab = QWidget()
+        lay = QVBoxLayout(tab)
+        lay.setSpacing(10)
+        lay.setContentsMargins(10, 10, 10, 10)
+
+        # Selector de caja (fijo arriba, no scrolleable)
+        fila_sel = QHBoxLayout()
+        lbl_caja = QLabel("Seleccionar caja:")
+        lbl_caja.setStyleSheet("color: #ffffff; font-weight: bold; font-size: 13px;")
+        fila_sel.addWidget(lbl_caja)
+
+        self.combo_cajas = QComboBox()
+        self.combo_cajas.setMinimumWidth(250)
+        self.combo_cajas.setStyleSheet(style_combobox_dark())
+        # Contenedor debe existir antes de conectar la señal
+        self.contenedor_caja = QWidget()
+        self.combo_cajas.blockSignals(True)
+        self.combo_cajas.addItems([c[0] for c in datos_cajas])
+        self.combo_cajas.blockSignals(False)
+        self.combo_cajas.currentIndexChanged.connect(lambda _idx, b=base: self._actualizar_caja(b))
+        fila_sel.addWidget(self.combo_cajas)
+        fila_sel.addStretch(1)
+        lay.addLayout(fila_sel)
+
+        # Scroll tipo página web — todo el contenido scrollea con rueda
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        scroll.setStyleSheet(
+            "QScrollArea { background: transparent; border: none; }"
+            "QScrollBar:vertical { background: #1a1a1a; width: 10px; }"
+            "QScrollBar::handle:vertical { background: #3a3a3a; border-radius: 5px; }"
+            "QScrollBar::handle:vertical:hover { background: #505050; }"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+        )
+        scroll.setWidget(self.contenedor_caja)
+        lay.addWidget(scroll)
+
+        # Mostrar primera caja por defecto
+        self._actualizar_caja(base)
+
+        return tab
+
+    def _actualizar_caja(self, base):
+        caja = self.combo_cajas.currentText()
+        if not caja:
+            return
+
+        self._mostrar_carga_contenedor(self.contenedor_caja, f"Cargando caja {caja}...")
+        self.combo_cajas.setEnabled(False)
+
+        worker = self._start_tracked_worker("_worker_caja", stats_caja, base, caja)
+        worker.resultReady.connect(lambda info, b=base, c=caja: self._on_caja_cargada(info, b, c))
+        worker.errorOccurred.connect(lambda e: self._on_caja_error(e))
+        worker.finished.connect(lambda: self.combo_cajas.setEnabled(True))
+        worker.finished.connect(lambda w=worker: self._cleanup_worker(w))
+        worker.start()
+
+    def _on_caja_cargada(self, info, base, caja):
+        if getattr(self, "_is_closing", False):
+            return
+        if not info:
+            self._mostrar_carga_contenedor(self.contenedor_caja, "Sin datos")
+            return
+        # Verificar que la caja sigue seleccionada
+        try:
+            if self.combo_cajas.currentText() != caja or self._base_actual != base:
+                return
+        except RuntimeError:
+            return
+
+        lay = self.contenedor_caja.layout()
+        if lay is None:
+            lay = QVBoxLayout(self.contenedor_caja)
             lay.setSpacing(10)
+            lay.setContentsMargins(0, 0, 0, 0)
+        else:
+            while lay.count():
+                item = lay.takeAt(0)
+                w = item.widget()
+                if w is not None:
+                    w.deleteLater()
+                else:
+                    sub = item.layout()
+                    if sub is not None:
+                        while sub.count():
+                            sub_item = sub.takeAt(0)
+                            sw = sub_item.widget()
+                            if sw is not None:
+                                sw.deleteLater()
 
-            # Métricas promedio
-            card = _crear_stats_card(stats, campo)
-            if card:
-                lay.addWidget(card)
+        # Tarjeta resumen
+        card = _crear_card_caja(info)
+        if card:
+            lay.addWidget(card)
 
-            # Gráfico de barras por año
+        # Gráfico de estados para esa caja
+        if info["estados"]:
+            pie = _crear_pie(info["estados"], f"Estados de {caja}\n(porcentaje)")
+            if pie:
+                lay.addWidget(pie)
+
+        # Gráfico de distribución temporal anual
+        if info["distribucion_anual"]:
             chart = _crear_barras_anuales(
-                datos_anuales,
-                f"{label} por Año — {base}",
-                color,
+                info["distribucion_anual"],
+                f"Distribución anual ({info['campo_temporal']}) — {caja}",
+                "#3daee9",
             )
             if chart:
                 lay.addWidget(chart)
 
-            self.tabs.addTab(tab, label)
-
-    def _agregar_tab_resumen(self, base, info):
-        tab = QWidget()
-        lay = QVBoxLayout(tab)
-        lay.setSpacing(12)
-
-        # Título
-        titulo = QLabel(f"Resumen de {base}")
-        titulo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        titulo.setStyleSheet(
-            "font-size: 18px; font-weight: bold; color: #3daee9;"
-        )
-        lay.addWidget(titulo)
-
-        # Total
-        total = info["total_registros"]
-        total_lbl = QLabel(f"Total de registros: {total}")
-        total_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        total_lbl.setStyleSheet("font-size: 14px; color: #ffffff;")
-        lay.addWidget(total_lbl)
-
-        # Columnas disponibles
-        cols = info["columnas"]
-        cols_lbl = QLabel(f"Columnas: {len(cols)}")
-        cols_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        cols_lbl.setStyleSheet("font-size: 12px; color: #999999;")
-        lay.addWidget(cols_lbl)
-
-        # Métricas de cada campo de fecha
-        for campo in ["ingreso", "egreso", "registro", "fecha", "ultimo_movimiento"]:
-            stats = info.get(f"stats_{campo}", {})
-            if stats and stats.get("con_fecha", 0) > 0:
-                card = _crear_stats_card(stats, campo)
-                if card:
-                    lay.addWidget(card)
+        # Métricas temporales
+        if info["stats_temporal"] and info["stats_temporal"].get("con_fecha", 0) > 0:
+            card_temp = _crear_card_temporal_caja(info["stats_temporal"], info["campo_temporal"], caja)
+            if card_temp:
+                lay.addWidget(card_temp)
 
         lay.addStretch(1)
-        self.tabs.addTab(tab, "Resumen")
+
+    def _on_caja_error(self, msg):
+        try:
+            self._mostrar_carga_contenedor(self.contenedor_caja, f"Error: {msg}")
+        except Exception:
+            pass
+        try:
+            self.combo_cajas.setEnabled(True)
+        except Exception:
+            pass
+
+    def _crear_tab_estado_especifica(self, base, info):
+        if not info.get("tiene_estado"):
+            return None
+
+        datos_estados = info.get("estados", [])
+        if not datos_estados:
+            return None
+
+        tab = QWidget()
+        lay = QVBoxLayout(tab)
+        lay.setSpacing(10)
+        lay.setContentsMargins(10, 10, 10, 10)
+
+        fila_sel = QHBoxLayout()
+        lbl_estado = QLabel("Seleccionar estado:")
+        lbl_estado.setStyleSheet("color: #ffffff; font-weight: bold; font-size: 13px;")
+        fila_sel.addWidget(lbl_estado)
+
+        self.combo_estados = QComboBox()
+        self.combo_estados.setMinimumWidth(250)
+        self.combo_estados.setStyleSheet(style_combobox_dark())
+        self.contenedor_estado = QWidget()
+        self.combo_estados.blockSignals(True)
+        self.combo_estados.addItems([c[0] for c in datos_estados])
+        self.combo_estados.blockSignals(False)
+        self.combo_estados.currentIndexChanged.connect(lambda _idx, b=base: self._actualizar_estado(b))
+        fila_sel.addWidget(self.combo_estados)
+        fila_sel.addStretch(1)
+        lay.addLayout(fila_sel)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        scroll.setStyleSheet(
+            "QScrollArea { background: transparent; border: none; }"
+            "QScrollBar:vertical { background: #1a1a1a; width: 10px; }"
+            "QScrollBar::handle:vertical { background: #3a3a3a; border-radius: 5px; }"
+            "QScrollBar::handle:vertical:hover { background: #505050; }"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+        )
+        scroll.setWidget(self.contenedor_estado)
+        lay.addWidget(scroll)
+        self._actualizar_estado(base)
+
+        return tab
+
+    def _actualizar_estado(self, base):
+        estado = self.combo_estados.currentText()
+        if not estado:
+            return
+
+        self._mostrar_carga_contenedor(self.contenedor_estado, f"Cargando estado {estado}...")
+        self.combo_estados.setEnabled(False)
+
+        worker = self._start_tracked_worker("_worker_estado", stats_estado, base, estado)
+        worker.resultReady.connect(lambda info, b=base, e=estado: self._on_estado_cargado(info, b, e))
+        worker.errorOccurred.connect(lambda msg: self._on_estado_error(msg))
+        worker.finished.connect(lambda: self.combo_estados.setEnabled(True))
+        worker.finished.connect(lambda w=worker: self._cleanup_worker(w))
+        worker.start()
+
+    def _on_estado_cargado(self, info, base, estado):
+        if getattr(self, "_is_closing", False):
+            return
+        if not info:
+            self._mostrar_carga_contenedor(self.contenedor_estado, "Sin datos")
+            return
+        try:
+            if self.combo_estados.currentText() != estado or self._base_actual != base:
+                return
+        except RuntimeError:
+            return
+
+        lay = self.contenedor_estado.layout()
+        if lay is None:
+            lay = QVBoxLayout(self.contenedor_estado)
+            lay.setSpacing(10)
+            lay.setContentsMargins(0, 0, 0, 0)
+        else:
+            while lay.count():
+                item = lay.takeAt(0)
+                w = item.widget()
+                if w is not None:
+                    w.deleteLater()
+                else:
+                    sub = item.layout()
+                    if sub is not None:
+                        while sub.count():
+                            sub_item = sub.takeAt(0)
+                            sw = sub_item.widget()
+                            if sw is not None:
+                                sw.deleteLater()
+
+        card = _crear_card_estado(info)
+        if card:
+            lay.addWidget(card)
+
+        if info["cajas"]:
+            datos_cajas = info["cajas"][:15]
+            pie = _crear_pie(datos_cajas, f"Cajas de {estado}\n(porcentaje)")
+            if pie:
+                lay.addWidget(pie)
+
+        if info["distribucion_anual"]:
+            chart = _crear_barras_anuales(
+                info["distribucion_anual"],
+                f"Distribución anual ({info['campo_temporal']}) — {estado}",
+                "#e53935",
+            )
+            if chart:
+                lay.addWidget(chart)
+
+        if info["stats_temporal"] and info["stats_temporal"].get("con_fecha", 0) > 0:
+            card_temp = _crear_card_temporal_estado(info["stats_temporal"], info["campo_temporal"], estado)
+            if card_temp:
+                lay.addWidget(card_temp)
+
+        lay.addStretch(1)
+
+    def _on_estado_error(self, msg):
+        try:
+            self._mostrar_carga_contenedor(self.contenedor_estado, f"Error: {msg}")
+        except Exception:
+            pass
+        try:
+            self.combo_estados.setEnabled(True)
+        except Exception:
+            pass
+
+    def _crear_tab_campo_dinamico(self, base, info):
+        cols = columnas_dinamicas(base)
+        if not cols:
+            return None
+
+        tab = QWidget()
+        lay = QVBoxLayout(tab)
+        lay.setSpacing(10)
+        lay.setContentsMargins(10, 10, 10, 10)
+
+        # Fila selector de campo
+        fila_campo = QHBoxLayout()
+        lbl_campo = QLabel("Campo:")
+        lbl_campo.setStyleSheet("color: #ffffff; font-weight: bold; font-size: 13px;")
+        fila_campo.addWidget(lbl_campo)
+
+        self.combo_campos = QComboBox()
+        self.combo_campos.setMinimumWidth(200)
+        self.combo_campos.setStyleSheet(style_combobox_dark())
+        # Priorizar n_lote si existe (caso IPS), luego otros campos útiles
+        if "n_lote" in cols:
+            # Reordenar para que n_lote aparezca primero
+            cols_ord = ["n_lote"] + [c for c in cols if c != "n_lote"]
+        else:
+            cols_ord = cols
+        self.combo_campos.addItems(cols_ord)
+        fila_campo.addWidget(self.combo_campos)
+
+        lbl_valor = QLabel("Valor:")
+        lbl_valor.setStyleSheet("color: #ffffff; font-weight: bold; font-size: 13px;")
+        fila_campo.addWidget(lbl_valor)
+
+        self.combo_valores = QComboBox()
+        self.combo_valores.setMinimumWidth(250)
+        self.combo_valores.setEditable(True)
+        self.combo_valores.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.combo_valores.setStyleSheet(style_combobox_dark())
+        fila_campo.addWidget(self.combo_valores)
+
+        self.btn_campo_consultar = QPushButton("Ver")
+        self.btn_campo_consultar.setStyleSheet(style_pushbutton_dark())
+        self.btn_campo_consultar.setCursor(Qt.CursorShape.PointingHandCursor)
+        fila_campo.addWidget(self.btn_campo_consultar)
+
+        fila_campo.addStretch(1)
+        lay.addLayout(fila_campo)
+
+        self.contenedor_campo = QWidget()
+
+        # Scroll tipo página web
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        scroll.setStyleSheet(
+            "QScrollArea { background: transparent; border: none; }"
+            "QScrollBar:vertical { background: #1a1a1a; width: 10px; }"
+            "QScrollBar::handle:vertical { background: #3a3a3a; border-radius: 5px; }"
+            "QScrollBar::handle:vertical:hover { background: #505050; }"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+        )
+        scroll.setWidget(self.contenedor_campo)
+        lay.addWidget(scroll)
+
+        # Conexiones
+        self.combo_campos.currentTextChanged.connect(lambda campo: self._cargar_valores_campo(base))
+        self.combo_valores.currentIndexChanged.connect(lambda _idx: self._actualizar_campo(base))
+        self.combo_valores.activated.connect(lambda _idx: self._actualizar_campo(base))
+        self.btn_campo_consultar.clicked.connect(lambda: self._actualizar_campo(base))
+        # Enter en el lineEdit del combo editable
+        self.combo_valores.lineEdit().returnPressed.connect(lambda: self._actualizar_campo(base))
+
+        # Carga inicial
+        self._cargar_valores_campo(base)
+
+        return tab
+
+    def _cargar_valores_campo(self, base):
+        campo = self.combo_campos.currentText()
+        if not campo:
+            return
+
+        self.combo_campos.setEnabled(False)
+        self.combo_valores.setEnabled(False)
+        self.btn_campo_consultar.setEnabled(False)
+        self._mostrar_carga_contenedor(self.contenedor_campo, f"Cargando valores de {campo}...")
+
+        worker = self._start_tracked_worker("_worker_valores", lista_valores, base, campo, 500)
+        worker.resultReady.connect(lambda valores, b=base, c=campo: self._on_valores_cargados(valores, b, c))
+        worker.errorOccurred.connect(lambda e: self._on_valores_error(e))
+        worker.finished.connect(lambda: (self.combo_campos.setEnabled(True), self.combo_valores.setEnabled(True), self.btn_campo_consultar.setEnabled(True)))
+        worker.finished.connect(lambda w=worker: self._cleanup_worker(w))
+        worker.start()
+
+    def _on_valores_cargados(self, valores, base, campo):
+        if getattr(self, "_is_closing", False):
+            return
+        try:
+            if self.combo_campos.currentText() != campo or self._base_actual != base:
+                return
+        except RuntimeError:
+            return
+        self.combo_valores.blockSignals(True)
+        self.combo_valores.clear()
+        self.combo_valores.addItems([v[0] for v in valores])
+        completer = self.combo_valores.completer()
+        if completer:
+            completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+            completer.setFilterMode(Qt.MatchFlag.MatchContains)
+        self.combo_valores.blockSignals(False)
+        if valores:
+            self.combo_valores.setCurrentIndex(0)
+            self._actualizar_campo(base)
+        else:
+            lay = self.contenedor_campo.layout()
+            if lay is not None:
+                while lay.count():
+                    item = lay.takeAt(0)
+                    w = item.widget()
+                    if w:
+                        w.deleteLater()
+                    else:
+                        sub = item.layout()
+                        if sub:
+                            while sub.count():
+                                si = sub.takeAt(0)
+                                sw = si.widget()
+                                if sw:
+                                    sw.deleteLater()
+            lbl = _sin_datos_label(f"Sin valores para {campo}")
+            lay.addWidget(lbl)
+
+    def _on_valores_error(self, msg):
+        try:
+            self._mostrar_carga_contenedor(self.contenedor_campo, f"Error cargando valores: {msg}")
+        except Exception:
+            pass
+        try:
+            self.combo_campos.setEnabled(True)
+            self.combo_valores.setEnabled(True)
+            self.btn_campo_consultar.setEnabled(True)
+        except Exception:
+            pass
+
+    def _actualizar_campo(self, base):
+        campo = self.combo_campos.currentText()
+        valor = self.combo_valores.currentText()
+        if not campo or valor is None or valor == "":
+            return
+
+        self._mostrar_carga_contenedor(self.contenedor_campo, f"Cargando {campo}={valor}...")
+        self.combo_campos.setEnabled(False)
+        self.combo_valores.setEnabled(False)
+        self.btn_campo_consultar.setEnabled(False)
+
+        worker = self._start_tracked_worker("_worker_campo", datos_campo_completos, base, campo, valor, 500)
+        worker.resultReady.connect(lambda res, b=base, c=campo, v=valor: self._on_campo_cargado(res, b, c, v))
+        worker.errorOccurred.connect(lambda e: self._on_campo_error(e))
+        worker.finished.connect(lambda: (self.combo_campos.setEnabled(True), self.combo_valores.setEnabled(True), self.btn_campo_consultar.setEnabled(True)))
+        worker.finished.connect(lambda w=worker: self._cleanup_worker(w))
+        worker.start()
+
+    def _on_campo_cargado(self, res, base, campo, valor):
+        if getattr(self, "_is_closing", False):
+            return
+        try:
+            if self.combo_campos.currentText() != campo or self.combo_valores.currentText() != valor or self._base_actual != base:
+                return
+        except RuntimeError:
+            return
+
+        info = res.get("info") if isinstance(res, dict) else None
+        combinada = res.get("combinada", []) if isinstance(res, dict) else []
+
+        lay = self.contenedor_campo.layout()
+        if lay is None:
+            lay = QVBoxLayout(self.contenedor_campo)
+            lay.setSpacing(10)
+            lay.setContentsMargins(0, 0, 0, 0)
+        else:
+            while lay.count():
+                item = lay.takeAt(0)
+                w = item.widget()
+                if w is not None:
+                    w.deleteLater()
+                else:
+                    sub = item.layout()
+                    if sub is not None:
+                        while sub.count():
+                            sub_item = sub.takeAt(0)
+                            sw = sub_item.widget()
+                            if sw is not None:
+                                sw.deleteLater()
+
+        if not info or info.get("total_valor", 0) == 0:
+            lbl = _sin_datos_label(f"{campo} = {valor}")
+            lay.addWidget(lbl)
+            lay.addStretch(1)
+            return
+
+        card = _crear_card_campo(info)
+        if card:
+            lay.addWidget(card)
+
+        if info.get("estados"):
+            datos_est = info["estados"][:12]
+            pie = _crear_pie(datos_est, f"Estados de {campo}={valor}\n(porcentaje)")
+            if pie:
+                lay.addWidget(pie)
+
+        if info.get("cajas"):
+            datos_cajas = info["cajas"][:15]
+            pie2 = _crear_pie(datos_cajas, f"Cajas de {campo}={valor}\n(porcentaje)")
+            if pie2:
+                lay.addWidget(pie2)
+
+        if info.get("distribucion_anual"):
+            chart_bar = _crear_barras_anuales(
+                info["distribucion_anual"],
+                f"Distribución anual (barras) — {campo}={valor}",
+                "#fb8c00",
+            )
+            if chart_bar:
+                chart_bar.setMinimumHeight(520)
+                chart_bar.setMaximumHeight(560)
+                lay.addWidget(chart_bar)
+
+            total_anual = sum(v for _, v in info["distribucion_anual"])
+            if total_anual:
+                datos_torta = [
+                    (anio, cant, round(cant * 100 / total_anual, 1))
+                    for anio, cant in info["distribucion_anual"]
+                ]
+                pie_anual = _crear_pie(datos_torta, f"Distribución anual (torta) — {campo}={valor}")
+                if pie_anual:
+                    pie_anual.setMinimumHeight(520)
+                    pie_anual.setMaximumHeight(560)
+                    lay.addWidget(pie_anual)
+
+        # Tabla combinada registro (entrada) + egreso + estado, ordenada ascendente
+        if combinada:
+            tabla_comb = _crear_tabla_combinada(
+                combinada, f"Entrada → Egreso (ordenado asc. por entrada) — {campo}={valor}"
+            )
+            lay.addWidget(tabla_comb)
+        else:
+            lay.addWidget(_sin_datos_label(f"Sin registro/egreso para {campo}={valor}"))
+
+        lay.addStretch(1)
+
+    def _on_campo_error(self, msg):
+        try:
+            self._mostrar_carga_contenedor(self.contenedor_campo, f"Error: {msg}")
+        except Exception:
+            pass
+        try:
+            self.combo_campos.setEnabled(True)
+            self.combo_valores.setEnabled(True)
+            self.btn_campo_consultar.setEnabled(True)
+        except Exception:
+            pass

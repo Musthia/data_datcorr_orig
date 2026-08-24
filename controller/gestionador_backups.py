@@ -144,7 +144,7 @@ class GestorBackups(QObject):
                 if clave in datos:
                     self.config[clave] = datos[clave]
 
-            logging.info(f"[BACKUP] Configuración cargada desde {self.config_path}")
+            #logging.info(f"[BACKUP] Configuración cargada desde {self.config_path}")
         except Exception:
             logging.exception("[BACKUP] No se pudo leer la configuración")
 
