@@ -440,6 +440,33 @@ class Ui_MainWindow(object):
 
         self.gridLayout.addWidget(self.line_2, 1, 0, 1, 3)
 
+        self.pushButton_exportar_a_excel = QPushButton(self.frame)
+        self.pushButton_exportar_a_excel.setObjectName(u"pushButton_exportar_a_excel")
+        self.pushButton_exportar_a_excel.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.pushButton_exportar_a_excel.setStyleSheet(u"QPushButton {\n"
+"    background-color:#9b759e;\n"
+"    color: #ecf0f1;\n"
+"    border: 1px solid #1a252f;\n"
+" \n"
+"    padding: 6px 12px;\n"
+"    font-weight: bold;\n"
+"    font-size: 11px;\n"
+"}\n"
+"QPushButton:hover {\n"
+"    background-color: #948d76;     /* tono m\u00e1s claro al pasar el mouse */\n"
+"}\n"
+"QPushButton:pressed {\n"
+"    background-color: #bab9b5;     /* m\u00e1s oscuro al presionar */\n"
+"    border: 2px solid #1a252f;\n"
+"}\n"
+"QPushButton:disabled {\n"
+"    background-color: #a7b0b5;\n"
+"    color: #dfe4e8;\n"
+"    border: 1px solid #95a5a6;\n"
+"}")
+
+        self.gridLayout.addWidget(self.pushButton_exportar_a_excel, 2, 2, 1, 1)
+
 
         self.gridLayout_2.addWidget(self.frame, 7, 5, 2, 1)
 
@@ -518,9 +545,13 @@ class Ui_MainWindow(object):
 #endif // QT_CONFIG(tooltip)
         self.pushButton_carga_datos.setText(QCoreApplication.translate("MainWindow", u"Carga de Datos", None))
 #if QT_CONFIG(tooltip)
-        self.pushButton_estadisticas.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\">INICIAR SESION <br/>DE <br/>CARGA DE DATOS</p></body></html>", None))
+        self.pushButton_estadisticas.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\">CREAR </p><p align=\"center\">ESTADISTICAS </p></body></html>", None))
 #endif // QT_CONFIG(tooltip)
         self.pushButton_estadisticas.setText(QCoreApplication.translate("MainWindow", u"Estadisticas", None))
+#if QT_CONFIG(tooltip)
+        self.pushButton_exportar_a_excel.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\">Exportar selecci\u00f3n a Excel</p></body></html>", None))
+#endif // QT_CONFIG(tooltip)
+        self.pushButton_exportar_a_excel.setText(QCoreApplication.translate("MainWindow", u"Exportar a excel", None))
 #if QT_CONFIG(tooltip)
         self.combo_bases.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\"><span style=\" font-weight:700;\">SELECCIONAR BASE <br/>DE DATOS</span></p></body></html>", None))
 #endif // QT_CONFIG(tooltip)

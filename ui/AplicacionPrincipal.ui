@@ -1026,7 +1026,7 @@ QPushButton:disabled {
           <cursorShape>PointingHandCursor</cursorShape>
          </property>
          <property name="toolTip">
-          <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p align=&quot;center&quot;&gt;INICIAR SESION &lt;br/&gt;DE &lt;br/&gt;CARGA DE DATOS&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+          <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p align=&quot;center&quot;&gt;CREAR &lt;/p&gt;&lt;p align=&quot;center&quot;&gt;ESTADISTICAS &lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
          </property>
          <property name="styleSheet">
           <string notr="true">QPushButton {
@@ -1075,6 +1075,42 @@ QPushButton:disabled {
          </property>
          <property name="orientation">
           <enum>Qt::Orientation::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item row="2" column="2">
+        <widget class="QPushButton" name="pushButton_exportar_a_excel">
+         <property name="cursor">
+          <cursorShape>PointingHandCursor</cursorShape>
+         </property>
+         <property name="toolTip">
+          <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p align=&quot;center&quot;&gt;Exportar selección a Excel&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+         </property>
+         <property name="styleSheet">
+          <string notr="true">QPushButton {
+    background-color:#9b759e;
+    color: #ecf0f1;
+    border: 1px solid #1a252f;
+ 
+    padding: 6px 12px;
+    font-weight: bold;
+    font-size: 11px;
+}
+QPushButton:hover {
+    background-color: #948d76;     /* tono más claro al pasar el mouse */
+}
+QPushButton:pressed {
+    background-color: #bab9b5;     /* más oscuro al presionar */
+    border: 2px solid #1a252f;
+}
+QPushButton:disabled {
+    background-color: #a7b0b5;
+    color: #dfe4e8;
+    border: 1px solid #95a5a6;
+}</string>
+         </property>
+         <property name="text">
+          <string>Exportar a excel</string>
          </property>
         </widget>
        </item>

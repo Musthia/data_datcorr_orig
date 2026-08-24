@@ -222,6 +222,17 @@ class VentanaPrincipal(QMainWindow):
             self.abrir_dialogo_estadisticas
         )
 
+        self.ui.pushButton_exportar_a_excel.setCursor(
+            QCursor(Qt.CursorShape.PointingHandCursor)
+        )
+        self.ui.pushButton_exportar_a_excel.setStyleSheet(style_pushbutton_dark())
+        self.ui.pushButton_exportar_a_excel.setToolTip(
+            "Exportar filas seleccionadas de la pestaña activa a Excel"
+        )
+        self.ui.pushButton_exportar_a_excel.clicked.connect(
+            self.exportar_a_excel
+        )
+
         # Cerrar diálogo de estadísticas al cerrar ventana principal
         self._dialogo_estadisticas = None
 
@@ -267,6 +278,44 @@ class VentanaPrincipal(QMainWindow):
         self._dialogo_estadisticas.show()
         self._dialogo_estadisticas.raise_()
         self._dialogo_estadisticas.activateWindow()
+
+    def exportar_a_excel(self):
+        from controller.exportador_excel import exportar_seleccion
+
+        # Obtener la pestaña activa
+        index = self.ui.tabwidget_resultados_consulta.currentIndex()
+        if index < 0:
+            from PySide6.QtWidgets import QMessageBox
+            QMessageBox.warning(
+                self,
+                "Sin pestaña activa",
+                "No hay una pestaña abierta para exportar.",
+            )
+            return
+
+        widget = self.ui.tabwidget_resultados_consulta.widget(index)
+        if widget is None:
+            return
+
+        # Buscar la vista (QTableView o QTreeView) dentro del widget
+        view = None
+        from PySide6.QtWidgets import QTableView, QTreeView
+        views = widget.findChildren(QTableView)
+        if not views:
+            views = widget.findChildren(QTreeView)
+        if views:
+            view = views[0]
+
+        if view is None:
+            from PySide6.QtWidgets import QMessageBox
+            QMessageBox.warning(
+                self,
+                "Sin datos",
+                "No se encontraron datos en la pestaña activa.",
+            )
+            return
+
+        exportar_seleccion(view, parent=self)
 
     def cerrar_pestana_resultado(self, index):
 
@@ -580,6 +629,7 @@ class VentanaPrincipal(QMainWindow):
         view.setAlternatingRowColors(True)
         view.setSortingEnabled(True)
         view.setSelectionBehavior(QTableView.SelectRows)
+        view.setSelectionMode(QTableView.ExtendedSelection)
         view.setEditTriggers(QTableView.NoEditTriggers)
 
         model = QStandardItemModel()
@@ -869,6 +919,7 @@ class VentanaPrincipal(QMainWindow):
 
             tree.setAlternatingRowColors(True)
             tree.setSortingEnabled(True)
+            tree.setSelectionMode(QTreeView.ExtendedSelection)
             tree.setEditTriggers(QTreeView.NoEditTriggers)
 
             header = tree.header()
