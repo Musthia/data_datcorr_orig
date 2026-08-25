@@ -3,7 +3,7 @@
 import importlib
 from PySide6.QtWidgets import QMessageBox, QDialog
 
-from ui.theme import aplicar_tema_dark
+from ui.theme import aplicar_tema_dark, aplicar_tema_light, _obtener_tema
 
 
 def cargar_plantilla(nombre_base, tabwidget, parent=None):
@@ -67,8 +67,11 @@ def cargar_plantilla(nombre_base, tabwidget, parent=None):
             except Exception:
                 pass
 
-    # Aplicar tema negro (sobrescribe estilos inline claros del .ui)
-    aplicar_tema_dark(widget)
+    # Aplicar tema actual (sobrescribe estilos inline claros del .ui)
+    if _obtener_tema() == "light":
+        aplicar_tema_light(widget)
+    else:
+        aplicar_tema_dark(widget)
 
     widget.setProperty("base_nombre", nombre_base)
 

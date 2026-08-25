@@ -1,0 +1,232 @@
+# controller/dialogo_crear_plantilla.py
+"""
+Diálogo para crear una plantilla nueva con sus campos personalizados.
+
+El usuario indica:
+    - Nombre de la plantilla (sin espacios, se usará como nombre de archivo)
+    - Campos adicionales (mínimo 1, todos de tipo texto)
+
+Campos predefinidos (no editables):
+    - id_{nombre}  INTEGER PRIMARY KEY
+    - registro     TEXT con fecha/hora automática
+"""
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QCursor
+from PySide6.QtWidgets import (
+    QDialog,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+)
+
+from ui.styles import style_dialog_dark, style_pushbutton_dark
+
+
+class DialogoCrearPlantilla(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Crear Plantilla Nueva")
+        self.setMinimumWidth(480)
+        self.setMinimumHeight(500)
+        self.setStyleSheet(style_dialog_dark())
+
+        layout = QVBoxLayout(self)
+
+        # ─── Título ───
+        titulo = QLabel("Crear nueva plantilla")
+        titulo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        titulo.setStyleSheet(
+            "font-size: 16px; font-weight: bold; color: #3daee9; padding: 8px;"
+        )
+        layout.addWidget(titulo)
+
+        # ─── Nombre ───
+        lbl_nombre = QLabel("Nombre de la plantilla:")
+        lbl_nombre.setStyleSheet("color: #cccccc; font-weight: bold;")
+        layout.addWidget(lbl_nombre)
+
+        self.input_nombre = QLineEdit()
+        self.input_nombre.setPlaceholderText("Ejemplo: MIPROPIA (sin espacios ni ñ)")
+        self.input_nombre.setStyleSheet(
+            "QLineEdit { background-color: #101010; color: #f0f0f0;"
+            " border: 1px solid #333333; padding: 6px; font-size: 12px; }"
+            "QLineEdit:focus { border: 1px solid #3daee9; }"
+        )
+        layout.addWidget(self.input_nombre)
+
+        info_nombre = QLabel("Se creará: plantilla_NOMBRE.ui, plantilla_NOMBRE.py, datcorr_dao_nombre.py, NOMBRE.db")
+        info_nombre.setWordWrap(True)
+        info_nombre.setStyleSheet("color: #777777; font-size: 10px;")
+        layout.addWidget(info_nombre)
+
+        # ─── Campos predefinidos ───
+        lbl_predef = QLabel("Campos predefinidos (automáticos):")
+        lbl_predef.setStyleSheet("color: #999999; font-weight: bold;")
+        layout.addWidget(lbl_predef)
+
+        lista_predef = QListWidget()
+        lista_predef.setMaximumHeight(60)
+        lista_predef.setStyleSheet(
+            "QListWidget { background-color: #0d0d0d; color: #888888;"
+            " border: 1px solid #333333; font-style: italic; }"
+        )
+        lista_predef.addItem("id_{nombre}  —  INTEGER PRIMARY KEY")
+        lista_predef.addItem("registro  —  TEXT (fecha/hora automática)")
+        layout.addWidget(lista_predef)
+
+        # ─── Campos personalizados ───
+        lbl_campos = QLabel("Campos personalizados (mínimo 1):")
+        lbl_campos.setStyleSheet("color: #cccccc; font-weight: bold;")
+        layout.addWidget(lbl_campos)
+
+        self.lista_campos = QListWidget()
+        self.lista_campos.setStyleSheet(
+            "QListWidget { background-color: #0d0d0d; color: #f0f0f0;"
+            " border: 1px solid #333333; }"
+            "QListWidget::item { padding: 4px; }"
+            "QListWidget::item:selected { background-color: #1f3a4d; }"
+        )
+        layout.addWidget(self.lista_campos)
+
+        # ─── Agregar campo ───
+        fila_campo = QHBoxLayout()
+        fila_campo.setSpacing(6)
+
+        self.input_campo = QLineEdit()
+        self.input_campo.setPlaceholderText("Nombre del campo (ej: descripcion)")
+        self.input_campo.setStyleSheet(
+            "QLineEdit { background-color: #101010; color: #f0f0f0;"
+            " border: 1px solid #333333; padding: 6px; font-size: 12px; }"
+            "QLineEdit:focus { border: 1px solid #3daee9; }"
+        )
+        self.input_campo.returnPressed.connect(self._agregar_campo)
+        fila_campo.addWidget(self.input_campo)
+
+        btn_agregar = QPushButton("+ Agregar")
+        btn_agregar.setStyleSheet(style_pushbutton_dark())
+        btn_agregar.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        btn_agregar.clicked.connect(self._agregar_campo)
+        fila_campo.addWidget(btn_agregar)
+
+        btn_quitar = QPushButton("- Quitar")
+        btn_quitar.setStyleSheet(style_pushbutton_dark())
+        btn_quitar.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        btn_quitar.clicked.connect(self._quitar_campo)
+        fila_campo.addWidget(btn_quitar)
+
+        layout.addLayout(fila_campo)
+
+        # ─── Botones finales ───
+        fila_botones = QHBoxLayout()
+
+        btn_crear = QPushButton("Crear Plantilla")
+        btn_crear.setStyleSheet(style_pushbutton_dark())
+        btn_crear.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        btn_crear.clicked.connect(self._crear)
+        fila_botones.addWidget(btn_crear)
+
+        fila_botones.addStretch(1)
+
+        btn_cancelar = QPushButton("Cancelar")
+        btn_cancelar.setStyleSheet(style_pushbutton_dark())
+        btn_cancelar.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        btn_cancelar.clicked.connect(self.reject)
+        fila_botones.addWidget(btn_cancelar)
+
+        layout.addLayout(fila_botones)
+
+    def _agregar_campo(self):
+        texto = self.input_campo.text().strip()
+        if not texto:
+            return
+
+        # Validar nombre de campo
+        texto_limpio = texto.lower().replace(" ", "_").replace("ñ", "n")
+        for caract in texto_limpio:
+            if not caract.isalnum() and caract != "_":
+                QMessageBox.warning(
+                    self,
+                    "Nombre inválido",
+                    f"El campo '{texto}' contiene caracteres no permitidos.\n"
+                    "Solo se permiten letras, números y guiones bajos."
+                )
+                return
+
+        # Verificar duplicados
+        existentes = [
+            self.lista_campos.item(i).text()
+            for i in range(self.lista_campos.count())
+        ]
+        if texto_limpio in existentes:
+            QMessageBox.warning(
+                self,
+                "Campo duplicado",
+                f"Ya existe un campo llamado '{texto_limpio}'."
+            )
+            return
+
+        item = QListWidgetItem(texto_limpio)
+        self.lista_campos.addItem(item)
+        self.input_campo.clear()
+        self.input_campo.setFocus()
+
+    def _quitar_campo(self):
+        actual = self.lista_campos.currentRow()
+        if actual >= 0:
+            self.lista_campos.takeItem(actual)
+
+    def _crear(self):
+        nombre = self.input_nombre.text().strip()
+        if not nombre:
+            QMessageBox.warning(
+                self,
+                "Nombre requerido",
+                "Debe indicar un nombre para la plantilla."
+            )
+            return
+
+        # Limpiar nombre
+        nombre_limpio = nombre.lower().replace(" ", "_").replace("ñ", "n")
+        for caract in nombre_limpio:
+            if not caract.isalnum() and caract != "_":
+                QMessageBox.warning(
+                    self,
+                    "Nombre inválido",
+                    f"El nombre '{nombre}' contiene caracteres no permitidos.\n"
+                    "Solo se permiten letras, números y guiones bajos."
+                )
+                return
+
+        # Recoger campos
+        campos = [
+            self.lista_campos.item(i).text()
+            for i in range(self.lista_campos.count())
+        ]
+
+        if not campos:
+            QMessageBox.warning(
+                self,
+                "Sin campos",
+                "Debe agregar al menos un campo personalizado."
+            )
+            return
+
+        # Devolver datos
+        self._nombre = nombre_limpio
+        self._campos = campos
+        self.accept()
+
+    @property
+    def nombre(self):
+        return getattr(self, "_nombre", "")
+
+    @property
+    def campos(self):
+        return getattr(self, "_campos", [])

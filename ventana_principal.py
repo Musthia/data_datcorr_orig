@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidgetAction,
     QStyledItemDelegate,
     QStyle,
+    QProgressBar,
 )
 
 # =========================
@@ -274,28 +275,57 @@ class VentanaPrincipal(QMainWindow):
         # Configuración de Botones y Contenedor Animado
         # ==========================================
         
-        # 1. Tus 2 botones de uso cotidiano se quedan visibles normalmente:
-        self.ui.pushButton_consulta_bases.setStyleSheet(style_pushbutton_dark()) # Cotidiano 1
-        self.ui.pushButton_exportar_a_excel.setStyleSheet(style_pushbutton_dark()) # Cotidiano 2
+        # 1. Botón cotidiano: exportar
+        self.ui.pushButton_exportar_a_excel.setStyleSheet(style_pushbutton_dark())
         self.ui.pushButton_exportar_a_excel.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.ui.pushButton_exportar_a_excel.setToolTip("Exportar filas seleccionadas de la pestaña activa a Excel")
         self.ui.pushButton_exportar_a_excel.clicked.connect(self.exportar_a_excel)
+
+        # 1b. Switch de tema compacto al lado del botón exportar
+        from ui.theme import SwitchTema
+        self._switch_tema = SwitchTema()
+        self._switch_tema._toggle.clicked.connect(self._cambiar_tema)
+        self.ui.gridLayout_2.addWidget(self._switch_tema, 17, 6, 1, 1)
         
-        # 2. Creamos la instancia del Frame Colapsable Animado
+        # 2. Crear pushButton_estadisticas si no existe en el UI
+        if not hasattr(self.ui, "pushButton_estadisticas"):
+            self.ui.pushButton_estadisticas = QPushButton("Estadísticas", self.ui.centralwidget)
+            self.ui.pushButton_estadisticas.setObjectName("pushButton_estadisticas")
+            self.ui.pushButton_estadisticas.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+            self.ui.pushButton_estadisticas.setStyleSheet(style_pushbutton_dark())
+
+        # 3. Grupo colapsable: Herramientas Básicas (carga datos + base datos)
+        self.seccion_basica = WidgetColapsable(titulo="Herramientas Básicas", parent=self)
+        self.seccion_basica.toggle_button.setStyleSheet(style_pushbutton_dark())
+
+        self.ui.pushButton_carga_datos.setStyleSheet(style_pushbutton_dark())
+        self.ui.pushButton_carga_datos.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.ui.pushButton_carga_datos.setToolTip("Iniciar sesión de carga de datos")
+        self.seccion_basica.agregar_widget(self.ui.pushButton_carga_datos)
+
+        self.ui.pushButton_consulta_bases.setStyleSheet(style_pushbutton_dark())
+        self.ui.pushButton_consulta_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.ui.pushButton_consulta_bases.setToolTip("Consultar base de datos completa")
+        self.seccion_basica.agregar_widget(self.ui.pushButton_consulta_bases)
+
+        # 4. Grupo colapsable: Herramientas Avanzadas
         self.seccion_periodica = WidgetColapsable(titulo="Herramientas Avanzadas", parent=self)
-        
-        # Estilo rápido para el botón del colapsable para que combine con tus estilos oscuros
-        self.seccion_periodica.toggle_button.setStyleSheet(style_pushbutton_dark()) 
+        self.seccion_periodica.toggle_button.setStyleSheet(style_pushbutton_dark())
 
-
-        # 3. Agrupamos y movemos los botones PERIÓDICOS dentro del colapsable
-        # (Esto los remueve automáticamente de su layout original en el UI)
         self.seccion_periodica.agregar_widget(self.ui.pushButton_respaldar_bases)
         self.seccion_periodica.agregar_widget(self.ui.pushButton_restaurar_bases)
         self.seccion_periodica.agregar_widget(self.ui.pushButton_estadisticas)
-        # Puedes seguir usando .agregar_widget() si sigues creando más botones periódicos de forma dinámica o desde el UI...
 
-        # Configuración adicional para los botones periódicos (cursores y tooltips se mantienen)
+        # Crear botón "Crear Plantilla" dinámicamente
+        self.ui.pushButton_crea_plantilla = QPushButton("Crear Plantilla", self.ui.centralwidget)
+        self.ui.pushButton_crea_plantilla.setObjectName("pushButton_crea_plantilla")
+        self.ui.pushButton_crea_plantilla.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.ui.pushButton_crea_plantilla.setStyleSheet(style_pushbutton_dark())
+        self.ui.pushButton_crea_plantilla.setToolTip("Crear una nueva plantilla y base de datos")
+        self.ui.pushButton_crea_plantilla.clicked.connect(self.abrir_dialogo_crear_plantilla)
+        self.seccion_periodica.agregar_widget(self.ui.pushButton_crea_plantilla)
+
+        # Configuración de botones avanzados
         self.ui.pushButton_respaldar_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.ui.pushButton_respaldar_bases.setToolTip("Realizar y programar respaldos de las bases de datos")
         self.ui.pushButton_respaldar_bases.clicked.connect(self.abrir_dialogo_backups)
@@ -307,29 +337,31 @@ class VentanaPrincipal(QMainWindow):
         self.ui.pushButton_estadisticas.clicked.connect(self.abrir_dialogo_estadisticas)
 
 
-        # 4. Inyectamos el Frame Colapsable dentro del Frame Contenedor de Qt Designer
-        # NOTA: Reemplaza 'frame_botones_contenedor' por el nombre del objeto QFrame/QWidget 
-        # que creaste en Qt Designer para albergar este grupo de botones.
+        # 5. Inyectar ambos grupos en el Frame Contenedor
         if hasattr(self.ui, "frame_botones_contenedor"):
-            # Si tu frame ya tiene un layout asignado en Qt Designer, lo añadimos ahí:
             if self.ui.frame_botones_contenedor.layout():
+                self.ui.frame_botones_contenedor.layout().addWidget(self.seccion_basica)
                 self.ui.frame_botones_contenedor.layout().addWidget(self.seccion_periodica)
             else:
-                # Si no tiene layout, le creamos uno dinámico
                 layout_frame = QVBoxLayout(self.ui.frame_botones_contenedor)
                 layout_frame.setContentsMargins(0, 0, 0, 0)
+                layout_frame.addWidget(self.seccion_basica)
                 layout_frame.addWidget(self.seccion_periodica)
         else:
-            # Fallback: si no existe el frame contenedor, lo agregamos al toolBox en la sección Periodica o al layout principal
-            # Intentar agregarlo al layout del Periodico o al grid principal
             try:
-                # Agregar al grid principal debajo del toolBox
+                self.ui.gridLayout_2.addWidget(self.seccion_basica, 10, 1, 1, 7)
                 self.ui.gridLayout_2.addWidget(self.seccion_periodica, 11, 1, 1, 7)
             except Exception:
                 pass
 
         # Cerrar diálogo de estadísticas al cerrar ventana principal
         self._dialogo_estadisticas = None
+
+    def _cambiar_tema(self):
+        from ui.theme import cambiar_tema_app, _obtener_tema
+        app = QApplication.instance()
+        tema_nuevo = "light" if _obtener_tema() == "dark" else "dark"
+        cambiar_tema_app(app, tema_nuevo, self)
 
     def closeEvent(self, event):
         if hasattr(self, "_dialogo_estadisticas") and self._dialogo_estadisticas is not None:
@@ -373,6 +405,48 @@ class VentanaPrincipal(QMainWindow):
         self._dialogo_estadisticas.show()
         self._dialogo_estadisticas.raise_()
         self._dialogo_estadisticas.activateWindow()
+
+    def abrir_dialogo_crear_plantilla(self):
+        from controller.dialogo_crear_plantilla import DialogoCrearPlantilla
+        from controller.creador_plantillas import crear_plantilla
+
+        dialogo = DialogoCrearPlantilla(parent=self)
+        if dialogo.exec() != QDialog.Accepted:
+            return
+
+        nombre = dialogo.nombre
+        campos = dialogo.campos
+
+        try:
+            archivos = crear_plantilla(nombre, campos)
+
+            QMessageBox.information(
+                self,
+                "Plantilla creada",
+                f"Se crearon los archivos:\n\n"
+                f"UI: {archivos['ui']}\n"
+                f"PY: {archivos['py']}\n"
+                f"DAO: {archivos['dao']}\n"
+                f"DB: {archivos['db']}\n\n"
+                f"La plantilla ya está disponible en el selector de bases.",
+            )
+
+            # Refrescar combo de bases
+            from controller.selector_bases import SelectorBasesDialog
+            bases = [
+                f.replace(".db", "")
+                for f in os.listdir(obtener_ruta_bases())
+                if f.endswith(".db")
+            ]
+            self.ui.combo_bases.clear()
+            self.ui.combo_bases.addItems(sorted(bases))
+
+        except Exception as e:
+            QMessageBox.critical(
+                self,
+                "Error al crear plantilla",
+                str(e),
+            )
 
     def exportar_a_excel(self):
         from controller.exportador_excel import exportar_seleccion
@@ -734,7 +808,25 @@ class VentanaPrincipal(QMainWindow):
         layout.addWidget(view)
 
         # ---------- CARGA DE DATOS ----------
-        for fila in resultados:
+        total = len(resultados)
+
+        # Crear barra de progreso temporal
+        progress = QProgressBar()
+        progress.setMaximum(total if total > 0 else 1)
+        progress.setValue(0)
+        progress.setFormat(f"Creando pestaña {base}: %v de %m registros")
+        progress.setStyleSheet(
+            "QProgressBar { background-color: #1a1a1a; border: 1px solid #333333;"
+            " text-align: center; color: #ffffff; font-size: 11px; }"
+            "QProgressBar::chunk { background-color: #3daee9; }"
+        )
+        progress.setMinimumHeight(24)
+        self.statusBar().addPermanentWidget(progress)
+        progress.show()
+        QApplication.processEvents()
+
+        BATCH = 500
+        for i, fila in enumerate(resultados):
             id_registro = fila[0]
             datos = fila[1:]
 
@@ -747,6 +839,14 @@ class VentanaPrincipal(QMainWindow):
                 items.append(item)
 
             model.appendRow(items)
+
+            if (i + 1) % BATCH == 0 or (i + 1) == total:
+                progress.setValue(i + 1)
+                QApplication.processEvents()
+
+        # Quitar barra después de un breve delay
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(1500, lambda: self.statusBar().removeWidget(progress))
 
         # ---------- TÍTULO ----------
         titulo = f"DATABASE {base} ({cantidad})"
@@ -793,10 +893,27 @@ class VentanaPrincipal(QMainWindow):
             )
             return
 
+        total = len(filas)
         model.setColumnCount(len(columnas))
         model.setHorizontalHeaderLabels(columnas)
 
-        for fila in filas:
+        # Crear barra de progreso temporal
+        progress = QProgressBar()
+        progress.setMaximum(total if total > 0 else 1)
+        progress.setValue(0)
+        progress.setFormat(f"Cargando {base}: %v de %m registros")
+        progress.setStyleSheet(
+            "QProgressBar { background-color: #1a1a1a; border: 1px solid #333333;"
+            " text-align: center; color: #ffffff; font-size: 11px; }"
+            "QProgressBar::chunk { background-color: #3daee9; }"
+        )
+        progress.setMinimumHeight(24)
+        self.statusBar().addPermanentWidget(progress)
+        progress.show()
+        QApplication.processEvents()
+
+        BATCH = 500
+        for i, fila in enumerate(filas):
             items = []
             for valor in fila:
                 texto = "" if valor is None else str(valor)
@@ -812,6 +929,14 @@ class VentanaPrincipal(QMainWindow):
                 items.append(item)
 
             model.appendRow(items)
+
+            if (i + 1) % BATCH == 0 or (i + 1) == total:
+                progress.setValue(i + 1)
+                QApplication.processEvents()
+
+        # Quitar barra después de un breve delay
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(1500, lambda: self.statusBar().removeWidget(progress))
 
 
     def on_pushButton_carga_datos_clicked(self):
