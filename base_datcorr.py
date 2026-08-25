@@ -7,6 +7,13 @@ import os
 import sys
 import logging
 
+# En producción (--onefile), agregar la carpeta del exe a sys.path
+# para que las plantillas creadas en runtime se puedan importar
+if getattr(sys, 'frozen', False):
+    _exe_dir = os.path.dirname(sys.executable)
+    if _exe_dir not in sys.path:
+        sys.path.insert(0, _exe_dir)
+
 # UI
 from ui.inicio_sesion_ui import Ui_MainWindow
 

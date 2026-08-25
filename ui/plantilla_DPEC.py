@@ -1,6 +1,7 @@
 # ui/plantilla_dpec.py
 
 import os
+import sys
 import sqlite3
 
 from PySide6.QtWidgets import (
@@ -41,15 +42,35 @@ from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_
 import ui.labels_png_rc
 
 
+def _ruta_ui():
+    """Resuelve la ruta del .ui según entorno (desarrollo o producción)."""
+    if getattr(sys, 'frozen', False):
+        base = os.path.dirname(sys.executable)
+    else:
+        base = os.path.dirname(__file__)
+    return os.path.join(base, "plantilla_dpec.ui")
+
+
+def _ruta_base():
+    """Resuelve la carpeta de la base de datos."""
+    return obtener_ruta_bases()
+
+
 class Plantilla(QWidget):
     CAMPOS_CARGA_POR_ORIGEN = {
-        "n_rango": [
-            "n_rango",
+        "rango": [
+            "rango",
+            "caja",
+            "expediente",
+            "ano",
         ],
     }
 
     MAPEO_COLUMNAS_DB = {
-        "N Rango": "n_rango",
+        "Rango": "rango",
+        "Caja": "caja",
+        "Expediente": "expediente",
+        "Ano": "ano",
 
     }
 
@@ -59,10 +80,7 @@ class Plantilla(QWidget):
         self.base_actual = base_actual
         self.campos_habilitados = campos_habilitados
 
-        ruta_ui = os.path.join(
-            os.path.dirname(__file__),
-            "plantilla_dpec.ui"
-        )
+        ruta_ui = _ruta_ui()
 
         loader = QUiLoader()
         archivo_ui = QFile(ruta_ui)
@@ -83,13 +101,10 @@ class Plantilla(QWidget):
 
         QTimer.singleShot(
             0,
-            self.ui.line_n_rango.setFocus
+            self.ui.line_rango.setFocus
         )
 
-        ruta_db = os.path.join(
-            obtener_ruta_bases(),
-            f"{self.base_actual}.db"
-        )
+        ruta_db = os.path.join(_ruta_base(), f"{self.base_actual}.db")
 
         self.dao = DatcorrDAO(ruta_db)
 
@@ -105,7 +120,7 @@ class Plantilla(QWidget):
         self.modelo_sesion = QStandardItemModel(self)
         self.modelo_sesion.itemChanged.connect(self._item_editado)
         self.modelo_sesion.setHorizontalHeaderLabels([
-"N Rango"
+"Rango", "Caja", "Expediente", "Ano"
         ])
 
         self.ui.treeView_carga_dpec.setModel(self.modelo_sesion)
@@ -117,7 +132,7 @@ class Plantilla(QWidget):
 
     def _configurar_navegacion_enter(self):
         campos_orden = [
-self.ui.line_n_rango
+self.ui.line_rango, self.ui.line_caja, self.ui.line_expediente, self.ui.line_ano
         ]
         for i, campo in enumerate(campos_orden):
             if i < len(campos_orden) - 1:
@@ -126,7 +141,7 @@ self.ui.line_n_rango
 
     def guardar_registro(self):
         campos_vals = {}
-        for campo in ["n_rango"]:
+        for campo in ["rango", "caja", "expediente", "ano"]:
             le = getattr(self.ui, f"line_{campo}", None)
             if le and es_campo_habilitado(self, campo):
                 campos_vals[campo] = le.text().strip()
@@ -144,15 +159,15 @@ self.ui.line_n_rango
 
             self.modelo_sesion.appendRow([
                 QStandardItem(str(campos_vals.get(c, "")))
-                for c in ["n_rango"]
+                for c in ["rango", "caja", "expediente", "ano"]
             ])
 
-            for campo in ["n_rango"]:
+            for campo in ["rango", "caja", "expediente", "ano"]:
                 le = getattr(self.ui, f"line_{campo}", None)
                 if le:
                     le.clear()
 
-            first_le = getattr(self.ui, f"line_n_rango", None)
+            first_le = getattr(self.ui, f"line_rango", None)
             if first_le:
                 first_le.setFocus()
 
@@ -201,7 +216,7 @@ self.ui.line_n_rango
 
     def _init_autocompletado(self):
         self.autocomplete_campos = {
-            self.ui.line_n_rango: "n_rango",
+            self.ui.line_rango: "rango",
         }
 
         self._timer_autocomplete = QTimer(self)
@@ -248,7 +263,7 @@ self.ui.line_n_rango
         if not columna:
             return
 
-        ruta_db = os.path.join(obtener_ruta_bases(), f"{self.base_actual}.db")
+        ruta_db = os.path.join(_ruta_base(), f"{self.base_actual}.db")
         try:
             conn = sqlite3.connect(ruta_db)
             cur = conn.cursor()
@@ -293,12 +308,12 @@ self.ui.line_n_rango
             registros = self.dao.obtener_todos()
             self.modelo_sesion.clear()
             self.modelo_sesion.setHorizontalHeaderLabels([
-"N Rango"
+"Rango", "Caja", "Expediente", "Ano"
             ])
             for reg in registros:
                 self.modelo_sesion.appendRow([
                     QStandardItem(str(reg.get(c, "")))
-                    for c in ["n_rango"]
+                    for c in ["rango", "caja", "expediente", "ano"]
                 ])
         except Exception:
             pass

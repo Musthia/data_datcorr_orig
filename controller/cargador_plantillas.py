@@ -1,22 +1,63 @@
 # controller/cargador_plantillas.py
 
 import importlib
+import importlib.util
+import os
+import sys
+
 from PySide6.QtWidgets import QMessageBox, QDialog
 
 from ui.theme import aplicar_tema_dark, aplicar_tema_light, _obtener_tema
 
 
+def _cargar_modulo_desde_disco(nombre_base):
+    """
+    Carga un módulo plantilla desde un .py en disco (no empaquetado).
+    En producción el .py está junto al exe; en desarrollo en la carpeta ui/.
+    """
+    if getattr(sys, 'frozen', False):
+        base = os.path.dirname(sys.executable)
+    else:
+        base = os.path.abspath(".")
+
+    # Asegurar que el exe dir esté en sys.path para que el wrapper
+    # pueda importar model.datcorr_dao_xxx y otros módulos
+    if base not in sys.path:
+        sys.path.insert(0, base)
+
+    py_path = os.path.join(base, "ui", f"plantilla_{nombre_base}.py")
+    if not os.path.isfile(py_path):
+        return None
+
+    modulo_nombre = f"ui.plantilla_{nombre_base}"
+    spec = importlib.util.spec_from_file_location(modulo_nombre, py_path)
+    modulo = importlib.util.module_from_spec(spec)
+    sys.modules[modulo_nombre] = modulo
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
 def cargar_plantilla(nombre_base, tabwidget, parent=None):
     modulo_nombre = f"ui.plantilla_{nombre_base}"
-    #modulo_nombre = f"ui.plantilla_MATERNIDAD"
 
+    modulo = None
+
+    # 1. Intentar import normal (empaquetado con PyInstaller)
     try:
         modulo = importlib.import_module(modulo_nombre)
     except ModuleNotFoundError:
+        pass
+
+    # 2. Si no se encontró, buscar en disco (plantilla creada en runtime)
+    if modulo is None:
+        modulo = _cargar_modulo_desde_disco(nombre_base)
+
+    if modulo is None:
         QMessageBox.warning(
             parent,
             "Plantilla no encontrada",
-            f"No existe {modulo_nombre}.py"
+            f"No se encontró {modulo_nombre}.py\n"
+            f"en la carpeta ui/ ni empaquetada."
         )
         return
 

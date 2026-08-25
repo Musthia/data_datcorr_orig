@@ -3,6 +3,7 @@ pyinstaller --noconfirm --clean --onefile --windowed ^
   --icon "img/Musthia.ico" ^
   --add-data "img;img" ^
   --add-data "ui;ui" ^
+  --add-data "model;model" ^
   --hidden-import ui.plantilla_ESCRIBANIA ^
   --hidden-import ui.plantilla_IGPJ ^
   --hidden-import ui.plantilla_IGPJ_LISTADO_NUEVO ^
@@ -23,6 +24,12 @@ pyinstaller --noconfirm --clean --onefile --windowed ^
   --hidden-import controller.selector_bases ^
   --hidden-import controller.dialogo_campos_habilitados ^
   --hidden-import controller.helpers_campos ^
+  --hidden-import model.datcorr_dao_escribania ^
+  --hidden-import model.datcorr_dao_igpj ^
+  --hidden-import model.datcorr_dao_igpj_listado_nuevo ^
+  --hidden-import model.datcorr_dao_ips ^
+  --hidden-import model.datcorr_dao_maternidad ^
+  --hidden-import model.datcorr_dao_pediatrico ^
   --hidden-import ui.theme ^
   --hidden-import ui.styles ^
   base_datcorr.py

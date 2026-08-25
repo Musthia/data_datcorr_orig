@@ -42,9 +42,14 @@ def _obtener_campos_plantilla(nombre_base):
     Retorna lista de (db_col, display_name).
     """
     try:
+        from controller.cargador_plantillas import _cargar_modulo_desde_disco
         import importlib
-        mod = importlib.import_module(f"ui.plantilla_{nombre_base}")
-        if hasattr(mod, "Plantilla") and hasattr(mod.Plantilla, "MAPEO_COLUMNAS_DB"):
+        mod = None
+        try:
+            mod = importlib.import_module(f"ui.plantilla_{nombre_base}")
+        except ModuleNotFoundError:
+            mod = _cargar_modulo_desde_disco(nombre_base)
+        if mod and hasattr(mod, "Plantilla") and hasattr(mod.Plantilla, "MAPEO_COLUMNAS_DB"):
             mapeo = mod.Plantilla.MAPEO_COLUMNAS_DB
             # Invertir: db_col -> display
             # mapeo es {"Denominación": "denominacion", ...} -> queremos list de (db_col, display)

@@ -7,9 +7,21 @@ automáticamente por cargador_plantillas.py y dialogo_campos_habilitados.py.
 """
 
 import os
+import sys
 import sqlite3
 
 from utils import obtener_ruta_bases
+
+
+def _ruta_base_archivos():
+    """
+    Devuelve la carpeta raíz donde se guardan los archivos generados.
+    En producción (PyInstaller --onefile) usa la carpeta del exe;
+    en desarrollo usa la carpeta del proyecto.
+    """
+    if getattr(sys, 'frozen', False):
+        return os.path.dirname(sys.executable)
+    return os.path.abspath(".")
 
 
 # ======================================================================
@@ -215,7 +227,7 @@ def _generar_wrapper_py(nombre, campos):
         if not columna:
             return
 
-        ruta_db = os.path.join(obtener_ruta_bases(), f"{{self.base_actual}}.db")
+        ruta_db = os.path.join(_ruta_base(), f"{{self.base_actual}}.db")
         try:
             conn = sqlite3.connect(ruta_db)
             cur = conn.cursor()
@@ -258,6 +270,7 @@ def _generar_wrapper_py(nombre, campos):
     py = f'''# ui/plantilla_{nombre_lower}.py
 
 import os
+import sys
 import sqlite3
 
 from PySide6.QtWidgets import (
@@ -298,6 +311,20 @@ from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_
 import ui.labels_png_rc
 
 
+def _ruta_ui():
+    """Resuelve la ruta del .ui según entorno (desarrollo o producción)."""
+    if getattr(sys, 'frozen', False):
+        base = os.path.dirname(sys.executable)
+    else:
+        base = os.path.dirname(__file__)
+    return os.path.join(base, "plantilla_{nombre_lower}.ui")
+
+
+def _ruta_base():
+    """Resuelve la carpeta de la base de datos."""
+    return obtener_ruta_bases()
+
+
 class Plantilla(QWidget):
     CAMPOS_CARGA_POR_ORIGEN = {{
 {campos_carga}
@@ -313,10 +340,7 @@ class Plantilla(QWidget):
         self.base_actual = base_actual
         self.campos_habilitados = campos_habilitados
 
-        ruta_ui = os.path.join(
-            os.path.dirname(__file__),
-            "plantilla_{nombre_lower}.ui"
-        )
+        ruta_ui = _ruta_ui()
 
         loader = QUiLoader()
         archivo_ui = QFile(ruta_ui)
@@ -340,10 +364,7 @@ class Plantilla(QWidget):
             self.ui.line_{campos[0]}.setFocus
         )
 
-        ruta_db = os.path.join(
-            obtener_ruta_bases(),
-            f"{{self.base_actual}}.db"
-        )
+        ruta_db = os.path.join(_ruta_base(), f"{{self.base_actual}}.db")
 
         self.dao = DatcorrDAO(ruta_db)
 
@@ -594,7 +615,7 @@ def crear_plantilla(nombre, campos):
     nombre_lower = nombre.lower()
     nombre_upper = nombre.upper()
 
-    base_dir = os.path.abspath(".")
+    base_dir = _ruta_base_archivos()
     ui_dir = os.path.join(base_dir, "ui")
     model_dir = os.path.join(base_dir, "model")
 
