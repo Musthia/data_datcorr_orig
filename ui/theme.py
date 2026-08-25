@@ -18,8 +18,8 @@ from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication, QWidget
 
 # Color principal: negro absoluto
-COLOR_FONDO = "#414244"
-COLOR_SUPERFICIE = "#0d0d0d"
+COLOR_FONDO = "#000000"
+COLOR_SUPERFICIE = "#000000"
 COLOR_INPUT = "#101010"
 COLOR_BORDE = "#333333"
 COLOR_TEXTO = "#f0f0f0"
@@ -30,7 +30,7 @@ COLOR_ERROR = "#e53935"
 
 TEMA_DARK = """
 * {
-    background-color: #414244;
+    background-color: #000000;
     color: #f0f0f0;
     font-family: "Segoe UI";
     selection-background-color: #3daee9;
@@ -38,12 +38,12 @@ TEMA_DARK = """
 }
 
 QWidget {
-    background-color: #414244;
+    background-color: #000000;
     color: #f0f0f0;
 }
 
 QMainWindow, QDialog {
-    background-color: #414244;
+    background-color: #000000;
 }
 
 QLabel {
@@ -73,7 +73,7 @@ QPushButton:hover {
     border-color: #555555;
 }
 QPushButton:pressed {
-    background-color: #0d0d0d;
+    background-color: #000000;
     border: 2px solid #3daee9;
 }
 QPushButton:disabled {
@@ -106,7 +106,7 @@ QLineEdit:read-only {
 }
 
 QComboBox {
-    background-color: #0d0d0d;
+    background-color: #000000;
     color: #ffffff;
     border: 1px solid #3a3a3a;
     border-radius: 4px;
@@ -170,7 +170,7 @@ QCheckBox::indicator:checked {
 }
 
 QGroupBox {
-    background-color: #414244;
+    background-color: #000000;
     color: #ffffff;
     border: 1px solid #2a2a2a;
     border-radius: 6px;
@@ -215,7 +215,7 @@ QHeaderView::section:checked {
 
 QTabWidget::pane {
     border: 1px solid #2a2a2a;
-    background-color: #414244;
+    background-color: #000000;
 }
 QTabBar::tab {
     background-color: #121212;

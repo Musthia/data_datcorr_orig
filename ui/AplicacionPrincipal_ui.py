@@ -18,14 +18,14 @@ from PySide6.QtGui import (QAction, QBrush, QColor, QConicalGradient,
     QTransform)
 from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QGridLayout,
     QLabel, QLineEdit, QMainWindow, QPushButton,
-    QSizePolicy, QTabWidget, QWidget)
-#import fondos_rc
+    QSizePolicy, QSpacerItem, QTabWidget, QToolBox,
+    QWidget)
 
 class Ui_MainWindow(object):
     def setupUi(self, MainWindow):
         if not MainWindow.objectName():
             MainWindow.setObjectName(u"MainWindow")
-        MainWindow.resize(1037, 750)
+        MainWindow.resize(1026, 825)
         sizePolicy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         sizePolicy.setHorizontalStretch(0)
         sizePolicy.setVerticalStretch(0)
@@ -104,69 +104,22 @@ class Ui_MainWindow(object):
         self.gridLayout_2.setSpacing(2)
         self.gridLayout_2.setContentsMargins(2, 2, 2, 2)
         self.gridLayout_2.setObjectName(u"gridLayout_2")
-        self.mi_data_cons = QLabel(self.centralwidget)
-        self.mi_data_cons.setObjectName(u"mi_data_cons")
-        sizePolicy1 = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        sizePolicy1.setHorizontalStretch(0)
-        sizePolicy1.setVerticalStretch(0)
-        sizePolicy1.setHeightForWidth(self.mi_data_cons.sizePolicy().hasHeightForWidth())
-        self.mi_data_cons.setSizePolicy(sizePolicy1)
-        self.mi_data_cons.setMaximumSize(QSize(303, 15))
-        palette2 = QPalette()
-        palette2.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.WindowText, brush2)
-        palette2.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Button, brush1)
-        palette2.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Text, brush2)
-        palette2.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Base, brush1)
-        palette2.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Window, brush1)
-        palette2.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.WindowText, brush2)
-        palette2.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Button, brush1)
-        palette2.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Text, brush2)
-        palette2.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Base, brush1)
-        palette2.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window, brush1)
-        palette2.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText, brush2)
-        palette2.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button, brush1)
-        palette2.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, brush2)
-        palette2.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Base, brush1)
-        palette2.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Window, brush1)
-        self.mi_data_cons.setPalette(palette2)
-        font1 = QFont()
-        font1.setPointSize(12)
-        font1.setBold(False)
-        self.mi_data_cons.setFont(font1)
-        self.mi_data_cons.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
-        self.mi_data_cons.setStyleSheet(u"QLabel[subtitulo=\"true\"] {\n"
-"background-color: transparent;\n"
-"  \n"
-"    border-bottom: 1px solid #b0bec5;\n"
-"    padding-bottom: 2px;\n"
-"}\n"
-"")
-        self.mi_data_cons.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        self.gridLayout_2.addWidget(self.mi_data_cons, 7, 1, 1, 1)
-
-        self.line = QFrame(self.centralwidget)
-        self.line.setObjectName(u"line")
-        self.line.setMinimumSize(QSize(2, 0))
-        self.line.setMidLineWidth(11)
-        self.line.setFrameShape(QFrame.Shape.HLine)
-        self.line.setFrameShadow(QFrame.Shadow.Sunken)
-
-        self.gridLayout_2.addWidget(self.line, 0, 0, 1, 7)
-
         self.gridLayout_8 = QGridLayout()
         self.gridLayout_8.setSpacing(2)
         self.gridLayout_8.setObjectName(u"gridLayout_8")
         self.tabwidget_resultados_consulta = QTabWidget(self.centralwidget)
         self.tabwidget_resultados_consulta.setObjectName(u"tabwidget_resultados_consulta")
+        sizePolicy1 = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        sizePolicy1.setHorizontalStretch(0)
+        sizePolicy1.setVerticalStretch(0)
         sizePolicy1.setHeightForWidth(self.tabwidget_resultados_consulta.sizePolicy().hasHeightForWidth())
         self.tabwidget_resultados_consulta.setSizePolicy(sizePolicy1)
         self.tabwidget_resultados_consulta.setMaximumSize(QSize(16777215, 16777215))
-        font2 = QFont()
-        font2.setFamilies([u"Tahoma"])
-        font2.setPointSize(11)
-        font2.setBold(True)
-        self.tabwidget_resultados_consulta.setFont(font2)
+        font1 = QFont()
+        font1.setFamilies([u"Tahoma"])
+        font1.setPointSize(11)
+        font1.setBold(True)
+        self.tabwidget_resultados_consulta.setFont(font1)
         self.tabwidget_resultados_consulta.setStyleSheet(u"QTabBar::tab {\n"
 "    background-color:#dfe6cf;\n"
 "    color: black;\n"
@@ -198,48 +151,348 @@ class Ui_MainWindow(object):
         self.gridLayout_8.addWidget(self.tabwidget_resultados_consulta, 0, 0, 1, 1)
 
 
-        self.gridLayout_2.addLayout(self.gridLayout_8, 12, 0, 1, 7)
+        self.gridLayout_2.addLayout(self.gridLayout_8, 23, 1, 1, 7)
+
+        self.line = QFrame(self.centralwidget)
+        self.line.setObjectName(u"line")
+        self.line.setMinimumSize(QSize(2, 0))
+        self.line.setMidLineWidth(11)
+        self.line.setFrameShape(QFrame.Shape.HLine)
+        self.line.setFrameShadow(QFrame.Shadow.Sunken)
+
+        self.gridLayout_2.addWidget(self.line, 0, 1, 1, 7)
+
+        self.pushButton_exportar_a_excel = QPushButton(self.centralwidget)
+        self.pushButton_exportar_a_excel.setObjectName(u"pushButton_exportar_a_excel")
+        self.pushButton_exportar_a_excel.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.pushButton_exportar_a_excel.setStyleSheet(u"QPushButton {\n"
+"    background-color:#9b759e;\n"
+"    color: #ecf0f1;\n"
+"    border: 1px solid #1a252f;\n"
+" \n"
+"    padding: 6px 12px;\n"
+"    font-weight: bold;\n"
+"    font-size: 11px;\n"
+"}\n"
+"QPushButton:hover {\n"
+"    background-color: #948d76;     /* tono m\u00e1s claro al pasar el mouse */\n"
+"}\n"
+"QPushButton:pressed {\n"
+"    background-color: #bab9b5;     /* m\u00e1s oscuro al presionar */\n"
+"    border: 2px solid #1a252f;\n"
+"}\n"
+"QPushButton:disabled {\n"
+"    background-color: #a7b0b5;\n"
+"    color: #dfe4e8;\n"
+"    border: 1px solid #95a5a6;\n"
+"}")
+
+        self.gridLayout_2.addWidget(self.pushButton_exportar_a_excel, 18, 7, 1, 1)
+
+        self.toolBox = QToolBox(self.centralwidget)
+        self.toolBox.setObjectName(u"toolBox")
+        sizePolicy1.setHeightForWidth(self.toolBox.sizePolicy().hasHeightForWidth())
+        self.toolBox.setSizePolicy(sizePolicy1)
+        self.toolBox.setMaximumSize(QSize(16777215, 200))
+        self.Cotidiano = QWidget()
+        self.Cotidiano.setObjectName(u"Cotidiano")
+        self.Cotidiano.setGeometry(QRect(0, 0, 1008, 110))
+        self.gridLayout_3 = QGridLayout(self.Cotidiano)
+        self.gridLayout_3.setSpacing(2)
+        self.gridLayout_3.setContentsMargins(2, 2, 2, 2)
+        self.gridLayout_3.setObjectName(u"gridLayout_3")
+        self.pushButton_carga_datos = QPushButton(self.Cotidiano)
+        self.pushButton_carga_datos.setObjectName(u"pushButton_carga_datos")
+        self.pushButton_carga_datos.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.pushButton_carga_datos.setStyleSheet(u"QPushButton {\n"
+"    background-color: #455a50;\n"
+"    color: #ecf0f1;\n"
+"    border: 1px solid #1a252f;\n"
+" \n"
+"    padding: 6px 12px;\n"
+"    font-weight: bold;\n"
+"    font-size: 11px;\n"
+"}\n"
+"QPushButton:hover {\n"
+"    background-color: #546e7a;     /* tono m\u00e1s claro al pasar el mouse */\n"
+"}\n"
+"QPushButton:pressed {\n"
+"    background-color: #2e4053;     /* m\u00e1s oscuro al presionar */\n"
+"    border: 2px solid #1a252f;\n"
+"}\n"
+"QPushButton:disabled {\n"
+"    background-color: #a7b0b5;\n"
+"    color: #dfe4e8;\n"
+"    border: 1px solid #95a5a6;\n"
+"}")
+
+        self.gridLayout_3.addWidget(self.pushButton_carga_datos, 0, 1, 1, 1)
+
+        self.pushButton_consulta_bases = QPushButton(self.Cotidiano)
+        self.pushButton_consulta_bases.setObjectName(u"pushButton_consulta_bases")
+        self.pushButton_consulta_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.pushButton_consulta_bases.setStyleSheet(u"QPushButton {\n"
+"    background-color:#9b759e;\n"
+"    color: #ecf0f1;\n"
+"    border: 1px solid #1a252f;\n"
+" \n"
+"    padding: 6px 12px;\n"
+"    font-weight: bold;\n"
+"    font-size: 11px;\n"
+"}\n"
+"QPushButton:hover {\n"
+"    background-color: #948d76;     /* tono m\u00e1s claro al pasar el mouse */\n"
+"}\n"
+"QPushButton:pressed {\n"
+"    background-color: #bab9b5;     /* m\u00e1s oscuro al presionar */\n"
+"    border: 2px solid #1a252f;\n"
+"}\n"
+"QPushButton:disabled {\n"
+"    background-color: #a7b0b5;\n"
+"    color: #dfe4e8;\n"
+"    border: 1px solid #95a5a6;\n"
+"}")
+
+        self.gridLayout_3.addWidget(self.pushButton_consulta_bases, 0, 0, 1, 1)
+
+        self.toolBox.addItem(self.Cotidiano, u"Acciones Diarias")
+        self.Backups = QWidget()
+        self.Backups.setObjectName(u"Backups")
+        self.gridLayout_6 = QGridLayout(self.Backups)
+        self.gridLayout_6.setSpacing(2)
+        self.gridLayout_6.setContentsMargins(2, 2, 2, 2)
+        self.gridLayout_6.setObjectName(u"gridLayout_6")
+        self.pushButton_respaldar_bases = QPushButton(self.Backups)
+        self.pushButton_respaldar_bases.setObjectName(u"pushButton_respaldar_bases")
+        self.pushButton_respaldar_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.pushButton_respaldar_bases.setStyleSheet(u"QPushButton {\n"
+"    background-color: #455a50;\n"
+"    color: #ecf0f1;\n"
+"    border: 1px solid #1a252f;\n"
+" \n"
+"    padding: 6px 12px;\n"
+"    font-weight: bold;\n"
+"    font-size: 11px;\n"
+"}\n"
+"QPushButton:hover {\n"
+"    background-color: #546e7a;     /* tono m\u00e1s claro al pasar el mouse */\n"
+"}\n"
+"QPushButton:pressed {\n"
+"    background-color: #2e4053;     /* m\u00e1s oscuro al presionar */\n"
+"    border: 2px solid #1a252f;\n"
+"}\n"
+"QPushButton:disabled {\n"
+"    background-color: #a7b0b5;\n"
+"    color: #dfe4e8;\n"
+"    border: 1px solid #95a5a6;\n"
+"}")
+
+        self.gridLayout_6.addWidget(self.pushButton_respaldar_bases, 0, 1, 1, 1)
+
+        self.pushButton_restaurar_bases = QPushButton(self.Backups)
+        self.pushButton_restaurar_bases.setObjectName(u"pushButton_restaurar_bases")
+        self.pushButton_restaurar_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.pushButton_restaurar_bases.setStyleSheet(u"QPushButton {\n"
+"    background-color:#9b759e;\n"
+"    color: #ecf0f1;\n"
+"    border: 1px solid #1a252f;\n"
+" \n"
+"    padding: 6px 12px;\n"
+"    font-weight: bold;\n"
+"    font-size: 11px;\n"
+"}\n"
+"QPushButton:hover {\n"
+"    background-color: #948d76;     /* tono m\u00e1s claro al pasar el mouse */\n"
+"}\n"
+"QPushButton:pressed {\n"
+"    background-color: #bab9b5;     /* m\u00e1s oscuro al presionar */\n"
+"    border: 2px solid #1a252f;\n"
+"}\n"
+"QPushButton:disabled {\n"
+"    background-color: #a7b0b5;\n"
+"    color: #dfe4e8;\n"
+"    border: 1px solid #95a5a6;\n"
+"}")
+
+        self.gridLayout_6.addWidget(self.pushButton_restaurar_bases, 0, 2, 1, 1)
+
+        self.toolBox.addItem(self.Backups, u"Backups")
+        self.Periodico = QWidget()
+        self.Periodico.setObjectName(u"Periodico")
+        self.Periodico.setGeometry(QRect(0, 0, 1008, 110))
+        self.gridLayout = QGridLayout(self.Periodico)
+        self.gridLayout.setSpacing(2)
+        self.gridLayout.setContentsMargins(2, 2, 2, 2)
+        self.gridLayout.setObjectName(u"gridLayout")
+        self.pushButton_estadisticas = QPushButton(self.Periodico)
+        self.pushButton_estadisticas.setObjectName(u"pushButton_estadisticas")
+        sizePolicy2 = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        sizePolicy2.setHorizontalStretch(0)
+        sizePolicy2.setVerticalStretch(0)
+        sizePolicy2.setHeightForWidth(self.pushButton_estadisticas.sizePolicy().hasHeightForWidth())
+        self.pushButton_estadisticas.setSizePolicy(sizePolicy2)
+        self.pushButton_estadisticas.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.pushButton_estadisticas.setStyleSheet(u"QPushButton {\n"
+"    background-color: #455a50;\n"
+"    color: #ecf0f1;\n"
+"    border: 1px solid #1a252f;\n"
+" \n"
+"    padding: 6px 12px;\n"
+"    font-weight: bold;\n"
+"    font-size: 11px;\n"
+"}\n"
+"QPushButton:hover {\n"
+"    background-color: #546e7a;     /* tono m\u00e1s claro al pasar el mouse */\n"
+"}\n"
+"QPushButton:pressed {\n"
+"    background-color: #2e4053;     /* m\u00e1s oscuro al presionar */\n"
+"    border: 2px solid #1a252f;\n"
+"}\n"
+"QPushButton:disabled {\n"
+"    background-color: #a7b0b5;\n"
+"    color: #dfe4e8;\n"
+"    border: 1px solid #95a5a6;\n"
+"}")
+
+        self.gridLayout.addWidget(self.pushButton_estadisticas, 0, 0, 1, 1)
+
+        self.pushButton_exportar_a_excel_2 = QPushButton(self.Periodico)
+        self.pushButton_exportar_a_excel_2.setObjectName(u"pushButton_exportar_a_excel_2")
+        sizePolicy2.setHeightForWidth(self.pushButton_exportar_a_excel_2.sizePolicy().hasHeightForWidth())
+        self.pushButton_exportar_a_excel_2.setSizePolicy(sizePolicy2)
+        self.pushButton_exportar_a_excel_2.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.pushButton_exportar_a_excel_2.setStyleSheet(u"QPushButton {\n"
+"    background-color:#9b759e;\n"
+"    color: #ecf0f1;\n"
+"    border: 1px solid #1a252f;\n"
+" \n"
+"    padding: 6px 12px;\n"
+"    font-weight: bold;\n"
+"    font-size: 11px;\n"
+"}\n"
+"QPushButton:hover {\n"
+"    background-color: #948d76;     /* tono m\u00e1s claro al pasar el mouse */\n"
+"}\n"
+"QPushButton:pressed {\n"
+"    background-color: #bab9b5;     /* m\u00e1s oscuro al presionar */\n"
+"    border: 2px solid #1a252f;\n"
+"}\n"
+"QPushButton:disabled {\n"
+"    background-color: #a7b0b5;\n"
+"    color: #dfe4e8;\n"
+"    border: 1px solid #95a5a6;\n"
+"}")
+
+        self.gridLayout.addWidget(self.pushButton_exportar_a_excel_2, 0, 1, 1, 1)
+
+        self.horizontalSpacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.gridLayout.addItem(self.horizontalSpacer, 1, 0, 1, 2)
+
+        self.toolBox.addItem(self.Periodico, u"Aciones Periodica")
+
+        self.gridLayout_2.addWidget(self.toolBox, 10, 1, 1, 7)
+
+        self.combo_bases = QComboBox(self.centralwidget)
+        self.combo_bases.setObjectName(u"combo_bases")
+        sizePolicy2.setHeightForWidth(self.combo_bases.sizePolicy().hasHeightForWidth())
+        self.combo_bases.setSizePolicy(sizePolicy2)
+        palette2 = QPalette()
+        palette2.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Button, brush1)
+        palette2.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Base, brush1)
+        palette2.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Window, brush1)
+        palette2.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Button, brush1)
+        palette2.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Base, brush1)
+        palette2.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window, brush1)
+        palette2.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button, brush1)
+        palette2.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Base, brush1)
+        palette2.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Window, brush1)
+        self.combo_bases.setPalette(palette2)
+        self.combo_bases.setStyleSheet(u"")
+
+        self.gridLayout_2.addWidget(self.combo_bases, 18, 1, 1, 2)
+
+        self.mi_data_cons = QLabel(self.centralwidget)
+        self.mi_data_cons.setObjectName(u"mi_data_cons")
+        sizePolicy3 = QSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        sizePolicy3.setHorizontalStretch(0)
+        sizePolicy3.setVerticalStretch(0)
+        sizePolicy3.setHeightForWidth(self.mi_data_cons.sizePolicy().hasHeightForWidth())
+        self.mi_data_cons.setSizePolicy(sizePolicy3)
+        self.mi_data_cons.setMaximumSize(QSize(303, 15))
+        palette3 = QPalette()
+        palette3.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.WindowText, brush2)
+        palette3.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Button, brush1)
+        palette3.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Text, brush2)
+        palette3.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Base, brush1)
+        palette3.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Window, brush1)
+        palette3.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.WindowText, brush2)
+        palette3.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Button, brush1)
+        palette3.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Text, brush2)
+        palette3.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Base, brush1)
+        palette3.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window, brush1)
+        palette3.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText, brush2)
+        palette3.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button, brush1)
+        palette3.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, brush2)
+        palette3.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Base, brush1)
+        palette3.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Window, brush1)
+        self.mi_data_cons.setPalette(palette3)
+        font2 = QFont()
+        font2.setPointSize(12)
+        font2.setBold(False)
+        self.mi_data_cons.setFont(font2)
+        self.mi_data_cons.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+        self.mi_data_cons.setStyleSheet(u"QLabel[subtitulo=\"true\"] {\n"
+"background-color: transparent;\n"
+"  \n"
+"    border-bottom: 1px solid #b0bec5;\n"
+"    padding-bottom: 2px;\n"
+"}\n"
+"")
+        self.mi_data_cons.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.gridLayout_2.addWidget(self.mi_data_cons, 18, 3, 1, 1)
 
         self.entry_consultar = QLineEdit(self.centralwidget)
         self.entry_consultar.setObjectName(u"entry_consultar")
-        sizePolicy.setHeightForWidth(self.entry_consultar.sizePolicy().hasHeightForWidth())
-        self.entry_consultar.setSizePolicy(sizePolicy)
-        palette3 = QPalette()
+        sizePolicy2.setHeightForWidth(self.entry_consultar.sizePolicy().hasHeightForWidth())
+        self.entry_consultar.setSizePolicy(sizePolicy2)
+        palette4 = QPalette()
         brush3 = QBrush(QColor(26, 37, 47, 255))
         brush3.setStyle(Qt.BrushStyle.SolidPattern)
-        palette3.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.WindowText, brush3)
+        palette4.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.WindowText, brush3)
         brush4 = QBrush(QColor(207, 216, 220, 255))
         brush4.setStyle(Qt.BrushStyle.SolidPattern)
-        palette3.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Button, brush4)
-        palette3.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Text, brush3)
-        palette3.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.ButtonText, brush3)
-        palette3.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Base, brush4)
-        palette3.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Window, brush4)
-        palette3.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Shadow, brush)
+        palette4.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Button, brush4)
+        palette4.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Text, brush3)
+        palette4.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.ButtonText, brush3)
+        palette4.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Base, brush4)
+        palette4.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Window, brush4)
+        palette4.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Shadow, brush)
         brush5 = QBrush(QColor(26, 37, 47, 128))
         brush5.setStyle(Qt.BrushStyle.SolidPattern)
 #if QT_VERSION >= QT_VERSION_CHECK(5, 12, 0)
-        palette3.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.PlaceholderText, brush5)
+        palette4.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.PlaceholderText, brush5)
 #endif
-        palette3.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.WindowText, brush3)
-        palette3.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Button, brush4)
-        palette3.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Text, brush3)
-        palette3.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.ButtonText, brush3)
-        palette3.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Base, brush4)
-        palette3.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window, brush4)
+        palette4.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.WindowText, brush3)
+        palette4.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Button, brush4)
+        palette4.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Text, brush3)
+        palette4.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.ButtonText, brush3)
+        palette4.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Base, brush4)
+        palette4.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window, brush4)
 #if QT_VERSION >= QT_VERSION_CHECK(5, 12, 0)
-        palette3.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.PlaceholderText, brush5)
+        palette4.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.PlaceholderText, brush5)
 #endif
-        palette3.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText, brush3)
-        palette3.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button, brush4)
-        palette3.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, brush3)
-        palette3.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText, brush3)
-        palette3.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Base, brush4)
-        palette3.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Window, brush4)
+        palette4.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText, brush3)
+        palette4.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button, brush4)
+        palette4.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, brush3)
+        palette4.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText, brush3)
+        palette4.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Base, brush4)
+        palette4.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Window, brush4)
 #if QT_VERSION >= QT_VERSION_CHECK(5, 12, 0)
-        palette3.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.PlaceholderText, brush5)
+        palette4.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.PlaceholderText, brush5)
 #endif
-        self.entry_consultar.setPalette(palette3)
+        self.entry_consultar.setPalette(palette4)
         font3 = QFont()
         font3.setFamilies([u"Calibri"])
         font3.setPointSize(15)
@@ -278,236 +531,28 @@ class Ui_MainWindow(object):
         self.entry_consultar.setDragEnabled(True)
         self.entry_consultar.setCursorMoveStyle(Qt.CursorMoveStyle.VisualMoveStyle)
 
-        self.gridLayout_2.addWidget(self.entry_consultar, 7, 2, 1, 1)
-
-        self.frame = QFrame(self.centralwidget)
-        self.frame.setObjectName(u"frame")
-        sizePolicy.setHeightForWidth(self.frame.sizePolicy().hasHeightForWidth())
-        self.frame.setSizePolicy(sizePolicy)
-        self.frame.setStyleSheet(u"background-color: rgb(255, 170, 127);")
-        self.frame.setFrameShape(QFrame.Shape.StyledPanel)
-        self.frame.setFrameShadow(QFrame.Shadow.Raised)
-        self.gridLayout = QGridLayout(self.frame)
-        self.gridLayout.setSpacing(2)
-        self.gridLayout.setContentsMargins(2, 2, 2, 2)
-        self.gridLayout.setObjectName(u"gridLayout")
-        self.pushButton_respaldar_bases = QPushButton(self.frame)
-        self.pushButton_respaldar_bases.setObjectName(u"pushButton_respaldar_bases")
-        self.pushButton_respaldar_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.pushButton_respaldar_bases.setStyleSheet(u"QPushButton {\n"
-"    background-color: #455a50;\n"
-"    color: #ecf0f1;\n"
-"    border: 1px solid #1a252f;\n"
-" \n"
-"    padding: 6px 12px;\n"
-"    font-weight: bold;\n"
-"    font-size: 11px;\n"
-"}\n"
-"QPushButton:hover {\n"
-"    background-color: #546e7a;     /* tono m\u00e1s claro al pasar el mouse */\n"
-"}\n"
-"QPushButton:pressed {\n"
-"    background-color: #2e4053;     /* m\u00e1s oscuro al presionar */\n"
-"    border: 2px solid #1a252f;\n"
-"}\n"
-"QPushButton:disabled {\n"
-"    background-color: #a7b0b5;\n"
-"    color: #dfe4e8;\n"
-"    border: 1px solid #95a5a6;\n"
-"}")
-
-        self.gridLayout.addWidget(self.pushButton_respaldar_bases, 0, 1, 1, 1)
-
-        self.pushButton_restaurar_bases = QPushButton(self.frame)
-        self.pushButton_restaurar_bases.setObjectName(u"pushButton_restaurar_bases")
-        self.pushButton_restaurar_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.pushButton_restaurar_bases.setStyleSheet(u"QPushButton {\n"
-"    background-color:#9b759e;\n"
-"    color: #ecf0f1;\n"
-"    border: 1px solid #1a252f;\n"
-" \n"
-"    padding: 6px 12px;\n"
-"    font-weight: bold;\n"
-"    font-size: 11px;\n"
-"}\n"
-"QPushButton:hover {\n"
-"    background-color: #948d76;     /* tono m\u00e1s claro al pasar el mouse */\n"
-"}\n"
-"QPushButton:pressed {\n"
-"    background-color: #bab9b5;     /* m\u00e1s oscuro al presionar */\n"
-"    border: 2px solid #1a252f;\n"
-"}\n"
-"QPushButton:disabled {\n"
-"    background-color: #a7b0b5;\n"
-"    color: #dfe4e8;\n"
-"    border: 1px solid #95a5a6;\n"
-"}")
-
-        self.gridLayout.addWidget(self.pushButton_restaurar_bases, 2, 1, 1, 1)
-
-        self.pushButton_consulta_bases = QPushButton(self.frame)
-        self.pushButton_consulta_bases.setObjectName(u"pushButton_consulta_bases")
-        self.pushButton_consulta_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.pushButton_consulta_bases.setStyleSheet(u"QPushButton {\n"
-"    background-color:#9b759e;\n"
-"    color: #ecf0f1;\n"
-"    border: 1px solid #1a252f;\n"
-" \n"
-"    padding: 6px 12px;\n"
-"    font-weight: bold;\n"
-"    font-size: 11px;\n"
-"}\n"
-"QPushButton:hover {\n"
-"    background-color: #948d76;     /* tono m\u00e1s claro al pasar el mouse */\n"
-"}\n"
-"QPushButton:pressed {\n"
-"    background-color: #bab9b5;     /* m\u00e1s oscuro al presionar */\n"
-"    border: 2px solid #1a252f;\n"
-"}\n"
-"QPushButton:disabled {\n"
-"    background-color: #a7b0b5;\n"
-"    color: #dfe4e8;\n"
-"    border: 1px solid #95a5a6;\n"
-"}")
-
-        self.gridLayout.addWidget(self.pushButton_consulta_bases, 0, 0, 1, 1)
-
-        self.pushButton_carga_datos = QPushButton(self.frame)
-        self.pushButton_carga_datos.setObjectName(u"pushButton_carga_datos")
-        self.pushButton_carga_datos.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.pushButton_carga_datos.setStyleSheet(u"QPushButton {\n"
-"    background-color: #455a50;\n"
-"    color: #ecf0f1;\n"
-"    border: 1px solid #1a252f;\n"
-" \n"
-"    padding: 6px 12px;\n"
-"    font-weight: bold;\n"
-"    font-size: 11px;\n"
-"}\n"
-"QPushButton:hover {\n"
-"    background-color: #546e7a;     /* tono m\u00e1s claro al pasar el mouse */\n"
-"}\n"
-"QPushButton:pressed {\n"
-"    background-color: #2e4053;     /* m\u00e1s oscuro al presionar */\n"
-"    border: 2px solid #1a252f;\n"
-"}\n"
-"QPushButton:disabled {\n"
-"    background-color: #a7b0b5;\n"
-"    color: #dfe4e8;\n"
-"    border: 1px solid #95a5a6;\n"
-"}")
-
-        self.gridLayout.addWidget(self.pushButton_carga_datos, 2, 0, 1, 1)
-
-        self.pushButton_estadisticas = QPushButton(self.frame)
-        self.pushButton_estadisticas.setObjectName(u"pushButton_estadisticas")
-        self.pushButton_estadisticas.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.pushButton_estadisticas.setStyleSheet(u"QPushButton {\n"
-"    background-color: #455a50;\n"
-"    color: #ecf0f1;\n"
-"    border: 1px solid #1a252f;\n"
-" \n"
-"    padding: 6px 12px;\n"
-"    font-weight: bold;\n"
-"    font-size: 11px;\n"
-"}\n"
-"QPushButton:hover {\n"
-"    background-color: #546e7a;     /* tono m\u00e1s claro al pasar el mouse */\n"
-"}\n"
-"QPushButton:pressed {\n"
-"    background-color: #2e4053;     /* m\u00e1s oscuro al presionar */\n"
-"    border: 2px solid #1a252f;\n"
-"}\n"
-"QPushButton:disabled {\n"
-"    background-color: #a7b0b5;\n"
-"    color: #dfe4e8;\n"
-"    border: 1px solid #95a5a6;\n"
-"}")
-
-        self.gridLayout.addWidget(self.pushButton_estadisticas, 0, 2, 1, 1)
-
-        self.line_2 = QFrame(self.frame)
-        self.line_2.setObjectName(u"line_2")
-        sizePolicy2 = QSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
-        sizePolicy2.setHorizontalStretch(0)
-        sizePolicy2.setVerticalStretch(0)
-        sizePolicy2.setHeightForWidth(self.line_2.sizePolicy().hasHeightForWidth())
-        self.line_2.setSizePolicy(sizePolicy2)
-        self.line_2.setMinimumSize(QSize(0, 10))
-        self.line_2.setLineWidth(100)
-        self.line_2.setFrameShape(QFrame.Shape.HLine)
-        self.line_2.setFrameShadow(QFrame.Shadow.Sunken)
-
-        self.gridLayout.addWidget(self.line_2, 1, 0, 1, 3)
-
-        self.pushButton_exportar_a_excel = QPushButton(self.frame)
-        self.pushButton_exportar_a_excel.setObjectName(u"pushButton_exportar_a_excel")
-        self.pushButton_exportar_a_excel.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.pushButton_exportar_a_excel.setStyleSheet(u"QPushButton {\n"
-"    background-color:#9b759e;\n"
-"    color: #ecf0f1;\n"
-"    border: 1px solid #1a252f;\n"
-" \n"
-"    padding: 6px 12px;\n"
-"    font-weight: bold;\n"
-"    font-size: 11px;\n"
-"}\n"
-"QPushButton:hover {\n"
-"    background-color: #948d76;     /* tono m\u00e1s claro al pasar el mouse */\n"
-"}\n"
-"QPushButton:pressed {\n"
-"    background-color: #bab9b5;     /* m\u00e1s oscuro al presionar */\n"
-"    border: 2px solid #1a252f;\n"
-"}\n"
-"QPushButton:disabled {\n"
-"    background-color: #a7b0b5;\n"
-"    color: #dfe4e8;\n"
-"    border: 1px solid #95a5a6;\n"
-"}")
-
-        self.gridLayout.addWidget(self.pushButton_exportar_a_excel, 2, 2, 1, 1)
-
-
-        self.gridLayout_2.addWidget(self.frame, 7, 5, 2, 1)
-
-        self.combo_bases = QComboBox(self.centralwidget)
-        self.combo_bases.setObjectName(u"combo_bases")
-        sizePolicy3 = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        sizePolicy3.setHorizontalStretch(0)
-        sizePolicy3.setVerticalStretch(0)
-        sizePolicy3.setHeightForWidth(self.combo_bases.sizePolicy().hasHeightForWidth())
-        self.combo_bases.setSizePolicy(sizePolicy3)
-        palette4 = QPalette()
-        palette4.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Button, brush1)
-        palette4.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Base, brush1)
-        palette4.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Window, brush1)
-        palette4.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Button, brush1)
-        palette4.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Base, brush1)
-        palette4.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window, brush1)
-        palette4.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button, brush1)
-        palette4.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Base, brush1)
-        palette4.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Window, brush1)
-        self.combo_bases.setPalette(palette4)
-        self.combo_bases.setStyleSheet(u"")
-
-        self.gridLayout_2.addWidget(self.combo_bases, 7, 0, 1, 1)
+        self.gridLayout_2.addWidget(self.entry_consultar, 18, 4, 1, 3)
 
         self.line_3 = QFrame(self.centralwidget)
         self.line_3.setObjectName(u"line_3")
-        sizePolicy2.setHeightForWidth(self.line_3.sizePolicy().hasHeightForWidth())
-        self.line_3.setSizePolicy(sizePolicy2)
+        sizePolicy4 = QSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
+        sizePolicy4.setHorizontalStretch(0)
+        sizePolicy4.setVerticalStretch(0)
+        sizePolicy4.setHeightForWidth(self.line_3.sizePolicy().hasHeightForWidth())
+        self.line_3.setSizePolicy(sizePolicy4)
         self.line_3.setMinimumSize(QSize(0, 10))
         self.line_3.setLineWidth(100)
         self.line_3.setFrameShape(QFrame.Shape.HLine)
         self.line_3.setFrameShadow(QFrame.Shadow.Sunken)
 
-        self.gridLayout_2.addWidget(self.line_3, 8, 0, 1, 3)
+        self.gridLayout_2.addWidget(self.line_3, 19, 1, 1, 7)
 
         MainWindow.setCentralWidget(self.centralwidget)
 
         self.retranslateUi(MainWindow)
 
         self.tabwidget_resultados_consulta.setCurrentIndex(-1)
+        self.toolBox.setCurrentIndex(2)
 
 
         QMetaObject.connectSlotsByName(MainWindow)
@@ -523,11 +568,22 @@ class Ui_MainWindow(object):
         self.actionBase_De_Datos.setText(QCoreApplication.translate("MainWindow", u"Base De Datos", None))
         self.actionDatcorr.setText(QCoreApplication.translate("MainWindow", u"Datcorr", None))
         self.actionDatcorr_2.setText(QCoreApplication.translate("MainWindow", u"Datcorr", None))
-        self.mi_data_cons.setText(QCoreApplication.translate("MainWindow", u"Dato de Consulta", None))
 #if QT_CONFIG(tooltip)
-        self.entry_consultar.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\"><span style=\" font-weight:700;\">DATO DE CONSULTA</span></p></body></html>", None))
+        self.pushButton_exportar_a_excel.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\">Exportar selecci\u00f3n a Excel</p></body></html>", None))
 #endif // QT_CONFIG(tooltip)
-        self.entry_consultar.setText("")
+        self.pushButton_exportar_a_excel.setText(QCoreApplication.translate("MainWindow", u"Exportar a excel", None))
+#if QT_CONFIG(tooltip)
+        self.pushButton_carga_datos.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\">INICIAR SESION <br/>DE <br/>CARGA DE DATOS</p></body></html>", None))
+#endif // QT_CONFIG(tooltip)
+        self.pushButton_carga_datos.setText(QCoreApplication.translate("MainWindow", u"Carga de Datos", None))
+#if QT_CONFIG(tooltip)
+        self.pushButton_consulta_bases.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\"><span style=\" font-weight:700;\">BASE DE<br/>DATOS<br/>DATCORR</span></p></body></html>", None))
+#endif // QT_CONFIG(tooltip)
+        self.pushButton_consulta_bases.setText(QCoreApplication.translate("MainWindow", u"Base de Datos", None))
+        self.toolBox.setItemText(self.toolBox.indexOf(self.Cotidiano), QCoreApplication.translate("MainWindow", u"Acciones Diarias", None))
+#if QT_CONFIG(tooltip)
+        self.toolBox.setItemToolTip(self.toolBox.indexOf(self.Cotidiano), QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\"><span style=\" font-weight:700;\">BASES Y CARGAS DE DATOS</span></p></body></html>", None))
+#endif // QT_CONFIG(tooltip)
 #if QT_CONFIG(tooltip)
         self.pushButton_respaldar_bases.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\">INICIAR SESION <br/>DE <br/>CARGA DE DATOS</p></body></html>", None))
 #endif // QT_CONFIG(tooltip)
@@ -536,24 +592,29 @@ class Ui_MainWindow(object):
         self.pushButton_restaurar_bases.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\"><span style=\" font-weight:700;\">BASE DE<br/>DATOS<br/>DATCORR</span></p></body></html>", None))
 #endif // QT_CONFIG(tooltip)
         self.pushButton_restaurar_bases.setText(QCoreApplication.translate("MainWindow", u"Restaurar Base", None))
+        self.toolBox.setItemText(self.toolBox.indexOf(self.Backups), QCoreApplication.translate("MainWindow", u"Backups", None))
 #if QT_CONFIG(tooltip)
-        self.pushButton_consulta_bases.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\"><span style=\" font-weight:700;\">BASE DE<br/>DATOS<br/>DATCORR</span></p></body></html>", None))
+        self.toolBox.setItemToolTip(self.toolBox.indexOf(self.Backups), QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\"><span style=\" font-weight:700;\">RESPALDAR Y RESTAURAR BASES</span></p></body></html>", None))
 #endif // QT_CONFIG(tooltip)
-        self.pushButton_consulta_bases.setText(QCoreApplication.translate("MainWindow", u"Base de Datos", None))
 #if QT_CONFIG(tooltip)
-        self.pushButton_carga_datos.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\">INICIAR SESION <br/>DE <br/>CARGA DE DATOS</p></body></html>", None))
-#endif // QT_CONFIG(tooltip)
-        self.pushButton_carga_datos.setText(QCoreApplication.translate("MainWindow", u"Carga de Datos", None))
-#if QT_CONFIG(tooltip)
-        self.pushButton_estadisticas.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\">CREAR </p><p align=\"center\">ESTADISTICAS </p></body></html>", None))
+        self.pushButton_estadisticas.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\">CREAR ESTADISTICAS </p></body></html>", None))
 #endif // QT_CONFIG(tooltip)
         self.pushButton_estadisticas.setText(QCoreApplication.translate("MainWindow", u"Estadisticas", None))
 #if QT_CONFIG(tooltip)
-        self.pushButton_exportar_a_excel.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\">Exportar selecci\u00f3n a Excel</p></body></html>", None))
+        self.pushButton_exportar_a_excel_2.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\"><span style=\" font-weight:700;\">Crear una nueva </span><span style=\" font-weight:700; text-decoration: underline;\">Plantilla</span><span style=\" font-weight:700;\"/><span style=\" font-weight:700;\">de Carga de Datos</span></p></body></html>", None))
 #endif // QT_CONFIG(tooltip)
-        self.pushButton_exportar_a_excel.setText(QCoreApplication.translate("MainWindow", u"Exportar a excel", None))
+        self.pushButton_exportar_a_excel_2.setText(QCoreApplication.translate("MainWindow", u"Crear Plantilla", None))
+        self.toolBox.setItemText(self.toolBox.indexOf(self.Periodico), QCoreApplication.translate("MainWindow", u"Aciones Periodica", None))
+#if QT_CONFIG(tooltip)
+        self.toolBox.setItemToolTip(self.toolBox.indexOf(self.Periodico), QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\"><span style=\" font-weight:700;\">ESTADISTICAS CREAR PLANTILLAS</span></p></body></html>", None))
+#endif // QT_CONFIG(tooltip)
 #if QT_CONFIG(tooltip)
         self.combo_bases.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\"><span style=\" font-weight:700;\">SELECCIONAR BASE <br/>DE DATOS</span></p></body></html>", None))
 #endif // QT_CONFIG(tooltip)
+        self.mi_data_cons.setText(QCoreApplication.translate("MainWindow", u"Dato de Consulta                           ", None))
+#if QT_CONFIG(tooltip)
+        self.entry_consultar.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p align=\"center\"><span style=\" font-weight:700;\">DATO DE CONSULTA</span></p></body></html>", None))
+#endif // QT_CONFIG(tooltip)
+        self.entry_consultar.setText("")
     # retranslateUi
 

@@ -57,6 +57,8 @@ from ui.styles import (
     style_lineedit_validation,
 )
 
+from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado
+
 # =========================
 # Recursos Qt (icons / png)
 # =========================
@@ -95,10 +97,11 @@ class Plantilla(QWidget):
             "Egreso": "egreso",         
         }
      
-    def __init__(self, base_actual, parent=None):
+    def __init__(self, base_actual, parent=None, campos_habilitados=None):
         super().__init__(parent)
 
         self.base_actual = base_actual  # ✅ CLAVE
+        self.campos_habilitados = campos_habilitados
 
         ruta_ui = os.path.join(
             os.path.dirname(__file__),
@@ -137,6 +140,12 @@ class Plantilla(QWidget):
         )
         
         self.dao = DatcorrDAO(ruta_db)
+
+        # Aplicar campos habilitados (los deshabilitados quedan en "-")
+        try:
+            aplicar_campos_habilitados(self, campos_habilitados)
+        except Exception:
+            pass
 
         # ---------- CONEXIÓN BOTÓN ----------
         self.ui.pushButton_guardar_carga_igpj.clicked.connect(
@@ -560,6 +569,15 @@ class Plantilla(QWidget):
         ]
 
         for nombre, widget in campos:
+            # Saltar validación si el campo está deshabilitado (se guarda como "-")
+            db_col = None
+            # Mapear nombre visible a db_col usando MAPEO_COLUMNAS_DB
+            for disp, db in self.MAPEO_COLUMNAS_DB.items():
+                if disp == nombre:
+                    db_col = db
+                    break
+            if db_col and not es_campo_habilitado(self, db_col):
+                continue
             widget.setProperty("error", False)
             widget.style().unpolish(widget)
             widget.style().polish(widget)
@@ -586,20 +604,19 @@ class Plantilla(QWidget):
     
         try:
             datos = [
-                self.ui.line_carpetas_listado_nuevo.text(),
-                self.ui.line_caja_listado_nuevo.text(),
-                self.ui.line_observaciones_listado_nuevo.text(),
-                self.ui.line_prefijo_listado_nuevo.text(),
-                self.ui.line_legajo_listado_nuevo.text(),
-                self.ui.line_localidad_listado_nuevo.text(),
-                self.ui.line_entidad_listado_nuevo.text(),
-                self.ui.line_anio_listado_nuevo.text(),
-                self.ui.line_expediente_listado_nuevo.text(),
-                self.ui.line_documento_listado_nuevo.text(),
-                self.ui.line_estado_listado_nuevo.text(),
-                self.ui.line_ingreso_listado_nuevo.text(),
-                self.ui.line_egreso_listado_nuevo.text()
-                          
+                obtener_valor_campo(self, "carpetas", self.ui.line_carpetas_listado_nuevo),
+                obtener_valor_campo(self, "caja", self.ui.line_caja_listado_nuevo),
+                obtener_valor_campo(self, "observacion", self.ui.line_observaciones_listado_nuevo),
+                obtener_valor_campo(self, "prefijo", self.ui.line_prefijo_listado_nuevo),
+                obtener_valor_campo(self, "legajo", self.ui.line_legajo_listado_nuevo),
+                obtener_valor_campo(self, "localidad", self.ui.line_localidad_listado_nuevo),
+                obtener_valor_campo(self, "entidad", self.ui.line_entidad_listado_nuevo),
+                obtener_valor_campo(self, "anio", self.ui.line_anio_listado_nuevo),
+                obtener_valor_campo(self, "expediente", self.ui.line_expediente_listado_nuevo),
+                obtener_valor_campo(self, "documento", self.ui.line_documento_listado_nuevo),
+                obtener_valor_campo(self, "estado", self.ui.line_estado_listado_nuevo),
+                obtener_valor_campo(self, "ingreso", self.ui.line_ingreso_listado_nuevo),
+                obtener_valor_campo(self, "egreso", self.ui.line_egreso_listado_nuevo),
             ]
     
             # ---- INSERTAR EN DB Y OBTENER ID ----
@@ -684,9 +701,12 @@ class Plantilla(QWidget):
         #self.ui.line_caja_listado_nuevo.clear()
         #self.ui.line_observaciones_listado_nuevo.clear()
         #self.ui.line_prefijo_listado_nuevo.clear()
-        self.ui.line_legajo_listado_nuevo.clear()
-        self.ui.line_localidad_listado_nuevo.clear()
-        self.ui.line_entidad_listado_nuevo.clear()
+        if es_campo_habilitado(self, "legajo"):
+            self.ui.line_legajo_listado_nuevo.clear()
+        if es_campo_habilitado(self, "localidad"):
+            self.ui.line_localidad_listado_nuevo.clear()
+        if es_campo_habilitado(self, "entidad"):
+            self.ui.line_entidad_listado_nuevo.clear()
         #self.ui.line_anio_listado_nuevo.clear()
         #self.ui.line_expediente_listado_nuevo.clear()        
         #self.ui.line_documento_listado_nuevo.clear()

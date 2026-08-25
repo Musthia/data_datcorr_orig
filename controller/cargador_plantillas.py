@@ -1,7 +1,7 @@
 # controller/cargador_plantillas.py
 
 import importlib
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QMessageBox, QDialog
 
 from ui.theme import aplicar_tema_dark
 
@@ -35,12 +35,37 @@ def cargar_plantilla(nombre_base, tabwidget, parent=None):
             tabwidget.setCurrentIndex(i)
             return
 
-    # 🆕 CREAR NUEVA
-    #widget = modulo.Plantilla(parent)
-    widget = modulo.Plantilla(
-        base_actual=nombre_base,
-        parent=parent
-    )
+    # 🆕 NUEVO: Selector de campos habilitados
+    from controller.dialogo_campos_habilitados import DialogoCamposHabilitados
+    dialogo_campos = DialogoCamposHabilitados(nombre_base, parent=parent)
+    if dialogo_campos.exec() != QDialog.Accepted:
+        return  # Usuario canceló
+    campos_habilitados = dialogo_campos.get_campos_habilitados()
+    if campos_habilitados is None:
+        return
+
+    # 🆕 CREAR NUEVA con campos habilitados
+    try:
+        # Intentar pasar campos_habilitados (plantillas actualizadas)
+        widget = modulo.Plantilla(
+            base_actual=nombre_base,
+            parent=parent,
+            campos_habilitados=campos_habilitados
+        )
+    except TypeError:
+        # Compatibilidad con plantillas antiguas sin el parámetro
+        widget = modulo.Plantilla(
+            base_actual=nombre_base,
+            parent=parent
+        )
+        # Fallback: setear atributo manualmente si existe
+        if hasattr(widget, 'campos_habilitados'):
+            widget.campos_habilitados = campos_habilitados
+        if hasattr(widget, '_aplicar_campos_habilitados'):
+            try:
+                widget._aplicar_campos_habilitados()
+            except Exception:
+                pass
 
     # Aplicar tema negro (sobrescribe estilos inline claros del .ui)
     aplicar_tema_dark(widget)

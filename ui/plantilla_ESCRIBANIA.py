@@ -57,6 +57,8 @@ from ui.styles import (
     style_lineedit_validation,
 )
 
+from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado
+
 # =========================
 # Recursos Qt (icons / png)
 # =========================
@@ -97,10 +99,11 @@ class Plantilla(QWidget):
             "Timbrado Fiscal": "timbrado_fiscal",
         }
      
-    def __init__(self, base_actual, parent=None):
+    def __init__(self, base_actual, parent=None, campos_habilitados=None):
         super().__init__(parent)
 
         self.base_actual = base_actual  # ✅ CLAVE
+        self.campos_habilitados = campos_habilitados
 
         ruta_ui = os.path.join(
             os.path.dirname(__file__),
@@ -139,6 +142,12 @@ class Plantilla(QWidget):
         )
         
         self.dao = DatcorrDAO(ruta_db)
+
+        # Aplicar campos habilitados (los deshabilitados quedan en "-")
+        try:
+            aplicar_campos_habilitados(self, campos_habilitados)
+        except Exception:
+            pass
 
         # ---------- CONEXIÓN BOTÓN ----------
         self.ui.pushButton_guardar_carga_escribania.clicked.connect(
@@ -528,6 +537,15 @@ class Plantilla(QWidget):
         ]
 
         for nombre, widget in campos:
+            # Saltar validación si el campo está deshabilitado (se guarda como "-")
+            db_col = None
+            # Mapear nombre visible a db_col usando MAPEO_COLUMNAS_DB
+            for disp, db in self.MAPEO_COLUMNAS_DB.items():
+                if disp == nombre:
+                    db_col = db
+                    break
+            if db_col and not es_campo_habilitado(self, db_col):
+                continue
             widget.setProperty("error", False)
             widget.style().unpolish(widget)
             widget.style().polish(widget)
@@ -554,15 +572,15 @@ class Plantilla(QWidget):
     
         try:
             datos = [
-                self.ui.line_estado.text(),
-                self.ui.line_ingreso.text(),
-                self.ui.line_egreso.text(),
-                self.ui.line_observaciones.text(),
-                self.ui.line_caja.text(),  
-                self.ui.line_localidad.text(), 
-                self.ui.line_legajo.text(),
-                self.ui.line_nomb_apell.text(),
-                self.ui.line_timb_fisc.text()   
+                obtener_valor_campo(self, "estado", self.ui.line_estado),
+                obtener_valor_campo(self, "ingreso", self.ui.line_ingreso),
+                obtener_valor_campo(self, "egreso", self.ui.line_egreso),
+                obtener_valor_campo(self, "observaciones", self.ui.line_observaciones),
+                obtener_valor_campo(self, "caja", self.ui.line_caja),
+                obtener_valor_campo(self, "localidad", self.ui.line_localidad),
+                obtener_valor_campo(self, "legajo", self.ui.line_legajo),
+                obtener_valor_campo(self, "nombre_apellido", self.ui.line_nomb_apell),
+                obtener_valor_campo(self, "timbrado_fiscal", self.ui.line_timb_fisc),
             ]
     
             # ---- INSERTAR EN DB Y OBTENER ID ----
@@ -647,12 +665,15 @@ class Plantilla(QWidget):
         #self.ui.line_ingreso.clear()
         #self.ui.line_egreso.clear()
         #self.ui.line_observaciones.clear()
-        self.ui.line_localidad.clear()
-        self.ui.line_legajo.clear()
+        if es_campo_habilitado(self, "localidad"):
+            self.ui.line_localidad.clear()
+        if es_campo_habilitado(self, "legajo"):
+            self.ui.line_legajo.clear()
         #self.ui.line_caja.clear()
-        self.ui.line_nomb_apell.clear()
-        self.ui.line_timb_fisc.clear()
-
+        if es_campo_habilitado(self, "nombre_apellido"):
+            self.ui.line_nomb_apell.clear()
+        if es_campo_habilitado(self, "timbrado_fiscal"):
+            self.ui.line_timb_fisc.clear()
         self.ui.line_legajo.setFocus()
 
     def eliminar_registro(self):

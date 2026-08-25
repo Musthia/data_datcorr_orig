@@ -1,7 +1,7 @@
 def style_combobox_dark():
     return """
     QComboBox {
-        background-color: #505050;
+        background-color: #000000;
         color: #f0f0f0;
         border: 1px solid #3a3a3a;
         border-radius: 4px;
@@ -22,11 +22,11 @@ def style_combobox_dark():
         subcontrol-position: top right;
         width: 26px;
         border-left: 1px solid #333333;
-        background-color: #505050;
+        background-color: #000000;
     }
 
     QComboBox QAbstractItemView {
-        background-color: #505050;
+        background-color: #000000;
         color: #fbfdfd;
         selection-color: #6fcc7e;
         selection-background-color: #2a2a2a;
@@ -50,7 +50,7 @@ def style_pushbutton_dark():
         border-color: #555555;
     }
     QPushButton:pressed {
-        background-color: #505050;
+        background-color: #000000;
         border: 2px solid #3daee9;
     }
     QPushButton:disabled {
@@ -83,7 +83,7 @@ def style_dialog_dark():
 
     QLineEdit:focus {
         border: 1px solid #3daee9;
-        background-color: #505050;
+        background-color: #000000;
     }
 
     QLineEdit:hover {
@@ -105,7 +105,7 @@ def style_dialog_dark():
     }
 
     QPushButton:pressed {
-        background-color: #505050;
+        background-color: #000000;
         border-color: #3daee9;
     }
     """
@@ -113,7 +113,7 @@ def style_dialog_dark():
 def style_messagebox_dark():
     return """
     QMessageBox {
-        background-color: #505050;
+        background-color: #000000;
         color: #ffffff;
         font-size: 13px;
     }
@@ -137,7 +137,7 @@ def style_messagebox_dark():
     }
 
     QMessageBox QPushButton:pressed {
-        background-color: #505050;
+        background-color: #000000;
         border-color: #3daee9;
     }
     """
