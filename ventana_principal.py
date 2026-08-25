@@ -104,6 +104,88 @@ def listar_bases_sin_extension():
             bases.append(nombre)
     return bases
 
+from PySide6.QtCore import QPropertyAnimation, QEasingCurve, QParallelAnimationGroup
+
+class WidgetColapsable(QWidget):
+    """
+    Contenedor personalizado que expande y colapsa su contenido
+    mediante una animación fluida de su propiedad 'maximumHeight'.
+    """
+    def __init__(self, titulo="Opciones Periódicas", parent=None):
+        super().__init__(parent)
+        self.titulo = titulo
+        
+        # Layout principal vertical
+        self.main_layout = QVBoxLayout(self)
+        self.main_layout.setContentsMargins(0, 0, 0, 0)
+        self.main_layout.setSpacing(5)
+
+        # Botón disparador (El que hace el clic)
+        self.toggle_button = QPushButton(f"▼ {titulo}")
+        self.toggle_button.setCheckable(True)
+        self.toggle_button.setChecked(False)
+        self.toggle_button.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        
+        # Contenedor interno para los botones reales
+        self.content_area = QWidget()
+        self.content_layout = QVBoxLayout(self.content_area)
+        self.content_layout.setContentsMargins(5, 5, 5, 5)
+        self.content_layout.setSpacing(6)
+        
+        # Añadir al layout principal
+        self.main_layout.addWidget(self.toggle_button)
+        self.main_layout.addWidget(self.content_area)
+
+        # Animación
+        self.toggle_animation = QPropertyAnimation(self, b"maximumHeight")
+        self.toggle_animation.setDuration(300) # Duración en milisegundos
+        self.toggle_animation.setEasingCurve(QEasingCurve.InOutQuad)
+        self._has_finished_connection = False
+
+        # Conectar la señal de clic
+        self.toggle_button.toggled.connect(self.operar_animacion)
+
+        # Estado inicial: Colapsado (Oculto)
+        self.content_area.setMaximumHeight(0)
+        self.content_area.setVisible(False)
+        self.setMaximumHeight(self.toggle_button.sizeHint().height())
+
+    def agregar_widget(self, widget):
+        """Método para meter tus botones de PySide6 aquí dentro"""
+        self.content_layout.addWidget(widget)
+
+    def operar_animacion(self, expandido):
+        # Cambiar flecha del botón
+        self.toggle_button.setText(f"▲ {self.titulo}" if expandido else f"▼ {self.titulo}")
+        
+        # Calcular alturas de destino
+        alto_boton = self.toggle_button.sizeHint().height()
+        alto_contenido = self.content_layout.sizeHint().height()
+        
+        alto_inicio = self.height()
+        alto_fin = alto_boton + (alto_contenido if expandido else 0)
+
+        if expandido:
+            self.content_area.setVisible(True)
+            self.content_area.setMaximumHeight(alto_contenido)
+
+        self.toggle_animation.setStartValue(alto_inicio)
+        self.toggle_animation.setEndValue(alto_fin)
+        
+        # Al terminar de ocultar, desactivar visibilidad para que no robe focus/eventos
+        if self._has_finished_connection:
+            try:
+                self.toggle_animation.finished.disconnect()
+            except:
+                pass
+            self._has_finished_connection = False
+        if not expandido:
+            self.toggle_animation.finished.connect(lambda: self.content_area.setVisible(False))
+            self._has_finished_connection = True
+
+        self.toggle_animation.start()
+
+
 # ----------------------------
 # Ventana Principal
 # ----------------------------
@@ -186,52 +268,65 @@ class VentanaPrincipal(QMainWindow):
             self.cerrar_pestana_resultado
         )
 
-        # =========================
-        # Respaldo de bases de datos
-        # =========================
         self.gestor_backups = GestorBackups(self)
 
-        self.ui.pushButton_respaldar_bases.setCursor(
-            QCursor(Qt.CursorShape.PointingHandCursor)
-        )
-        self.ui.pushButton_respaldar_bases.setStyleSheet(style_pushbutton_dark())
-        self.ui.pushButton_respaldar_bases.setToolTip(
-            "Realizar y programar respaldos de las bases de datos"
-        )
+        # ==========================================
+        # Configuración de Botones y Contenedor Animado
+        # ==========================================
+        
+        # 1. Tus 2 botones de uso cotidiano se quedan visibles normalmente:
+        self.ui.pushButton_consulta_bases.setStyleSheet(style_pushbutton_dark()) # Cotidiano 1
+        self.ui.pushButton_exportar_a_excel.setStyleSheet(style_pushbutton_dark()) # Cotidiano 2
+        self.ui.pushButton_exportar_a_excel.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.ui.pushButton_exportar_a_excel.setToolTip("Exportar filas seleccionadas de la pestaña activa a Excel")
+        self.ui.pushButton_exportar_a_excel.clicked.connect(self.exportar_a_excel)
+        
+        # 2. Creamos la instancia del Frame Colapsable Animado
+        self.seccion_periodica = WidgetColapsable(titulo="Herramientas Avanzadas", parent=self)
+        
+        # Estilo rápido para el botón del colapsable para que combine con tus estilos oscuros
+        self.seccion_periodica.toggle_button.setStyleSheet(style_pushbutton_dark()) 
+
+
+        # 3. Agrupamos y movemos los botones PERIÓDICOS dentro del colapsable
+        # (Esto los remueve automáticamente de su layout original en el UI)
+        self.seccion_periodica.agregar_widget(self.ui.pushButton_respaldar_bases)
+        self.seccion_periodica.agregar_widget(self.ui.pushButton_restaurar_bases)
+        self.seccion_periodica.agregar_widget(self.ui.pushButton_estadisticas)
+        # Puedes seguir usando .agregar_widget() si sigues creando más botones periódicos de forma dinámica o desde el UI...
+
+        # Configuración adicional para los botones periódicos (cursores y tooltips se mantienen)
+        self.ui.pushButton_respaldar_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.ui.pushButton_respaldar_bases.setToolTip("Realizar y programar respaldos de las bases de datos")
         self.ui.pushButton_respaldar_bases.clicked.connect(self.abrir_dialogo_backups)
+        self.ui.pushButton_restaurar_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.ui.pushButton_restaurar_bases.setToolTip("Restaurar bases de datos desde un respaldo previo")
+        self.ui.pushButton_restaurar_bases.clicked.connect(self.abrir_dialogo_restaurar_backups)
+        self.ui.pushButton_estadisticas.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.ui.pushButton_estadisticas.setToolTip("Ver estadísticas y gráficos de las bases de datos")
+        self.ui.pushButton_estadisticas.clicked.connect(self.abrir_dialogo_estadisticas)
 
-        self.ui.pushButton_restaurar_bases.setCursor(
-            QCursor(Qt.CursorShape.PointingHandCursor)
-        )
-        self.ui.pushButton_restaurar_bases.setStyleSheet(style_pushbutton_dark())
-        self.ui.pushButton_restaurar_bases.setToolTip(
-            "Restaurar bases de datos desde un respaldo previo"
-        )
-        self.ui.pushButton_restaurar_bases.clicked.connect(
-            self.abrir_dialogo_restaurar_backups
-        )
 
-        self.ui.pushButton_estadisticas.setCursor(
-            QCursor(Qt.CursorShape.PointingHandCursor)
-        )
-        self.ui.pushButton_estadisticas.setStyleSheet(style_pushbutton_dark())
-        self.ui.pushButton_estadisticas.setToolTip(
-            "Ver estadísticas y gráficos de las bases de datos"
-        )
-        self.ui.pushButton_estadisticas.clicked.connect(
-            self.abrir_dialogo_estadisticas
-        )
-
-        self.ui.pushButton_exportar_a_excel.setCursor(
-            QCursor(Qt.CursorShape.PointingHandCursor)
-        )
-        self.ui.pushButton_exportar_a_excel.setStyleSheet(style_pushbutton_dark())
-        self.ui.pushButton_exportar_a_excel.setToolTip(
-            "Exportar filas seleccionadas de la pestaña activa a Excel"
-        )
-        self.ui.pushButton_exportar_a_excel.clicked.connect(
-            self.exportar_a_excel
-        )
+        # 4. Inyectamos el Frame Colapsable dentro del Frame Contenedor de Qt Designer
+        # NOTA: Reemplaza 'frame_botones_contenedor' por el nombre del objeto QFrame/QWidget 
+        # que creaste en Qt Designer para albergar este grupo de botones.
+        if hasattr(self.ui, "frame_botones_contenedor"):
+            # Si tu frame ya tiene un layout asignado en Qt Designer, lo añadimos ahí:
+            if self.ui.frame_botones_contenedor.layout():
+                self.ui.frame_botones_contenedor.layout().addWidget(self.seccion_periodica)
+            else:
+                # Si no tiene layout, le creamos uno dinámico
+                layout_frame = QVBoxLayout(self.ui.frame_botones_contenedor)
+                layout_frame.setContentsMargins(0, 0, 0, 0)
+                layout_frame.addWidget(self.seccion_periodica)
+        else:
+            # Fallback: si no existe el frame contenedor, lo agregamos al toolBox en la sección Periodica o al layout principal
+            # Intentar agregarlo al layout del Periodico o al grid principal
+            try:
+                # Agregar al grid principal debajo del toolBox
+                self.ui.gridLayout_2.addWidget(self.seccion_periodica, 11, 1, 1, 7)
+            except Exception:
+                pass
 
         # Cerrar diálogo de estadísticas al cerrar ventana principal
         self._dialogo_estadisticas = None
