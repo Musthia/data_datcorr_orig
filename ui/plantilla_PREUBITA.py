@@ -39,16 +39,36 @@ from ui.styles import (
 
 from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado
 
-import ui.labels_png_rc
+try:
+    import ui.labels_png_rc
+except ImportError:
+    pass
 
 
 def _ruta_ui():
     """Resuelve la ruta del .ui según entorno (desarrollo o producción)."""
+    candidatos = []
+    try:
+        candidatos.append(os.path.join(os.path.dirname(__file__), "plantilla_preubita.ui"))
+    except Exception:
+        pass
     if getattr(sys, 'frozen', False):
-        base = os.path.dirname(sys.executable)
+        exe_dir = os.path.dirname(sys.executable)
+        candidatos.append(os.path.join(exe_dir, "ui", "plantilla_preubita.ui"))
+        candidatos.append(os.path.join(exe_dir, "plantilla_preubita.ui"))
+        meipass = getattr(sys, '_MEIPASS', None)
+        if meipass:
+            candidatos.append(os.path.join(meipass, "ui", "plantilla_preubita.ui"))
     else:
-        base = os.path.dirname(__file__)
-    return os.path.join(base, "plantilla_preubita.ui")
+        try:
+            base_proj = os.path.abspath(".")
+            candidatos.append(os.path.join(base_proj, "ui", "plantilla_preubita.ui"))
+        except Exception:
+            pass
+    for p in candidatos:
+        if os.path.isfile(p):
+            return p
+    return candidatos[0] if candidatos else os.path.join(os.path.dirname(__file__), "plantilla_preubita.ui")
 
 
 def _ruta_base():

@@ -34,9 +34,9 @@
      </widget>
     </item>
     <item row="1" column="0">
-     <widget class="QLabel" name="label_rango">
+     <widget class="QLabel" name="label_ano">
       <property name="text">
-       <string>Rango</string>
+       <string>Ano</string>
       </property>
       <property name="font">
        <font>
@@ -50,9 +50,9 @@
      </widget>
     </item>
     <item row="2" column="0">
-     <widget class="QLabel" name="label_expediente">
+     <widget class="QLabel" name="label_estado">
       <property name="text">
-       <string>Expediente</string>
+       <string>Estado</string>
       </property>
       <property name="font">
        <font>
@@ -85,7 +85,7 @@
      </widget>
     </item>
     <item row="1" column="1">
-     <widget class="QLineEdit" name="line_rango">
+     <widget class="QLineEdit" name="line_ano">
       <property name="minimumSize">
        <size>
         <width>300</width>
@@ -104,7 +104,7 @@
      </widget>
     </item>
     <item row="2" column="1">
-     <widget class="QLineEdit" name="line_expediente">
+     <widget class="QLineEdit" name="line_estado">
       <property name="minimumSize">
        <size>
         <width>300</width>

@@ -297,7 +297,32 @@ from PySide6.QtGui import (
 
 from PySide6.QtUiTools import QUiLoader
 
-from model.datcorr_dao_{nombre_lower} import DatcorrDAO
+try:
+    from model.datcorr_dao_{nombre_lower} import DatcorrDAO
+except ImportError:
+    import importlib.util
+    _dao_candidates = []
+    if getattr(sys, 'frozen', False):
+        _exe_dir = os.path.dirname(sys.executable)
+        _dao_candidates.append(os.path.join(_exe_dir, "model", "datcorr_dao_{nombre_lower}.py"))
+        _meipass = getattr(sys, '_MEIPASS', None)
+        if _meipass:
+            _dao_candidates.append(os.path.join(_meipass, "model", "datcorr_dao_{nombre_lower}.py"))
+    _dao_candidates.append(os.path.join(os.path.dirname(__file__), "..", "model", "datcorr_dao_{nombre_lower}.py"))
+    _dao_candidates.append(os.path.join(os.path.abspath("."), "model", "datcorr_dao_{nombre_lower}.py"))
+    _DaoMod = None
+    for _p in _dao_candidates:
+        if os.path.isfile(_p):
+            _spec = importlib.util.spec_from_file_location("model.datcorr_dao_{nombre_lower}", _p)
+            _mod = importlib.util.module_from_spec(_spec)
+            _spec.loader.exec_module(_mod)
+            _DaoMod = _mod
+            break
+    if _DaoMod is not None:
+        DatcorrDAO = _DaoMod.DatcorrDAO
+    else:
+        raise
+
 from utils import obtener_ruta_bases
 
 from ui.styles import (
@@ -308,16 +333,36 @@ from ui.styles import (
 
 from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado
 
-import ui.labels_png_rc
+try:
+    import ui.labels_png_rc
+except ImportError:
+    pass
 
 
 def _ruta_ui():
     """Resuelve la ruta del .ui según entorno (desarrollo o producción)."""
+    candidatos = []
+    try:
+        candidatos.append(os.path.join(os.path.dirname(__file__), "plantilla_{nombre_lower}.ui"))
+    except Exception:
+        pass
     if getattr(sys, 'frozen', False):
-        base = os.path.dirname(sys.executable)
+        exe_dir = os.path.dirname(sys.executable)
+        candidatos.append(os.path.join(exe_dir, "ui", "plantilla_{nombre_lower}.ui"))
+        candidatos.append(os.path.join(exe_dir, "plantilla_{nombre_lower}.ui"))
+        meipass = getattr(sys, '_MEIPASS', None)
+        if meipass:
+            candidatos.append(os.path.join(meipass, "ui", "plantilla_{nombre_lower}.ui"))
     else:
-        base = os.path.dirname(__file__)
-    return os.path.join(base, "plantilla_{nombre_lower}.ui")
+        try:
+            base_proj = os.path.abspath(".")
+            candidatos.append(os.path.join(base_proj, "ui", "plantilla_{nombre_lower}.ui"))
+        except Exception:
+            pass
+    for p in candidatos:
+        if os.path.isfile(p):
+            return p
+    return candidatos[0] if candidatos else os.path.join(os.path.dirname(__file__), "plantilla_{nombre_lower}.ui")
 
 
 def _ruta_base():
@@ -618,6 +663,10 @@ def crear_plantilla(nombre, campos):
     base_dir = _ruta_base_archivos()
     ui_dir = os.path.join(base_dir, "ui")
     model_dir = os.path.join(base_dir, "model")
+
+    os.makedirs(ui_dir, exist_ok=True)
+    os.makedirs(model_dir, exist_ok=True)
+    os.makedirs(obtener_ruta_bases(), exist_ok=True)
 
     # 1. Generar .ui
     ui_path = os.path.join(ui_dir, f"plantilla_{nombre_lower}.ui")

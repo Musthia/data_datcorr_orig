@@ -30,13 +30,40 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from ui.styles import style_dialog_dark, style_pushbutton_dark
+from ui.styles import (
+    style_combobox_dark,
+    style_combobox_light,
+    style_dialog_dark,
+    style_dialog_light,
+    style_pushbutton_dark,
+    style_pushbutton_light,
+)
 
 from controller.gestionador_backups import (
     FORMATO_FECHA,
     listar_respaldos,
     obtener_ruta_backups,
 )
+
+
+def _es_claro():
+    try:
+        from ui.theme import _obtener_tema
+        return _obtener_tema() == "light"
+    except Exception:
+        return False
+
+
+def _dialog_style():
+    return style_dialog_light() if _es_claro() else style_dialog_dark()
+
+
+def _push_style():
+    return style_pushbutton_light() if _es_claro() else style_pushbutton_dark()
+
+
+def _combo_style():
+    return style_combobox_light() if _es_claro() else style_combobox_dark()
 from controller.restore_backups import (
     bases_en_respaldo,
     restaurar_bases,
@@ -55,7 +82,7 @@ class DialogoRestaurarBackups(QDialog):
 
         self.setWindowTitle("Restaurar Bases de Datos")
         self.setMinimumWidth(520)
-        self.setStyleSheet(style_dialog_dark())
+        self.setStyleSheet(_dialog_style())
 
         layout = QVBoxLayout(self)
 
@@ -68,7 +95,7 @@ class DialogoRestaurarBackups(QDialog):
         v_respaldo.addWidget(QLabel("Seleccione un respaldo disponible:"))
 
         self.combo_respaldos = QComboBox()
-        self.combo_respaldos.setStyleSheet(style_pushbutton_dark())
+        self.combo_respaldos.setStyleSheet(_combo_style())
         self.combo_respaldos.setCursor(
             QCursor(Qt.CursorShape.PointingHandCursor)
         )
@@ -113,7 +140,7 @@ class DialogoRestaurarBackups(QDialog):
         fila_botones = QHBoxLayout()
 
         self.btn_continuar = QPushButton("Continuar")
-        self.btn_continuar.setStyleSheet(style_pushbutton_dark())
+        self.btn_continuar.setStyleSheet(_push_style())
         self.btn_continuar.setCursor(
             QCursor(Qt.CursorShape.PointingHandCursor)
         )
@@ -123,7 +150,7 @@ class DialogoRestaurarBackups(QDialog):
         fila_botones.addStretch(1)
 
         self.btn_cerrar = QPushButton("Cerrar")
-        self.btn_cerrar.setStyleSheet(style_pushbutton_dark())
+        self.btn_cerrar.setStyleSheet(_push_style())
         self.btn_cerrar.setCursor(
             QCursor(Qt.CursorShape.PointingHandCursor)
         )

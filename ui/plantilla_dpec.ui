@@ -18,9 +18,9 @@
   </property>
   <layout class="QGridLayout" name="gridLayout">
     <item row="0" column="0">
-     <widget class="QLabel" name="label_rango">
+     <widget class="QLabel" name="label_caja">
       <property name="text">
-       <string>Rango</string>
+       <string>Caja</string>
       </property>
       <property name="font">
        <font>
@@ -34,9 +34,9 @@
      </widget>
     </item>
     <item row="1" column="0">
-     <widget class="QLabel" name="label_caja">
+     <widget class="QLabel" name="label_rango">
       <property name="text">
-       <string>Caja</string>
+       <string>Rango</string>
       </property>
       <property name="font">
        <font>
@@ -82,7 +82,7 @@
      </widget>
     </item>
     <item row="0" column="1">
-     <widget class="QLineEdit" name="line_rango">
+     <widget class="QLineEdit" name="line_caja">
       <property name="minimumSize">
        <size>
         <width>300</width>
@@ -101,7 +101,7 @@
      </widget>
     </item>
     <item row="1" column="1">
-     <widget class="QLineEdit" name="line_caja">
+     <widget class="QLineEdit" name="line_rango">
       <property name="minimumSize">
        <size>
         <width>300</width>

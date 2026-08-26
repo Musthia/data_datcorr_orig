@@ -52,7 +52,10 @@ from PySide6.QtGui import (
     QStandardItemModel
 )
 
-import ui.labels_png_rc
+try:
+    import ui.labels_png_rc
+except ImportError:
+    pass
 
 class Plantilla(QWidget):
     CAMPOS_CARGA_POR_ORIGEN = {

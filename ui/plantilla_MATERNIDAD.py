@@ -62,7 +62,10 @@ from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_
 # =========================
 # Recursos Qt (icons / png)
 # =========================
-import ui.labels_png_rc
+try:
+    import ui.labels_png_rc
+except ImportError:
+    pass
 
 class Plantilla(QWidget):
     CAMPOS_CARGA_POR_ORIGEN = {

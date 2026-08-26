@@ -39,16 +39,36 @@ from ui.styles import (
 
 from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado
 
-import ui.labels_png_rc
+try:
+    import ui.labels_png_rc
+except ImportError:
+    pass
 
 
 def _ruta_ui():
     """Resuelve la ruta del .ui según entorno (desarrollo o producción)."""
+    candidatos = []
+    try:
+        candidatos.append(os.path.join(os.path.dirname(__file__), "plantilla_prueba.ui"))
+    except Exception:
+        pass
     if getattr(sys, 'frozen', False):
-        base = os.path.dirname(sys.executable)
+        exe_dir = os.path.dirname(sys.executable)
+        candidatos.append(os.path.join(exe_dir, "ui", "plantilla_prueba.ui"))
+        candidatos.append(os.path.join(exe_dir, "plantilla_prueba.ui"))
+        meipass = getattr(sys, '_MEIPASS', None)
+        if meipass:
+            candidatos.append(os.path.join(meipass, "ui", "plantilla_prueba.ui"))
     else:
-        base = os.path.dirname(__file__)
-    return os.path.join(base, "plantilla_prueba.ui")
+        try:
+            base_proj = os.path.abspath(".")
+            candidatos.append(os.path.join(base_proj, "ui", "plantilla_prueba.ui"))
+        except Exception:
+            pass
+    for p in candidatos:
+        if os.path.isfile(p):
+            return p
+    return candidatos[0] if candidatos else os.path.join(os.path.dirname(__file__), "plantilla_prueba.ui")
 
 
 def _ruta_base():
@@ -60,15 +80,15 @@ class Plantilla(QWidget):
     CAMPOS_CARGA_POR_ORIGEN = {
         "caja": [
             "caja",
-            "rango",
-            "expediente",
+            "ano",
+            "estado",
         ],
     }
 
     MAPEO_COLUMNAS_DB = {
         "Caja": "caja",
-        "Rango": "rango",
-        "Expediente": "expediente",
+        "Ano": "ano",
+        "Estado": "estado",
 
     }
 
@@ -118,7 +138,7 @@ class Plantilla(QWidget):
         self.modelo_sesion = QStandardItemModel(self)
         self.modelo_sesion.itemChanged.connect(self._item_editado)
         self.modelo_sesion.setHorizontalHeaderLabels([
-"Caja", "Rango", "Expediente"
+"Caja", "Ano", "Estado"
         ])
 
         self.ui.treeView_carga_prueba.setModel(self.modelo_sesion)
@@ -130,7 +150,7 @@ class Plantilla(QWidget):
 
     def _configurar_navegacion_enter(self):
         campos_orden = [
-self.ui.line_caja, self.ui.line_rango, self.ui.line_expediente
+self.ui.line_caja, self.ui.line_ano, self.ui.line_estado
         ]
         for i, campo in enumerate(campos_orden):
             if i < len(campos_orden) - 1:
@@ -139,7 +159,7 @@ self.ui.line_caja, self.ui.line_rango, self.ui.line_expediente
 
     def guardar_registro(self):
         campos_vals = {}
-        for campo in ["caja", "rango", "expediente"]:
+        for campo in ["caja", "ano", "estado"]:
             le = getattr(self.ui, f"line_{campo}", None)
             if le and es_campo_habilitado(self, campo):
                 campos_vals[campo] = le.text().strip()
@@ -157,10 +177,10 @@ self.ui.line_caja, self.ui.line_rango, self.ui.line_expediente
 
             self.modelo_sesion.appendRow([
                 QStandardItem(str(campos_vals.get(c, "")))
-                for c in ["caja", "rango", "expediente"]
+                for c in ["caja", "ano", "estado"]
             ])
 
-            for campo in ["caja", "rango", "expediente"]:
+            for campo in ["caja", "ano", "estado"]:
                 le = getattr(self.ui, f"line_{campo}", None)
                 if le:
                     le.clear()
@@ -306,12 +326,12 @@ self.ui.line_caja, self.ui.line_rango, self.ui.line_expediente
             registros = self.dao.obtener_todos()
             self.modelo_sesion.clear()
             self.modelo_sesion.setHorizontalHeaderLabels([
-"Caja", "Rango", "Expediente"
+"Caja", "Ano", "Estado"
             ])
             for reg in registros:
                 self.modelo_sesion.appendRow([
                     QStandardItem(str(reg.get(c, "")))
-                    for c in ["caja", "rango", "expediente"]
+                    for c in ["caja", "ano", "estado"]
                 ])
         except Exception:
             pass

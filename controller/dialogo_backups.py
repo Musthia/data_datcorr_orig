@@ -27,7 +27,12 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from ui.styles import style_dialog_dark, style_pushbutton_dark
+from ui.styles import (
+    style_dialog_dark,
+    style_dialog_light,
+    style_pushbutton_dark,
+    style_pushbutton_light,
+)
 
 from controller.gestionador_backups import (
     GestorBackups,
@@ -35,6 +40,22 @@ from controller.gestionador_backups import (
     obtener_ruta_backups,
     obtener_ruta_bases,
 )
+
+
+def _es_claro():
+    try:
+        from ui.theme import _obtener_tema
+        return _obtener_tema() == "light"
+    except Exception:
+        return False
+
+
+def _dialog_style():
+    return style_dialog_light() if _es_claro() else style_dialog_dark()
+
+
+def _push_style():
+    return style_pushbutton_light() if _es_claro() else style_pushbutton_dark()
 
 
 class DialogoBackups(QDialog):
@@ -51,7 +72,7 @@ class DialogoBackups(QDialog):
 
         self.setWindowTitle("Respaldo de Bases de Datos")
         self.setMinimumWidth(460)
-        self.setStyleSheet(style_dialog_dark())
+        self.setStyleSheet(_dialog_style())
 
         layout = QVBoxLayout(self)
 
@@ -67,12 +88,13 @@ class DialogoBackups(QDialog):
         v_manual.addWidget(lbl_info)
 
         self.btn_respaldar = QPushButton("Realizar respaldo ahora")
-        self.btn_respaldar.setStyleSheet(style_pushbutton_dark())
+        self.btn_respaldar.setStyleSheet(_push_style())
         self.btn_respaldar.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_respaldar.clicked.connect(self._respaldar_manual)
         v_manual.addWidget(self.btn_respaldar)
 
         self.lbl_ultimo = QLabel("Último respaldo: ---")
+        self.lbl_ultimo.setWordWrap(True)
         v_manual.addWidget(self.lbl_ultimo)
 
         self.lbl_estado = QLabel("")
@@ -113,14 +135,14 @@ class DialogoBackups(QDialog):
         fila_botones = QHBoxLayout()
 
         self.btn_abrir_carpeta = QPushButton("Abrir carpeta de respaldos")
-        self.btn_abrir_carpeta.setStyleSheet(style_pushbutton_dark())
+        self.btn_abrir_carpeta.setStyleSheet(_push_style())
         self.btn_abrir_carpeta.clicked.connect(self._abrir_carpeta)
         fila_botones.addWidget(self.btn_abrir_carpeta)
 
         fila_botones.addStretch(1)
 
         self.btn_cerrar = QPushButton("Cerrar")
-        self.btn_cerrar.setStyleSheet(style_pushbutton_dark())
+        self.btn_cerrar.setStyleSheet(_push_style())
         self.btn_cerrar.clicked.connect(self.accept)
         fila_botones.addWidget(self.btn_cerrar)
 

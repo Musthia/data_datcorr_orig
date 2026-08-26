@@ -13,8 +13,60 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt
 
-from ui.styles import style_pushbutton_dark, style_combobox_dark
+from ui.styles import (
+    style_combobox_dark,
+    style_combobox_light,
+    style_dialog_dark,
+    style_dialog_light,
+    style_pushbutton_dark,
+    style_pushbutton_light,
+)
 from utils import obtener_ruta_bases
+
+
+def _es_claro():
+    try:
+        from ui.theme import _obtener_tema
+        return _obtener_tema() == "light"
+    except Exception:
+        return False
+
+
+def _dialog_style():
+    return style_dialog_light() if _es_claro() else style_dialog_dark()
+
+
+def _push_style():
+    return style_pushbutton_light() if _es_claro() else style_pushbutton_dark()
+
+
+def _scroll_style():
+    if _es_claro():
+        return (
+            "QScrollArea { background: transparent; border: 1px solid #d0d0ca; border-radius: 6px; }"
+            "QScrollBar:vertical { background: #e8e8e2; width: 8px; }"
+            "QScrollBar::handle:vertical { background: #c8c8c2; border-radius: 4px; }"
+            "QScrollBar::handle:vertical:hover { background: #a0a09a; }"
+        )
+    return (
+        "QScrollArea { background: transparent; border: 1px solid #333333; border-radius: 6px; }"
+        "QScrollBar:vertical { background: #1a1a1a; width: 8px; }"
+        "QScrollBar::handle:vertical { background: #3a3a3a; border-radius: 4px; }"
+    )
+
+
+def _checkbox_style():
+    if _es_claro():
+        return (
+            "QCheckBox { color: #2d2d2d; spacing: 8px; padding: 4px; background: transparent; }"
+            "QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid #c0c0ba; border-radius: 3px; background: #ffffff; }"
+            "QCheckBox::indicator:checked { background: #2979b9; border: 1px solid #2979b9; }"
+        )
+    return (
+        "QCheckBox { color: #f0f0f0; spacing: 8px; padding: 4px; background: transparent; }"
+        "QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid #555555; border-radius: 3px; background: #1a1a1a; }"
+        "QCheckBox::indicator:checked { background: #3daee9; border: 1px solid #3daee9; }"
+    )
 
 
 def _obtener_columnas_db(nombre_base):
@@ -79,7 +131,7 @@ class DialogoCamposHabilitados(QDialog):
         self.setWindowTitle(f"Campos habilitados — {nombre_base}")
         self.setMinimumSize(380, 420)
         self.resize(420, 520)
-        self.setStyleSheet("QDialog { background-color: #000000; color: #f0f0f0; }")
+        self.setStyleSheet(_dialog_style())
         self.setWindowModality(Qt.WindowModality.ApplicationModal)
 
         layout = QVBoxLayout(self)
@@ -89,25 +141,31 @@ class DialogoCamposHabilitados(QDialog):
         # Título
         titulo = QLabel(f"Seleccione campos a habilitar para\n<b>{nombre_base}</b>")
         titulo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        titulo.setStyleSheet("color: #ffffff; font-size: 13px; padding: 6px;")
+        titulo.setStyleSheet(
+            "color: #1a1a1a; font-size: 13px; padding: 6px; background: transparent;" if _es_claro()
+            else "color: #ffffff; font-size: 13px; padding: 6px; background: transparent;"
+        )
         titulo.setWordWrap(True)
         layout.addWidget(titulo)
 
         info = QLabel("Los campos deshabilitados se guardarán automáticamente como \"-\"")
         info.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        info.setStyleSheet("color: #999999; font-style: italic; font-size: 11px;")
+        info.setStyleSheet(
+            "color: #5a5a5a; font-style: italic; font-size: 11px; background: transparent;" if _es_claro()
+            else "color: #999999; font-style: italic; font-size: 11px; background: transparent;"
+        )
         layout.addWidget(info)
 
         # Botones seleccionar/deseleccionar
         fila_sel = QHBoxLayout()
         self.btn_todos = QPushButton("Todos")
-        self.btn_todos.setStyleSheet(style_pushbutton_dark())
+        self.btn_todos.setStyleSheet(_push_style())
         self.btn_todos.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_todos.clicked.connect(self._seleccionar_todos)
         fila_sel.addWidget(self.btn_todos)
 
         self.btn_ninguno = QPushButton("Ninguno")
-        self.btn_ninguno.setStyleSheet(style_pushbutton_dark())
+        self.btn_ninguno.setStyleSheet(_push_style())
         self.btn_ninguno.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_ninguno.clicked.connect(self._deseleccionar_todos)
         fila_sel.addWidget(self.btn_ninguno)
@@ -118,11 +176,7 @@ class DialogoCamposHabilitados(QDialog):
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.scroll.setStyleSheet(
-            "QScrollArea { background: transparent; border: 1px solid #333333; border-radius: 6px; }"
-            "QScrollBar:vertical { background: #1a1a1a; width: 8px; }"
-            "QScrollBar::handle:vertical { background: #3a3a3a; border-radius: 4px; }"
-        )
+        self.scroll.setStyleSheet(_scroll_style())
         self.contenedor_checks = QWidget()
         self.layout_checks = QVBoxLayout(self.contenedor_checks)
         self.layout_checks.setSpacing(4)
@@ -135,7 +189,7 @@ class DialogoCamposHabilitados(QDialog):
         campos = _obtener_campos_plantilla(nombre_base)
         if not campos:
             lbl = QLabel("No se encontraron campos para esta plantilla.")
-            lbl.setStyleSheet("color: #e53935;")
+            lbl.setStyleSheet("color: #b71c1c; background: transparent;" if _es_claro() else "color: #e53935; background: transparent;")
             self.layout_checks.addWidget(lbl)
         else:
             # Ordenar: primero los más comunes (caja, estado, etc. al inicio)
@@ -151,11 +205,7 @@ class DialogoCamposHabilitados(QDialog):
                 # No permitir deshabilitar 'registro' si es automático, pero igual lo mostramos desmarcable con aviso
                 cb = QCheckBox(f"{display}  ({db_col})")
                 cb.setChecked(True)  # por defecto todos habilitados
-                cb.setStyleSheet(
-                    "QCheckBox { color: #f0f0f0; spacing: 8px; padding: 4px; }"
-                    "QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid #555555; border-radius: 3px; background: #1a1a1a; }"
-                    "QCheckBox::indicator:checked { background: #3daee9; border: 1px solid #3daee9; }"
-                )
+                cb.setStyleSheet(_checkbox_style())
                 cb.setCursor(Qt.CursorShape.PointingHandCursor)
                 # Guardar db_col en property
                 cb.setProperty("db_col", db_col)
@@ -168,13 +218,13 @@ class DialogoCamposHabilitados(QDialog):
         fila_btn = QHBoxLayout()
         fila_btn.addStretch(1)
         self.btn_cancelar = QPushButton("Cancelar")
-        self.btn_cancelar.setStyleSheet(style_pushbutton_dark())
+        self.btn_cancelar.setStyleSheet(_push_style())
         self.btn_cancelar.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_cancelar.clicked.connect(self.reject)
         fila_btn.addWidget(self.btn_cancelar)
 
         self.btn_aceptar = QPushButton("Aceptar")
-        self.btn_aceptar.setStyleSheet(style_pushbutton_dark())
+        self.btn_aceptar.setStyleSheet(_push_style())
         self.btn_aceptar.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_aceptar.clicked.connect(self.accept)
         # Enter no debe cerrar accidentalmente, pero Aceptar sí es default

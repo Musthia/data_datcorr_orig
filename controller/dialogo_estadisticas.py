@@ -58,6 +58,142 @@ COLORES = [
     "#ab47bc", "#ef5350", "#29b6f6", "#9ccc65",
 ]
 
+# ─── Helpers de tema claro/oscuro ───
+def _es_claro():
+    try:
+        from ui.theme import _obtener_tema
+        return _obtener_tema() == "light"
+    except Exception:
+        return False
+
+def _chart_colors():
+    if _es_claro():
+        return {
+            "bg": "#ffffff",
+            "legend": "#2d2d2d",
+            "title": "#1a1a1a",
+            "axis": "#4a4a4a",
+            "grid": "#d0d0ca",
+        }
+    return {
+        "bg": "#1a1a1a",
+        "legend": "#f0f0f0",
+        "title": "#ffffff",
+        "axis": "#cccccc",
+        "grid": "#333333",
+    }
+
+def _combobox_style():
+    if _es_claro():
+        return """
+        QComboBox {
+            background-color: #ffffff;
+            color: #2d2d2d;
+            border: 1px solid #c0c0ba;
+            border-radius: 4px;
+            padding: 6px;
+            padding-right: 28px;
+        }
+        QComboBox:hover { border: 1px solid #a0a09a; }
+        QComboBox:focus { border: 1px solid #2979b9; }
+        QComboBox::drop-down {
+            subcontrol-origin: padding;
+            subcontrol-position: top right;
+            width: 26px;
+            border-left: 1px solid #c0c0ba;
+            background-color: #e8e8e2;
+        }
+        QComboBox QAbstractItemView {
+            background-color: #ffffff;
+            color: #2d2d2d;
+            selection-background-color: #d0dde8;
+            selection-color: #2d2d2d;
+            outline: 0;
+        }
+        """
+    from ui.styles import style_combobox_dark
+    return style_combobox_dark()
+
+def _pushbutton_style():
+    if _es_claro():
+        return """
+        QPushButton {
+            background-color: #e0e0da;
+            color: #2d2d2d;
+            border: 1px solid #c0c0ba;
+            border-radius: 4px;
+            padding: 6px 12px;
+            font-weight: bold;
+            font-size: 11px;
+        }
+        QPushButton:hover {
+            background-color: #d5d5cf;
+            border-color: #a0a09a;
+        }
+        QPushButton:pressed {
+            background-color: #c8c8c2;
+            border: 2px solid #2979b9;
+        }
+        """
+    from ui.styles import style_pushbutton_dark
+    return style_pushbutton_dark()
+
+def _progress_style():
+    if _es_claro():
+        return (
+            "QProgressBar { background-color: #e8e8e2; border: 1px solid #d0d0ca; border-radius: 3px; }"
+            "QProgressBar::chunk { background-color: #2979b9; border-radius: 3px; }"
+        )
+    return (
+        "QProgressBar { background-color: #1a1a1a; border: 1px solid #333333; border-radius: 3px; }"
+        "QProgressBar::chunk { background-color: #3daee9; border-radius: 3px; }"
+    )
+
+def _table_stylesheet():
+    if _es_claro():
+        return (
+            "QTableWidget { background-color: #ffffff; color: #2d2d2d;"
+            " gridline-color: #d0d0ca; border: 1px solid #d0d0ca; }"
+            "QTableWidget::item { padding: 4px; }"
+            "QTableWidget::item:alternate { background-color: #f5f5f0; }"
+            "QTableWidget::item:selected { background-color: #d0dde8; color: #1a1a1a; }"
+        )
+    return (
+        "QTableWidget { background-color: #0d0d0d; color: #f0f0f0;"
+        " gridline-color: #333333; border: 1px solid #333333; }"
+        "QTableWidget::item { padding: 4px; }"
+        "QTableWidget::item:alternate { background-color: #141414; }"
+        "QTableWidget::item:selected { background-color: #1f3a4d; }"
+    )
+
+def _header_stylesheet():
+    if _es_claro():
+        return (
+            "QHeaderView::section { background-color: #e8e8e2; color: #2d2d2d;"
+            " padding: 6px; border: 1px solid #d0d0ca; font-weight: bold; }"
+        )
+    return (
+        "QHeaderView::section { background-color: #2a2a2a; color: #ffffff;"
+        " padding: 6px; border: 1px solid #333333; font-weight: bold; }"
+    )
+
+def _card_stylesheet():
+    if _es_claro():
+        return "QWidget { background-color: #ffffff; border: 1px solid #d0d0ca; border-radius: 8px; padding: 10px; }"
+    return "QWidget { background-color: #1a1a1a; border: 1px solid #333333; border-radius: 8px; padding: 10px; }"
+
+def _label_color_suave():
+    return "#5a5a5a" if _es_claro() else "#999999"
+
+def _label_color_titulo():
+    return "#1a1a1a" if _es_claro() else "#ffffff"
+
+def _label_color_valor():
+    return "#1a1a1a" if _es_claro() else "#ffffff"
+
+def _label_color_secundario():
+    return "#4a4a4a" if _es_claro() else "#cccccc"
+
 
 class _Worker(QThread):
     """Worker genérico para no bloquear UI en bases grandes (ej. IPS)."""
@@ -88,19 +224,21 @@ def _colores_pie(n):
 
 
 def _estilo_chart(chart):
-    chart.setBackgroundBrush(QBrush(QColor("#1a1a1a")))
-    chart.legend().setLabelBrush(QBrush(QColor("#f0f0f0")))
+    c = _chart_colors()
+    chart.setBackgroundBrush(QBrush(QColor(c["bg"])))
+    chart.legend().setLabelBrush(QBrush(QColor(c["legend"])))
     chart.legend().setFont(QFont("Segoe UI", 9))
     title_font = QFont("Segoe UI", 11, QFont.Weight.Bold)
     chart.setTitleFont(title_font)
-    chart.setTitleBrush(QBrush(QColor("#ffffff")))
+    chart.setTitleBrush(QBrush(QColor(c["title"])))
     chart.setMargins(QMargins(8, 8, 8, 8))
 
 
 def _sin_datos_label(titulo):
     lbl = QLabel(f"Sin datos: {titulo}")
     lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    lbl.setStyleSheet("color: #999999; font-style: italic; font-size: 13px;")
+    color = "#6a6a6a" if _es_claro() else "#999999"
+    lbl.setStyleSheet(f"color: {color}; font-style: italic; font-size: 13px; background: transparent;")
     return lbl
 
 
@@ -122,7 +260,7 @@ def _crear_pie(datos, titulo):
         slice_ = serie.append(label, cantidad)
         slice_.setBrush(QBrush(QColor(colores[i])))
         slice_.setLabelVisible(True)
-        slice_.setLabelColor(QColor("#ffffff"))
+        slice_.setLabelColor(QColor("#1a1a1a" if _es_claro() else "#ffffff"))
 
     chart.addSeries(serie)
     _estilo_chart(chart)
@@ -157,15 +295,20 @@ def _crear_barras_anuales(datos, titulo, color="#3daee9"):
     eje_x = QBarCategoryAxis()
     eje_x.append(categorias)
     eje_x.setLabelsAngle(0)
-    eje_x.setLabelsColor(QColor("#cccccc"))
+    c_ax = _chart_colors()
+    eje_x.setLabelsColor(QColor(c_ax["axis"]))
+    eje_x.setTitleBrush(QBrush(QColor(c_ax["axis"])))
     eje_x.setTitleText("Año")
+    eje_x.setGridLineColor(QColor(c_ax["grid"]))
     chart.addAxis(eje_x, Qt.AlignmentFlag.AlignBottom)
     serie.attachAxis(eje_x)
 
     eje_y = QValueAxis()
     max_val = max(valores) if valores else 10
     eje_y.setRange(0, max_val * 1.2)
-    eje_y.setLabelsColor(QColor("#cccccc"))
+    eje_y.setLabelsColor(QColor(c_ax["axis"]))
+    eje_y.setTitleBrush(QBrush(QColor(c_ax["axis"])))
+    eje_y.setGridLineColor(QColor(c_ax["grid"]))
     eje_y.setTitleText("Registros")
     chart.addAxis(eje_y, Qt.AlignmentFlag.AlignLeft)
     serie.attachAxis(eje_y)
@@ -206,15 +349,20 @@ def _crear_barras_mensuales(datos, titulo, color="#3daee9"):
     eje_x = QBarCategoryAxis()
     eje_x.append(categorias)
     eje_x.setLabelsAngle(-60)
-    eje_x.setLabelsColor(QColor("#cccccc"))
+    c_ax2 = _chart_colors()
+    eje_x.setLabelsColor(QColor(c_ax2["axis"]))
+    eje_x.setTitleBrush(QBrush(QColor(c_ax2["axis"])))
     eje_x.setLabelsFont(QFont("Segoe UI", 7))
+    eje_x.setGridLineColor(QColor(c_ax2["grid"]))
     chart.addAxis(eje_x, Qt.AlignmentFlag.AlignBottom)
     serie.attachAxis(eje_x)
 
     eje_y = QValueAxis()
     max_val = max(valores) if valores else 10
     eje_y.setRange(0, max_val * 1.2)
-    eje_y.setLabelsColor(QColor("#cccccc"))
+    eje_y.setLabelsColor(QColor(c_ax2["axis"]))
+    eje_y.setTitleBrush(QBrush(QColor(c_ax2["axis"])))
+    eje_y.setGridLineColor(QColor(c_ax2["grid"]))
     chart.addAxis(eje_y, Qt.AlignmentFlag.AlignLeft)
     serie.attachAxis(eje_y)
 
@@ -237,28 +385,17 @@ def _crear_tabla(datos, titulo):
 
     lbl = QLabel(titulo)
     lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    lbl.setStyleSheet(
-        "font-size: 13px; font-weight: bold; color: #ffffff; padding: 6px;"
-    )
+    lbl.setStyleSheet(f"font-size: 13px; font-weight: bold; color: {_label_color_titulo()}; padding: 6px; background: transparent;")
     lay.addWidget(lbl)
 
     tabla = QTableWidget(len(datos), 3)
     tabla.setHorizontalHeaderLabels(["Caja", "Registros", "Porcentaje"])
-    tabla.horizontalHeader().setStyleSheet(
-        "QHeaderView::section { background-color: #2a2a2a; color: #ffffff;"
-        " padding: 6px; border: 1px solid #333333; font-weight: bold; }"
-    )
+    tabla.horizontalHeader().setStyleSheet(_header_stylesheet())
     tabla.verticalHeader().setVisible(False)
     tabla.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
     tabla.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
     tabla.setAlternatingRowColors(True)
-    tabla.setStyleSheet(
-        "QTableWidget { background-color: #0d0d0d; color: #f0f0f0;"
-        " gridline-color: #333333; border: 1px solid #333333; }"
-        "QTableWidget::item { padding: 4px; }"
-        "QTableWidget::item:alternate { background-color: #141414; }"
-        "QTableWidget::item:selected { background-color: #1f3a4d; }"
-    )
+    tabla.setStyleSheet(_table_stylesheet())
 
     font_caja = QFont("Segoe UI", 10)
     font_num = QFont("Segoe UI", 10, QFont.Weight.Bold)
@@ -298,6 +435,11 @@ def _crear_stats_card(stats, campo):
     group = QGroupBox(f"Métricas de {campo.title()}")
     grid = QGridLayout(group)
     grid.setSpacing(6)
+    # Tema claro: QGroupBox con borde y texto legible
+    if _es_claro():
+        group.setStyleSheet("QGroupBox { border: 1px solid #d0d0ca; border-radius: 6px; margin-top: 12px; font-weight: bold; color: #2d2d2d; } QGroupBox::title { color: #2d2d2d; }")
+    else:
+        group.setStyleSheet("QGroupBox { border: 1px solid #2a2a2a; border-radius: 6px; margin-top: 12px; font-weight: bold; color: #ffffff; } QGroupBox::title { color: #ffffff; }")
 
     font_label = QFont("Segoe UI", 10)
     font_value = QFont("Segoe UI", 10, QFont.Weight.Bold)
@@ -319,11 +461,11 @@ def _crear_stats_card(stats, campo):
     for i, (lbl_text, val_text) in enumerate(metricas):
         lbl = QLabel(lbl_text)
         lbl.setFont(font_label)
-        lbl.setStyleSheet("color: #cccccc;")
+        lbl.setStyleSheet(f"color: {_label_color_secundario()}; background: transparent;")
         val = QLabel(str(val_text))
         val.setFont(font_value)
         val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        val.setStyleSheet("color: #ffffff;")
+        val.setStyleSheet(f"color: {_label_color_valor()}; background: transparent;")
         grid.addWidget(lbl, i, 0)
         grid.addWidget(val, i, 1)
 
@@ -333,10 +475,7 @@ def _crear_stats_card(stats, campo):
 def _crear_card_caja(info):
     """Crea una tarjeta resumen para una caja específica."""
     card = QWidget()
-    card.setStyleSheet(
-        "QWidget { background-color: #1a1a1a; border: 1px solid #333333;"
-        " border-radius: 8px; padding: 10px; }"
-    )
+    card.setStyleSheet(_card_stylesheet())
     lay = QHBoxLayout(card)
     lay.setContentsMargins(15, 10, 15, 10)
     lay.setSpacing(30)
@@ -349,12 +488,12 @@ def _crear_card_caja(info):
     lay1 = QVBoxLayout(grp1)
     lbl1 = QLabel("Registros")
     lbl1.setFont(font_label)
-    lbl1.setStyleSheet("color: #999999;")
+    lbl1.setStyleSheet(f"color: {_label_color_suave()}; background: transparent;")
     lbl1.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay1.addWidget(lbl1)
     val1 = QLabel(str(info["total_caja"]))
     val1.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
-    val1.setStyleSheet("color: #3daee9;")
+    val1.setStyleSheet(f"color: {'#1a6fb8' if _es_claro() else '#3daee9'}; background: transparent;")
     val1.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay1.addWidget(val1)
     lay.addWidget(grp1)
@@ -364,12 +503,12 @@ def _crear_card_caja(info):
     lay2 = QVBoxLayout(grp2)
     lbl2 = QLabel("del total")
     lbl2.setFont(font_label)
-    lbl2.setStyleSheet("color: #999999;")
+    lbl2.setStyleSheet(f"color: {_label_color_suave()}; background: transparent;")
     lbl2.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay2.addWidget(lbl2)
     val2 = QLabel(f"{info['porcentaje_base']}%")
     val2.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
-    val2.setStyleSheet("color: #43a047;")
+    val2.setStyleSheet(f"color: {'#2e7d32' if _es_claro() else '#43a047'}; background: transparent;")
     val2.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay2.addWidget(val2)
     lay.addWidget(grp2)
@@ -379,12 +518,12 @@ def _crear_card_caja(info):
     lay3 = QVBoxLayout(grp3)
     lbl3 = QLabel("Base total")
     lbl3.setFont(font_label)
-    lbl3.setStyleSheet("color: #999999;")
+    lbl3.setStyleSheet(f"color: {_label_color_suave()}; background: transparent;")
     lbl3.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay3.addWidget(lbl3)
     val3 = QLabel(str(info["total_base"]))
     val3.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
-    val3.setStyleSheet("color: #fdd835;")
+    val3.setStyleSheet(f"color: {'#8a6d00' if _es_claro() else '#fdd835'}; background: transparent;")
     val3.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay3.addWidget(val3)
     lay.addWidget(grp3)
@@ -400,6 +539,11 @@ def _crear_card_temporal_caja(stats, campo, caja):
     group = QGroupBox(f"Métricas temporales de {caja} ({campo.title()})")
     grid = QGridLayout(group)
     grid.setSpacing(6)
+    if _es_claro():
+        group.setStyleSheet("QGroupBox { border: 1px solid #d0d0ca; border-radius: 6px; margin-top: 12px; font-weight: bold; color: #2d2d2d; } QGroupBox::title { color: #2d2d2d; }")
+    else:
+        group.setStyleSheet("QGroupBox { border: 1px solid #2a2a2a; border-radius: 6px; margin-top: 12px; font-weight: bold; color: #ffffff; } QGroupBox::title { color: #ffffff; }")
+
 
     font_label = QFont("Segoe UI", 10)
     font_value = QFont("Segoe UI", 10, QFont.Weight.Bold)
@@ -420,11 +564,11 @@ def _crear_card_temporal_caja(stats, campo, caja):
     for i, (lbl_text, val_text) in enumerate(metricas):
         lbl = QLabel(lbl_text)
         lbl.setFont(font_label)
-        lbl.setStyleSheet("color: #cccccc;")
+        lbl.setStyleSheet(f"color: {_label_color_secundario()}; background: transparent;")
         val = QLabel(str(val_text))
         val.setFont(font_value)
         val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        val.setStyleSheet("color: #ffffff;")
+        val.setStyleSheet(f"color: {_label_color_valor()}; background: transparent;")
         grid.addWidget(lbl, i, 0)
         grid.addWidget(val, i, 1)
 
@@ -434,10 +578,7 @@ def _crear_card_temporal_caja(stats, campo, caja):
 def _crear_card_estado(info):
     """Crea una tarjeta resumen para un estado específico."""
     card = QWidget()
-    card.setStyleSheet(
-        "QWidget { background-color: #1a1a1a; border: 1px solid #333333;"
-        " border-radius: 8px; padding: 10px; }"
-    )
+    card.setStyleSheet(_card_stylesheet())
     lay = QHBoxLayout(card)
     lay.setContentsMargins(15, 10, 15, 10)
     lay.setSpacing(30)
@@ -448,12 +589,12 @@ def _crear_card_estado(info):
     lay1 = QVBoxLayout(grp1)
     lbl1 = QLabel("Registros")
     lbl1.setFont(font_label)
-    lbl1.setStyleSheet("color: #999999;")
+    lbl1.setStyleSheet(f"color: {_label_color_suave()}; background: transparent;")
     lbl1.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay1.addWidget(lbl1)
     val1 = QLabel(str(info["total_estado"]))
     val1.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
-    val1.setStyleSheet("color: #e53935;")
+    val1.setStyleSheet(f"color: {'#b71c1c' if _es_claro() else '#e53935'}; background: transparent;")
     val1.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay1.addWidget(val1)
     lay.addWidget(grp1)
@@ -462,12 +603,12 @@ def _crear_card_estado(info):
     lay2 = QVBoxLayout(grp2)
     lbl2 = QLabel("del total")
     lbl2.setFont(font_label)
-    lbl2.setStyleSheet("color: #999999;")
+    lbl2.setStyleSheet(f"color: {_label_color_suave()}; background: transparent;")
     lbl2.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay2.addWidget(lbl2)
     val2 = QLabel(f"{info['porcentaje_base']}%")
     val2.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
-    val2.setStyleSheet("color: #43a047;")
+    val2.setStyleSheet(f"color: {'#2e7d32' if _es_claro() else '#43a047'}; background: transparent;")
     val2.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay2.addWidget(val2)
     lay.addWidget(grp2)
@@ -476,12 +617,12 @@ def _crear_card_estado(info):
     lay3 = QVBoxLayout(grp3)
     lbl3 = QLabel("Base total")
     lbl3.setFont(font_label)
-    lbl3.setStyleSheet("color: #999999;")
+    lbl3.setStyleSheet(f"color: {_label_color_suave()}; background: transparent;")
     lbl3.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay3.addWidget(lbl3)
     val3 = QLabel(str(info["total_base"]))
     val3.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
-    val3.setStyleSheet("color: #fdd835;")
+    val3.setStyleSheet(f"color: {'#8a6d00' if _es_claro() else '#fdd835'}; background: transparent;")
     val3.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay3.addWidget(val3)
     lay.addWidget(grp3)
@@ -497,6 +638,11 @@ def _crear_card_temporal_estado(stats, campo, estado):
     group = QGroupBox(f"Métricas temporales de {estado} ({campo.title()})")
     grid = QGridLayout(group)
     grid.setSpacing(6)
+    if _es_claro():
+        group.setStyleSheet("QGroupBox { border: 1px solid #d0d0ca; border-radius: 6px; margin-top: 12px; font-weight: bold; color: #2d2d2d; } QGroupBox::title { color: #2d2d2d; }")
+    else:
+        group.setStyleSheet("QGroupBox { border: 1px solid #2a2a2a; border-radius: 6px; margin-top: 12px; font-weight: bold; color: #ffffff; } QGroupBox::title { color: #ffffff; }")
+
 
     font_label = QFont("Segoe UI", 10)
     font_value = QFont("Segoe UI", 10, QFont.Weight.Bold)
@@ -517,11 +663,11 @@ def _crear_card_temporal_estado(stats, campo, estado):
     for i, (lbl_text, val_text) in enumerate(metricas):
         lbl = QLabel(lbl_text)
         lbl.setFont(font_label)
-        lbl.setStyleSheet("color: #cccccc;")
+        lbl.setStyleSheet(f"color: {_label_color_secundario()}; background: transparent;")
         val = QLabel(str(val_text))
         val.setFont(font_value)
         val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        val.setStyleSheet("color: #ffffff;")
+        val.setStyleSheet(f"color: {_label_color_valor()}; background: transparent;")
         grid.addWidget(lbl, i, 0)
         grid.addWidget(val, i, 1)
 
@@ -531,10 +677,7 @@ def _crear_card_temporal_estado(stats, campo, estado):
 def _crear_card_campo(info):
     """Tarjeta resumen para campo dinámico."""
     card = QWidget()
-    card.setStyleSheet(
-        "QWidget { background-color: #1a1a1a; border: 1px solid #333333;"
-        " border-radius: 8px; padding: 10px; }"
-    )
+    card.setStyleSheet(_card_stylesheet())
     lay = QHBoxLayout(card)
     lay.setContentsMargins(15, 10, 15, 10)
     lay.setSpacing(30)
@@ -545,12 +688,12 @@ def _crear_card_campo(info):
     lay1 = QVBoxLayout(grp1)
     lbl1 = QLabel("Registros")
     lbl1.setFont(font_label)
-    lbl1.setStyleSheet("color: #999999;")
+    lbl1.setStyleSheet(f"color: {_label_color_suave()}; background: transparent;")
     lbl1.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay1.addWidget(lbl1)
     val1 = QLabel(str(info["total_valor"]))
     val1.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
-    val1.setStyleSheet("color: #fb8c00;")
+    val1.setStyleSheet(f"color: {'#e65100' if _es_claro() else '#fb8c00'}; background: transparent;")
     val1.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay1.addWidget(val1)
     lay.addWidget(grp1)
@@ -559,12 +702,12 @@ def _crear_card_campo(info):
     lay2 = QVBoxLayout(grp2)
     lbl2 = QLabel("del total")
     lbl2.setFont(font_label)
-    lbl2.setStyleSheet("color: #999999;")
+    lbl2.setStyleSheet(f"color: {_label_color_suave()}; background: transparent;")
     lbl2.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay2.addWidget(lbl2)
     val2 = QLabel(f"{info['porcentaje_base']}%")
     val2.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
-    val2.setStyleSheet("color: #43a047;")
+    val2.setStyleSheet(f"color: {'#2e7d32' if _es_claro() else '#43a047'}; background: transparent;")
     val2.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay2.addWidget(val2)
     lay.addWidget(grp2)
@@ -573,12 +716,12 @@ def _crear_card_campo(info):
     lay3 = QVBoxLayout(grp3)
     lbl3 = QLabel("Base total")
     lbl3.setFont(font_label)
-    lbl3.setStyleSheet("color: #999999;")
+    lbl3.setStyleSheet(f"color: {_label_color_suave()}; background: transparent;")
     lbl3.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay3.addWidget(lbl3)
     val3 = QLabel(str(info["total_base"]))
     val3.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
-    val3.setStyleSheet("color: #fdd835;")
+    val3.setStyleSheet(f"color: {'#8a6d00' if _es_claro() else '#fdd835'}; background: transparent;")
     val3.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay3.addWidget(val3)
     lay.addWidget(grp3)
@@ -587,12 +730,12 @@ def _crear_card_campo(info):
     lay4 = QVBoxLayout(grp4)
     lbl4 = QLabel(f"{info['campo']}")
     lbl4.setFont(font_label)
-    lbl4.setStyleSheet("color: #999999;")
+    lbl4.setStyleSheet(f"color: {_label_color_suave()}; background: transparent;")
     lbl4.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay4.addWidget(lbl4)
     val4 = QLabel(str(info["valor"])[:18])
     val4.setFont(QFont("Segoe UI", 12, QFont.Weight.Bold))
-    val4.setStyleSheet("color: #ffffff;")
+    val4.setStyleSheet(f"color: {_label_color_valor()}; background: transparent;")
     val4.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay4.addWidget(val4)
     lay.addWidget(grp4)
@@ -606,6 +749,11 @@ def _crear_card_temporal_campo(stats, campo_temporal, campo, valor):
     group = QGroupBox(f"Métricas temporales de {campo}={valor} ({campo_temporal.title()})")
     grid = QGridLayout(group)
     grid.setSpacing(6)
+    if _es_claro():
+        group.setStyleSheet("QGroupBox { border: 1px solid #d0d0ca; border-radius: 6px; margin-top: 12px; font-weight: bold; color: #2d2d2d; } QGroupBox::title { color: #2d2d2d; }")
+    else:
+        group.setStyleSheet("QGroupBox { border: 1px solid #2a2a2a; border-radius: 6px; margin-top: 12px; font-weight: bold; color: #ffffff; } QGroupBox::title { color: #ffffff; }")
+
     font_label = QFont("Segoe UI", 10)
     font_value = QFont("Segoe UI", 10, QFont.Weight.Bold)
     metricas = [
@@ -622,11 +770,11 @@ def _crear_card_temporal_campo(stats, campo_temporal, campo, valor):
     for i, (lbl_text, val_text) in enumerate(metricas):
         lbl = QLabel(lbl_text)
         lbl.setFont(font_label)
-        lbl.setStyleSheet("color: #cccccc;")
+        lbl.setStyleSheet(f"color: {_label_color_secundario()}; background: transparent;")
         val = QLabel(str(val_text))
         val.setFont(font_value)
         val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        val.setStyleSheet("color: #ffffff;")
+        val.setStyleSheet(f"color: {_label_color_valor()}; background: transparent;")
         grid.addWidget(lbl, i, 0)
         grid.addWidget(val, i, 1)
     return group
@@ -643,27 +791,20 @@ def _crear_tabla_fechas(lista_fechas, titulo, limite_muestra=200):
 
     lbl = QLabel(titulo)
     lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    lbl.setStyleSheet("font-size: 13px; font-weight: bold; color: #ffffff; padding: 6px;")
+    lbl.setStyleSheet(f"font-size: 13px; font-weight: bold; color: {_label_color_titulo()}; padding: 6px; background: transparent;")
     lay.addWidget(lbl)
 
     mostrar = lista_fechas[:limite_muestra]
     tabla = QTableWidget(len(mostrar), 2)
     tabla.setHorizontalHeaderLabels(["#", "Fecha entrada (registro)"])
     tabla.horizontalHeader().setStyleSheet(
-        "QHeaderView::section { background-color: #2a2a2a; color: #ffffff;"
-        " padding: 6px; border: 1px solid #333333; font-weight: bold; }"
+_header_stylesheet()
     )
     tabla.verticalHeader().setVisible(False)
     tabla.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
     tabla.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
     tabla.setAlternatingRowColors(True)
-    tabla.setStyleSheet(
-        "QTableWidget { background-color: #0d0d0d; color: #f0f0f0;"
-        " gridline-color: #333333; border: 1px solid #333333; }"
-        "QTableWidget::item { padding: 4px; }"
-        "QTableWidget::item:alternate { background-color: #141414; }"
-        "QTableWidget::item:selected { background-color: #1f3a4d; }"
-    )
+    tabla.setStyleSheet(_table_stylesheet())
     for i, fecha in enumerate(mostrar):
         item_n = QTableWidgetItem(str(i + 1))
         item_n.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -682,7 +823,7 @@ def _crear_tabla_fechas(lista_fechas, titulo, limite_muestra=200):
     if len(lista_fechas) > limite_muestra:
         lbl_mas = QLabel(f"... y {len(lista_fechas) - limite_muestra} más")
         lbl_mas.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl_mas.setStyleSheet("color: #999999; font-style: italic;")
+        lbl_mas.setStyleSheet(f"color: {_label_color_suave()}; font-style: italic; background: transparent;")
         lay.addWidget(lbl_mas)
 
     return container
@@ -699,7 +840,7 @@ def _crear_tabla_egresos(lista_egresos, titulo, limite_muestra=200):
 
     lbl = QLabel(titulo)
     lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    lbl.setStyleSheet("font-size: 13px; font-weight: bold; color: #ffffff; padding: 6px;")
+    lbl.setStyleSheet(f"font-size: 13px; font-weight: bold; color: {_label_color_titulo()}; padding: 6px; background: transparent;")
     lay.addWidget(lbl)
 
     mostrar = lista_egresos[:limite_muestra]
@@ -709,20 +850,13 @@ def _crear_tabla_egresos(lista_egresos, titulo, limite_muestra=200):
     headers = ["#", "Fecha egreso", "Estado"] if tiene_estado else ["#", "Fecha egreso"]
     tabla.setHorizontalHeaderLabels(headers)
     tabla.horizontalHeader().setStyleSheet(
-        "QHeaderView::section { background-color: #2a2a2a; color: #ffffff;"
-        " padding: 6px; border: 1px solid #333333; font-weight: bold; }"
+_header_stylesheet()
     )
     tabla.verticalHeader().setVisible(False)
     tabla.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
     tabla.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
     tabla.setAlternatingRowColors(True)
-    tabla.setStyleSheet(
-        "QTableWidget { background-color: #0d0d0d; color: #f0f0f0;"
-        " gridline-color: #333333; border: 1px solid #333333; }"
-        "QTableWidget::item { padding: 4px; }"
-        "QTableWidget::item:alternate { background-color: #141414; }"
-        "QTableWidget::item:selected { background-color: #1f3a4d; }"
-    )
+    tabla.setStyleSheet(_table_stylesheet())
     for i, (fecha, estado) in enumerate(mostrar):
         item_n = QTableWidgetItem(str(i + 1))
         item_n.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -746,7 +880,7 @@ def _crear_tabla_egresos(lista_egresos, titulo, limite_muestra=200):
     if len(lista_egresos) > limite_muestra:
         lbl_mas = QLabel(f"... y {len(lista_egresos) - limite_muestra} más")
         lbl_mas.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl_mas.setStyleSheet("color: #999999; font-style: italic;")
+        lbl_mas.setStyleSheet(f"color: {_label_color_suave()}; font-style: italic; background: transparent;")
         lay.addWidget(lbl_mas)
 
     return container
@@ -763,7 +897,7 @@ def _crear_tabla_combinada(lista_combinada, titulo, limite_muestra=200):
 
     lbl = QLabel(titulo)
     lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    lbl.setStyleSheet("font-size: 13px; font-weight: bold; color: #ffffff; padding: 6px;")
+    lbl.setStyleSheet(f"font-size: 13px; font-weight: bold; color: {_label_color_titulo()}; padding: 6px; background: transparent;")
     lay.addWidget(lbl)
 
     mostrar = lista_combinada[:limite_muestra]
@@ -780,20 +914,13 @@ def _crear_tabla_combinada(lista_combinada, titulo, limite_muestra=200):
     tabla = QTableWidget(len(mostrar), len(headers))
     tabla.setHorizontalHeaderLabels(headers)
     tabla.horizontalHeader().setStyleSheet(
-        "QHeaderView::section { background-color: #2a2a2a; color: #ffffff;"
-        " padding: 6px; border: 1px solid #333333; font-weight: bold; }"
+_header_stylesheet()
     )
     tabla.verticalHeader().setVisible(False)
     tabla.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
     tabla.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
     tabla.setAlternatingRowColors(True)
-    tabla.setStyleSheet(
-        "QTableWidget { background-color: #0d0d0d; color: #f0f0f0;"
-        " gridline-color: #333333; border: 1px solid #333333; }"
-        "QTableWidget::item { padding: 4px; }"
-        "QTableWidget::item:alternate { background-color: #141414; }"
-        "QTableWidget::item:selected { background-color: #1f3a4d; }"
-    )
+    tabla.setStyleSheet(_table_stylesheet())
     for i, (registro, egreso, estado) in enumerate(mostrar):
         col = 0
         item_n = QTableWidgetItem(str(i + 1))
@@ -832,7 +959,7 @@ def _crear_tabla_combinada(lista_combinada, titulo, limite_muestra=200):
     if len(lista_combinada) > limite_muestra:
         lbl_mas = QLabel(f"... y {len(lista_combinada) - limite_muestra} más (ordenados por fecha ascendente)")
         lbl_mas.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl_mas.setStyleSheet("color: #999999; font-style: italic;")
+        lbl_mas.setStyleSheet(f"color: {_label_color_suave()}; font-style: italic; background: transparent;")
         lay.addWidget(lbl_mas)
 
     return container
@@ -844,9 +971,11 @@ class DialogoEstadisticas(QDialog):
         self.setWindowTitle("Estadísticas de Bases de Datos")
         self.setMinimumSize(900, 650)
         self.resize(1050, 750)
-        self.setStyleSheet(
-            "QDialog { background-color: #000000; color: #f0f0f0; }"
-        )
+        # Tema: aplicar fondo legible según tema actual
+        if _es_claro():
+            self.setStyleSheet("QDialog { background-color: #f0f0ea; color: #2d2d2d; }")
+        else:
+            self.setStyleSheet("QDialog { background-color: #000000; color: #f0f0f0; }")
         # No modal: no bloquea ventana principal, se cierra con X o al cerrar principal
         self.setWindowModality(Qt.WindowModality.NonModal)
         self.setModal(False)
@@ -858,19 +987,19 @@ class DialogoEstadisticas(QDialog):
         # ─── Selector de base ───
         fila_sel = QHBoxLayout()
         lbl = QLabel("Base de datos:")
-        lbl.setStyleSheet("color: #f0f0f0; font-weight: bold;")
+        lbl.setStyleSheet(f"color: {_label_color_titulo()}; font-weight: bold; background: transparent;")
         fila_sel.addWidget(lbl)
 
         self.combo_bases = QComboBox()
         self.combo_bases.setMinimumWidth(200)
-        self.combo_bases.setStyleSheet(style_combobox_dark())
+        self.combo_bases.setStyleSheet(_combobox_style())
         self.combo_bases.currentIndexChanged.connect(self._actualizar)
         fila_sel.addWidget(self.combo_bases)
 
         fila_sel.addStretch(1)
 
         self.btn_cerrar = QPushButton("Cerrar")
-        self.btn_cerrar.setStyleSheet(style_pushbutton_dark())
+        self.btn_cerrar.setStyleSheet(_pushbutton_style())
         self.btn_cerrar.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_cerrar.clicked.connect(self.accept)
         # Evitar que Enter active el botón y cierre el diálogo
@@ -883,7 +1012,7 @@ class DialogoEstadisticas(QDialog):
         # ─── Barra de progreso (no bloquea UI) ───
         fila_carga = QHBoxLayout()
         self.lbl_cargando = QLabel("")
-        self.lbl_cargando.setStyleSheet("color: #3daee9; font-style: italic; font-size: 12px;")
+        self.lbl_cargando.setStyleSheet(f"color: {"#2979b9" if _es_claro() else "#3daee9"}; font-style: italic; font-size: 12px; background: transparent;")
         self.lbl_cargando.setVisible(False)
         fila_carga.addWidget(self.lbl_cargando)
         self.progress = QProgressBar()
@@ -891,10 +1020,7 @@ class DialogoEstadisticas(QDialog):
         self.progress.setTextVisible(False)
         self.progress.setFixedHeight(6)
         self.progress.setVisible(False)
-        self.progress.setStyleSheet(
-            "QProgressBar { background-color: #1a1a1a; border: 1px solid #333333; border-radius: 3px; }"
-            "QProgressBar::chunk { background-color: #3daee9; border-radius: 3px; }"
-        )
+        self.progress.setStyleSheet(_progress_style())
         fila_carga.addWidget(self.progress)
         layout.addLayout(fila_carga)
 
@@ -915,12 +1041,20 @@ class DialogoEstadisticas(QDialog):
 
         # ─── Tabs ───
         self.tabs = QTabWidget()
-        self.tabs.setStyleSheet(
-            "QTabWidget::pane { border: 1px solid #333333; }"
-            "QTabBar::tab { background: #1a1a1a; color: #cccccc;"
-            " padding: 8px 16px; font-weight: bold; }"
-            "QTabBar::tab:selected { background: #2a2a2a; color: #ffffff; }"
-        )
+        if _es_claro():
+            self.tabs.setStyleSheet(
+                "QTabWidget::pane { border: 1px solid #d0d0ca; background: #f0f0ea; }"
+                "QTabBar::tab { background: #e0e0da; color: #6a6a6a; padding: 8px 16px; font-weight: bold; border: 1px solid #d0d0ca; }"
+                "QTabBar::tab:selected { background: #ffffff; color: #2d2d2d; }"
+                "QTabBar::tab:hover { background: #e8e8e2; }"
+            )
+        else:
+            self.tabs.setStyleSheet(
+                "QTabWidget::pane { border: 1px solid #333333; }"
+                "QTabBar::tab { background: #1a1a1a; color: #cccccc;"
+                " padding: 8px 16px; font-weight: bold; }"
+                "QTabBar::tab:selected { background: #2a2a2a; color: #ffffff; }"
+            )
         layout.addWidget(self.tabs)
 
         bases = lista_bases()
@@ -1054,14 +1188,14 @@ class DialogoEstadisticas(QDialog):
                                 sw.deleteLater()
         lbl = QLabel(texto)
         lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl.setStyleSheet("color: #3daee9; font-style: italic; font-size: 13px; padding: 20px;")
+        lbl.setStyleSheet(f"color: {"#2979b9" if _es_claro() else "#3daee9"}; font-style: italic; font-size: 13px; padding: 20px; background: transparent;")
         lay.addWidget(lbl)
         prog = QProgressBar()
         prog.setRange(0, 0)
         prog.setTextVisible(False)
         prog.setFixedHeight(6)
         prog.setStyleSheet(
-            "QProgressBar { background-color: #1a1a1a; border: 1px solid #333333; border-radius: 3px; }"
+            _progress_style().split("}")[0] + "}"+'"'
             "QProgressBar::chunk { background-color: #3daee9; border-radius: 3px; }"
         )
         lay.addWidget(prog)
@@ -1126,7 +1260,7 @@ class DialogoEstadisticas(QDialog):
             return
         lbl = QLabel(f"Error cargando {base}: {msg}")
         lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl.setStyleSheet("color: #e53935; padding: 20px;")
+        lbl.setStyleSheet(f"color: {'#b71c1c' if _es_claro() else '#e53935'}; padding: 20px; background: transparent;")
         self.tabs.addTab(lbl, "Error")
 
     def _crear_tab_caja_especifica(self, base, info):
@@ -1145,12 +1279,12 @@ class DialogoEstadisticas(QDialog):
         # Selector de caja (fijo arriba, no scrolleable)
         fila_sel = QHBoxLayout()
         lbl_caja = QLabel("Seleccionar caja:")
-        lbl_caja.setStyleSheet("color: #ffffff; font-weight: bold; font-size: 13px;")
+        lbl_caja.setStyleSheet(f"color: {_label_color_titulo()}; font-weight: bold; font-size: 13px; background: transparent;")
         fila_sel.addWidget(lbl_caja)
 
         self.combo_cajas = QComboBox()
         self.combo_cajas.setMinimumWidth(250)
-        self.combo_cajas.setStyleSheet(style_combobox_dark())
+        self.combo_cajas.setStyleSheet(_combobox_style())
         # Contenedor debe existir antes de conectar la señal
         self.contenedor_caja = QWidget()
         self.combo_cajas.blockSignals(True)
@@ -1166,13 +1300,22 @@ class DialogoEstadisticas(QDialog):
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        scroll.setStyleSheet(
-            "QScrollArea { background: transparent; border: none; }"
-            "QScrollBar:vertical { background: #1a1a1a; width: 10px; }"
-            "QScrollBar::handle:vertical { background: #3a3a3a; border-radius: 5px; }"
-            "QScrollBar::handle:vertical:hover { background: #505050; }"
-            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
-        )
+        if _es_claro():
+            scroll.setStyleSheet(
+                "QScrollArea { background: transparent; border: none; }"
+                "QScrollBar:vertical { background: #e8e8e2; width: 10px; }"
+                "QScrollBar::handle:vertical { background: #c8c8c2; border-radius: 5px; }"
+                "QScrollBar::handle:vertical:hover { background: #a0a09a; }"
+                "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+            )
+        else:
+            scroll.setStyleSheet(
+                "QScrollArea { background: transparent; border: none; }"
+                "QScrollBar:vertical { background: #1a1a1a; width: 10px; }"
+                "QScrollBar::handle:vertical { background: #3a3a3a; border-radius: 5px; }"
+                "QScrollBar::handle:vertical:hover { background: #505050; }"
+                "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+            )
         scroll.setWidget(self.contenedor_caja)
         lay.addWidget(scroll)
 
@@ -1283,12 +1426,12 @@ class DialogoEstadisticas(QDialog):
 
         fila_sel = QHBoxLayout()
         lbl_estado = QLabel("Seleccionar estado:")
-        lbl_estado.setStyleSheet("color: #ffffff; font-weight: bold; font-size: 13px;")
+        lbl_estado.setStyleSheet(f"color: {_label_color_titulo()}; font-weight: bold; font-size: 13px; background: transparent;")
         fila_sel.addWidget(lbl_estado)
 
         self.combo_estados = QComboBox()
         self.combo_estados.setMinimumWidth(250)
-        self.combo_estados.setStyleSheet(style_combobox_dark())
+        self.combo_estados.setStyleSheet(_combobox_style())
         self.contenedor_estado = QWidget()
         self.combo_estados.blockSignals(True)
         self.combo_estados.addItems([c[0] for c in datos_estados])
@@ -1302,13 +1445,22 @@ class DialogoEstadisticas(QDialog):
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        scroll.setStyleSheet(
-            "QScrollArea { background: transparent; border: none; }"
-            "QScrollBar:vertical { background: #1a1a1a; width: 10px; }"
-            "QScrollBar::handle:vertical { background: #3a3a3a; border-radius: 5px; }"
-            "QScrollBar::handle:vertical:hover { background: #505050; }"
-            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
-        )
+        if _es_claro():
+            scroll.setStyleSheet(
+                "QScrollArea { background: transparent; border: none; }"
+                "QScrollBar:vertical { background: #e8e8e2; width: 10px; }"
+                "QScrollBar::handle:vertical { background: #c8c8c2; border-radius: 5px; }"
+                "QScrollBar::handle:vertical:hover { background: #a0a09a; }"
+                "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+            )
+        else:
+            scroll.setStyleSheet(
+                "QScrollArea { background: transparent; border: none; }"
+                "QScrollBar:vertical { background: #1a1a1a; width: 10px; }"
+                "QScrollBar::handle:vertical { background: #3a3a3a; border-radius: 5px; }"
+                "QScrollBar::handle:vertical:hover { background: #505050; }"
+                "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+            )
         scroll.setWidget(self.contenedor_estado)
         lay.addWidget(scroll)
         self._actualizar_estado(base)
@@ -1411,12 +1563,12 @@ class DialogoEstadisticas(QDialog):
         # Fila selector de campo
         fila_campo = QHBoxLayout()
         lbl_campo = QLabel("Campo:")
-        lbl_campo.setStyleSheet("color: #ffffff; font-weight: bold; font-size: 13px;")
+        lbl_campo.setStyleSheet(f"color: {_label_color_titulo()}; font-weight: bold; font-size: 13px; background: transparent;")
         fila_campo.addWidget(lbl_campo)
 
         self.combo_campos = QComboBox()
         self.combo_campos.setMinimumWidth(200)
-        self.combo_campos.setStyleSheet(style_combobox_dark())
+        self.combo_campos.setStyleSheet(_combobox_style())
         # Priorizar n_lote si existe (caso IPS), luego otros campos útiles
         if "n_lote" in cols:
             # Reordenar para que n_lote aparezca primero
@@ -1427,18 +1579,18 @@ class DialogoEstadisticas(QDialog):
         fila_campo.addWidget(self.combo_campos)
 
         lbl_valor = QLabel("Valor:")
-        lbl_valor.setStyleSheet("color: #ffffff; font-weight: bold; font-size: 13px;")
+        lbl_valor.setStyleSheet(f"color: {_label_color_titulo()}; font-weight: bold; font-size: 13px; background: transparent;")
         fila_campo.addWidget(lbl_valor)
 
         self.combo_valores = QComboBox()
         self.combo_valores.setMinimumWidth(250)
         self.combo_valores.setEditable(True)
         self.combo_valores.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        self.combo_valores.setStyleSheet(style_combobox_dark())
+        self.combo_valores.setStyleSheet(_combobox_style())
         fila_campo.addWidget(self.combo_valores)
 
         self.btn_campo_consultar = QPushButton("Ver")
-        self.btn_campo_consultar.setStyleSheet(style_pushbutton_dark())
+        self.btn_campo_consultar.setStyleSheet(_pushbutton_style())
         self.btn_campo_consultar.setCursor(Qt.CursorShape.PointingHandCursor)
         fila_campo.addWidget(self.btn_campo_consultar)
 
@@ -1452,13 +1604,22 @@ class DialogoEstadisticas(QDialog):
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        scroll.setStyleSheet(
-            "QScrollArea { background: transparent; border: none; }"
-            "QScrollBar:vertical { background: #1a1a1a; width: 10px; }"
-            "QScrollBar::handle:vertical { background: #3a3a3a; border-radius: 5px; }"
-            "QScrollBar::handle:vertical:hover { background: #505050; }"
-            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
-        )
+        if _es_claro():
+            scroll.setStyleSheet(
+                "QScrollArea { background: transparent; border: none; }"
+                "QScrollBar:vertical { background: #e8e8e2; width: 10px; }"
+                "QScrollBar::handle:vertical { background: #c8c8c2; border-radius: 5px; }"
+                "QScrollBar::handle:vertical:hover { background: #a0a09a; }"
+                "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+            )
+        else:
+            scroll.setStyleSheet(
+                "QScrollArea { background: transparent; border: none; }"
+                "QScrollBar:vertical { background: #1a1a1a; width: 10px; }"
+                "QScrollBar::handle:vertical { background: #3a3a3a; border-radius: 5px; }"
+                "QScrollBar::handle:vertical:hover { background: #505050; }"
+                "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+            )
         scroll.setWidget(self.contenedor_campo)
         lay.addWidget(scroll)
 
