@@ -38,6 +38,7 @@ from ui.styles import (
     style_pushbutton_dark,
     style_pushbutton_light,
 )
+from ui.fondo_manager import aplicar_fondo_efecto_actual
 
 from controller.gestionador_backups import (
     FORMATO_FECHA,
@@ -84,6 +85,22 @@ class DialogoRestaurarBackups(QDialog):
         self.setMinimumWidth(520)
         self.setStyleSheet(_dialog_style())
 
+        try:
+            aplicar_fondo_efecto_actual(self)
+            # Para listas que aceptan fondo, también aplicar al viewport
+            from PySide6.QtWidgets import QWidget as _FondoWidget
+            for lst in self.findChildren(_FondoWidget):
+                from PySide6.QtWidgets import QTreeView, QTableView, QListWidget
+                if isinstance(lst, (QTreeView, QTableView, QListWidget)):
+                    try:
+                        vp = lst.viewport() if hasattr(lst, 'viewport') else lst
+                        aplicar_fondo_efecto_actual(vp)
+                        # Hacer que el viewport sea transparente para ver el fondo
+                        vp.setStyleSheet("background: transparent;")
+                    except Exception:
+                        pass
+        except Exception:
+            pass
         layout = QVBoxLayout(self)
 
         # ─────────────── Seleccionar respaldo ───────────────

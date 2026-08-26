@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
 )
 
 from ui.styles import style_pushbutton_dark, style_combobox_dark
+from ui.fondo_manager import aplicar_fondo_efecto_actual
 from controller.estadisticas import (
     columnas_dinamicas,
     datos_campo_completos,
@@ -976,6 +977,22 @@ class DialogoEstadisticas(QDialog):
             self.setStyleSheet("QDialog { background-color: #f0f0ea; color: #2d2d2d; }")
         else:
             self.setStyleSheet("QDialog { background-color: #000000; color: #f0f0f0; }")
+        try:
+            aplicar_fondo_efecto_actual(self)
+            # Para listas que aceptan fondo, también aplicar al viewport
+            from PySide6.QtWidgets import QWidget as _FondoWidget
+            for lst in self.findChildren(_FondoWidget):
+                from PySide6.QtWidgets import QTreeView, QTableView, QListWidget
+                if isinstance(lst, (QTreeView, QTableView, QListWidget)):
+                    try:
+                        vp = lst.viewport() if hasattr(lst, 'viewport') else lst
+                        aplicar_fondo_efecto_actual(vp)
+                        # Hacer que el viewport sea transparente para ver el fondo
+                        vp.setStyleSheet("background: transparent;")
+                    except Exception:
+                        pass
+        except Exception:
+            pass
         # No modal: no bloquea ventana principal, se cierra con X o al cerrar principal
         self.setWindowModality(Qt.WindowModality.NonModal)
         self.setModal(False)

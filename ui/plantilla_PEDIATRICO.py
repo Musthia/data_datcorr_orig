@@ -23,6 +23,7 @@ from PySide6.QtCore import QTimer
 from ui.styles import style_lineedit_validation
 from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado
 from controller.delegates_carga import EditorAlturaCompletaDelegate
+from ui.fondo_manager import aplicar_fondo_efecto_actual
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QStandardItem
@@ -138,6 +139,22 @@ class Plantilla(QWidget):
         # Aplicar campos habilitados (los deshabilitados quedan en "-")
         try:
             aplicar_campos_habilitados(self, campos_habilitados)
+        except Exception:
+            pass
+        try:
+            aplicar_fondo_efecto_actual(self)
+            # Para listas que aceptan fondo, también aplicar al viewport
+            from PySide6.QtWidgets import QWidget as _FondoWidget
+            for lst in self.findChildren(_FondoWidget):
+                from PySide6.QtWidgets import QTreeView, QTableView, QListWidget
+                if isinstance(lst, (QTreeView, QTableView, QListWidget)):
+                    try:
+                        vp = lst.viewport() if hasattr(lst, 'viewport') else lst
+                        aplicar_fondo_efecto_actual(vp)
+                        # Hacer que el viewport sea transparente para ver el fondo
+                        vp.setStyleSheet("background: transparent;")
+                    except Exception:
+                        pass
         except Exception:
             pass
 

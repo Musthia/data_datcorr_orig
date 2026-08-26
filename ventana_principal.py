@@ -22,10 +22,13 @@ from PySide6.QtWidgets import (
     QTreeView,
     QTableView,
     QVBoxLayout,
+    QHBoxLayout,
+    QFrame,
     QMenu,
     QWidgetAction,
     QStyledItemDelegate,
     QStyle,
+    QSizePolicy,
     QProgressBar,
 )
 
@@ -66,6 +69,7 @@ from ui.styles import (
 )
 
 from ui.theme import aplicar_tema_dark, aplicar_tema_light
+from ui.fondo_manager import aplicar_fondo_efecto_actual
 
 def _es_claro():
     try:
@@ -214,6 +218,12 @@ class VentanaPrincipal(QMainWindow):
 
         # Tema claro por defecto
         aplicar_tema_light(self)
+        # Efecto Matrix por defecto (on/off)
+        try:
+            from ui.fondo_manager import aplicar_fondo_efecto_actual
+            aplicar_fondo_efecto_actual(self)
+        except Exception:
+            pass
 
         self.base_actual = None  # 👈 CLAVE
 
@@ -297,12 +307,6 @@ class VentanaPrincipal(QMainWindow):
         self.ui.pushButton_exportar_a_excel.setToolTip("Exportar filas seleccionadas de la pestaña activa a Excel")
         self.ui.pushButton_exportar_a_excel.clicked.connect(self.exportar_a_excel)
 
-        # 1b. Switch de tema compacto al lado del botón exportar
-        from ui.theme import SwitchTema
-        self._switch_tema = SwitchTema()
-        self._switch_tema._toggle.clicked.connect(self._cambiar_tema)
-        self.ui.gridLayout_2.addWidget(self._switch_tema, 17, 6, 1, 1)
-        
         # 2. Crear pushButton_estadisticas si no existe en el UI
         if not hasattr(self.ui, "pushButton_estadisticas"):
             self.ui.pushButton_estadisticas = QPushButton("Estadísticas", self.ui.centralwidget)
@@ -366,22 +370,124 @@ class VentanaPrincipal(QMainWindow):
         self.ui.pushButton_estadisticas.clicked.connect(self.abrir_dialogo_estadisticas)
 
 
-        # 5. Inyectar ambos grupos en el Frame Contenedor
-        if hasattr(self.ui, "frame_botones_contenedor"):
-            if self.ui.frame_botones_contenedor.layout():
-                self.ui.frame_botones_contenedor.layout().addWidget(self.seccion_basica)
-                self.ui.frame_botones_contenedor.layout().addWidget(self.seccion_periodica)
-            else:
-                layout_frame = QVBoxLayout(self.ui.frame_botones_contenedor)
-                layout_frame.setContentsMargins(0, 0, 0, 0)
-                layout_frame.addWidget(self.seccion_basica)
-                layout_frame.addWidget(self.seccion_periodica)
-        else:
+        # 5. Distribución solicitada: desplegables a la derecha, selector a la izquierda
+        #     Nuevo: frame izquierdo fijo que NO se expande con los desplegables
+        for sec in (self.seccion_basica, self.seccion_periodica):
             try:
-                self.ui.gridLayout_2.addWidget(self.seccion_basica, 10, 1, 1, 7)
-                self.ui.gridLayout_2.addWidget(self.seccion_periodica, 11, 1, 1, 7)
+                sec.toggle_button.setStyleSheet(_push_style() + " QPushButton { font-weight: bold; }")
             except Exception:
                 pass
+            # Evitar que el contenido empuje horizontalmente al expandirse
+            try:
+                sec.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+                sec.content_area.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+            except Exception:
+                pass
+
+        # Limpiar posiciones previas
+        for w in [self.seccion_basica, self.seccion_periodica, self.ui.combo_bases,
+                  self.ui.mi_data_cons, self.ui.entry_consultar, self.ui.pushButton_exportar_a_excel]:
+            try:
+                self.ui.gridLayout_2.removeWidget(w)
+            except Exception:
+                pass
+        if hasattr(self.ui, "frame_botones_contenedor") and self.ui.frame_botones_contenedor is not None:
+            try:
+                self.ui.gridLayout_2.removeWidget(self.ui.frame_botones_contenedor)
+            except Exception:
+                pass
+
+        # Crear frame izquierdo fijo (no se expande con los desplegables)
+        from PySide6.QtWidgets import QFrame
+        self.frame_izquierdo = QFrame(self.ui.centralwidget)
+        self.frame_izquierdo.setObjectName("frame_izquierdo_fijo")
+        self.frame_izquierdo.setFrameShape(QFrame.Shape.NoFrame)
+        self.frame_izquierdo.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+        self.frame_izquierdo.setMinimumWidth(260)
+        self.frame_izquierdo.setMaximumWidth(340)
+        layout_izq = QVBoxLayout(self.frame_izquierdo)
+        layout_izq.setContentsMargins(5, 5, 5, 5)
+        layout_izq.setSpacing(8)
+
+        # Dentro del frame izquierdo: selector arriba, luego label+campo, luego switch centrado, luego exportar
+        # Fila combo
+        fila_combo = QHBoxLayout()
+        lbl_sel = QLabel("Base:")
+        lbl_sel.setStyleSheet("color: #2d2d2d; font-weight: bold; background: transparent;" if _es_claro() else "color: #f0f0f0; font-weight: bold; background: transparent;")
+        fila_combo.addWidget(lbl_sel)
+        fila_combo.addWidget(self.ui.combo_bases)
+        layout_izq.addLayout(fila_combo)
+
+        # Label + campo (alineados a la izquierda)
+        self.ui.mi_data_cons.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        layout_izq.addWidget(self.ui.mi_data_cons, alignment=Qt.AlignmentFlag.AlignLeft)
+        layout_izq.addWidget(self.ui.entry_consultar)
+
+        # Switch alineado a la izquierda (tema + efecto matrix)
+        fila_switch = QHBoxLayout()
+        fila_switch.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        from ui.theme import SwitchTema
+        self._switch_tema = SwitchTema()
+        self._switch_tema._toggle.clicked.connect(self._cambiar_tema)
+        fila_switch.addWidget(self._switch_tema, alignment=Qt.AlignmentFlag.AlignLeft)
+        # Nuevo: switch para efecto Matrix (on/off)
+        from ui.fondo_manager import SwitchEfecto
+        self._switch_efecto = SwitchEfecto()
+        # Conectar toggle on/off del efecto Matrix
+        # El SwitchEfecto usa QMatrixToggle interno con señal toggled
+        self._switch_efecto._toggle.toggled.connect(self._on_switch_efecto_toggled)
+        fila_switch.addWidget(self._switch_efecto)
+        layout_izq.addLayout(fila_switch)
+
+        # Exportar alineado a la izquierda debajo
+        fila_export = QHBoxLayout()
+        fila_export.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        fila_export.addWidget(self.ui.pushButton_exportar_a_excel, alignment=Qt.AlignmentFlag.AlignLeft)
+        layout_izq.addLayout(fila_export)
+        layout_izq.addStretch(1)
+
+        # Frame derecho para desplegables (se expande verticalmente pero no empuja al izquierdo)
+        frame_derecho = None
+        if hasattr(self.ui, "frame_botones_contenedor") and self.ui.frame_botones_contenedor is not None:
+            frame_derecho = self.ui.frame_botones_contenedor
+            # Limpiar y configurar
+            if frame_derecho.layout():
+                while frame_derecho.layout().count():
+                    item = frame_derecho.layout().takeAt(0)
+                    w = item.widget()
+                    if w:
+                        w.setParent(None)
+            else:
+                QVBoxLayout(frame_derecho)
+            frame_derecho.layout().setContentsMargins(0, 0, 0, 0)
+            frame_derecho.layout().setSpacing(5)
+            frame_derecho.layout().addWidget(self.seccion_basica)
+            frame_derecho.layout().addWidget(self.seccion_periodica)
+            frame_derecho.layout().addStretch(1)
+            frame_derecho.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        else:
+            frame_derecho = QFrame(self.ui.centralwidget)
+            frame_derecho.setObjectName("frame_derecho_desplegables")
+            frame_derecho.setFrameShape(QFrame.Shape.NoFrame)
+            lay_der = QVBoxLayout(frame_derecho)
+            lay_der.setContentsMargins(0, 0, 0, 0)
+            lay_der.setSpacing(5)
+            lay_der.addWidget(self.seccion_basica)
+            lay_der.addWidget(self.seccion_periodica)
+            lay_der.addStretch(1)
+            frame_derecho.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+
+        # Contenedor horizontal que divide izquierda (fijo) y derecha (expandible)
+        # Usar un QHBoxLayout en un widget contenedor para evitar que la expansión vertical de la derecha afecte el ancho de la izquierda
+        contenedor_top = QWidget(self.ui.centralwidget)
+        contenedor_top.setObjectName("contenedor_top_distribucion")
+        layout_top = QHBoxLayout(contenedor_top)
+        layout_top.setContentsMargins(0, 0, 0, 0)
+        layout_top.setSpacing(10)
+        layout_top.addWidget(self.frame_izquierdo, 0)  # stretch 0 = fijo
+        layout_top.addWidget(frame_derecho, 1)  # stretch 1 = expandible pero solo vertical
+
+        self.ui.gridLayout_2.addWidget(contenedor_top, 10, 1, 5, 7)
 
         # Cerrar diálogo de estadísticas al cerrar ventana principal
         self._dialogo_estadisticas = None
@@ -391,6 +497,29 @@ class VentanaPrincipal(QMainWindow):
         app = QApplication.instance()
         tema_nuevo = "light" if _obtener_tema() == "dark" else "dark"
         cambiar_tema_app(app, tema_nuevo, self)
+        # Actualizar fondo animado al nuevo tema (según efecto actual)
+        try:
+            from ui.fondo_manager import actualizar_fondo_tema
+            actualizar_fondo_tema(self, light=(tema_nuevo == "light"))
+            for w in self.findChildren(QWidget):
+                try:
+                    if w.objectName() in ("qt_scrollarea_viewport",):
+                        continue
+                    from PySide6.QtWidgets import QTableView, QTreeView, QListWidget
+                    if isinstance(w, (QTableView, QTreeView, QListWidget)):
+                        actualizar_fondo_tema(w.viewport() if hasattr(w, "viewport") else w, light=(tema_nuevo == "light"))
+                except Exception:
+                    pass
+            # Actualizar label del switch efecto
+            if hasattr(self, "_switch_efecto"):
+                try:
+                    # Forzar re-estilo del switch efecto
+                    self._switch_efecto._lbl.setStyleSheet("color: #2d2d2d; font-size: 11px; font-weight: bold;" if tema_nuevo == "light" else "color: #ffffff; font-size: 11px; font-weight: bold;")
+                    self._switch_efecto._toggle.setStyleSheet(self._switch_efecto._estilo_toggle())
+                except Exception:
+                    pass
+        except Exception:
+            pass
         # Re-aplicar estilos a botones con stylesheet propio (quedaban negros en claro)
         for btn in [
             self.ui.pushButton_consulta_bases,
@@ -435,6 +564,66 @@ class VentanaPrincipal(QMainWindow):
                 if hasattr(self.dialogo_bases, "label"):
                     self.dialogo_bases.label.setStyleSheet("color: #2d2d2d;" if _es_claro() else "color: #f0f0f0;")
                 self.dialogo_bases.setStyleSheet(_dialog_style())
+        except Exception:
+            pass
+
+    def _on_switch_efecto_toggled(self, activado: bool):
+        """Maneja el toggle on/off del efecto Matrix."""
+        try:
+            from ui.fondo_manager import set_efecto_activado, aplicar_fondo_efecto_actual
+            set_efecto_activado(activado)
+            # Aplicar/quitar efecto en ventana principal y secundarias
+            aplicar_fondo_efecto_actual(self)
+            # Actualizar todos los widgets table/view
+            for w in self.findChildren(QWidget):
+                try:
+                    from PySide6.QtWidgets import QTableView, QTreeView, QListWidget
+                    if isinstance(w, (QTableView, QTreeView, QListWidget)):
+                        vp = w.viewport() if hasattr(w, "viewport") else w
+                        aplicar_fondo_efecto_actual(vp)
+                except Exception:
+                    pass
+            # Actualizar diálogos abiertos
+            for attr in ["_dialogo_estadisticas", "dialogo_bases"]:
+                try:
+                    dlg = getattr(self, attr, None)
+                    if dlg and dlg.isVisible():
+                        aplicar_fondo_efecto_actual(dlg)
+                except Exception:
+                    pass
+            # Actualizar texto y estilo del botón toggle
+            if activado:
+                self._switch_efecto._toggle.setText("▦ Matrix ON")
+                self._switch_efecto._toggle.setStyleMatrixOn()
+            else:
+                self._switch_efecto._toggle.setText("▦ Matrix OFF")
+                self._switch_efecto._toggle.setStyleMatrixOff()
+        except Exception as e:
+            print(f"Error en _on_switch_efecto_toggled: {e}")
+
+    def _cambiar_efecto(self, efecto):
+        """Cambia entre fondo código y matrix en toda la app."""
+        try:
+            from ui.fondo_manager import aplicar_fondo_efecto_actual
+            # Ventana principal
+            aplicar_fondo_efecto_actual(self)
+            # Todas las pestañas de carga y listas
+            for w in self.findChildren(QWidget):
+                try:
+                    from PySide6.QtWidgets import QTableView, QTreeView, QListWidget
+                    if isinstance(w, (QTableView, QTreeView, QListWidget)):
+                        vp = w.viewport() if hasattr(w, "viewport") else w
+                        aplicar_fondo_efecto_actual(vp)
+                except Exception:
+                    pass
+            # También actualizar diálogos abiertos si existen
+            for attr in ["_dialogo_estadisticas", "dialogo_bases"]:
+                try:
+                    dlg = getattr(self, attr, None)
+                    if dlg and dlg.isVisible():
+                        aplicar_fondo_efecto_actual(dlg)
+                except Exception:
+                    pass
         except Exception:
             pass
 

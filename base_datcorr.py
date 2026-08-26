@@ -55,6 +55,11 @@ class InicioSesion(QMainWindow):
 
         # Tema claro por defecto
         aplicar_tema_light(self)
+        try:
+            from ui.fondo_manager import aplicar_fondo_efecto_actual
+            aplicar_fondo_efecto_actual(self)
+        except Exception:
+            pass
 
         # Configurar icono y fondo
         self.setWindowIcon(QIcon(ruta_recurso("img/Datcorr.ico")))
