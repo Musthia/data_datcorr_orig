@@ -20,8 +20,8 @@ from ui.inicio_sesion_ui import Ui_MainWindow
 # Ventana principal
 from ventana_principal import VentanaPrincipal
 
-# Tema oscuro
-from ui.theme import aplicar_tema_app, aplicar_tema_dark
+# Tema claro por defecto
+from ui.theme import aplicar_tema_app, aplicar_tema_dark, aplicar_tema_light
 
 # Utilidades (rutas de recursos empaquetados)
 from utils import ruta_recurso
@@ -53,8 +53,8 @@ class InicioSesion(QMainWindow):
         self.ui.setupUi(self)
         self.ventana_principal = None  # ← Referencia guardada
 
-        # Tema negro
-        aplicar_tema_dark(self)
+        # Tema claro por defecto
+        aplicar_tema_light(self)
 
         # Configurar icono y fondo
         self.setWindowIcon(QIcon(ruta_recurso("img/Datcorr.ico")))

@@ -26,7 +26,31 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from ui.styles import style_dialog_dark, style_pushbutton_dark
+from ui.styles import (
+    style_dialog_dark, style_dialog_light,
+    style_pushbutton_dark, style_pushbutton_light,
+)
+
+def _es_claro():
+    try:
+        from ui.theme import _obtener_tema
+        return _obtener_tema() == "light"
+    except Exception:
+        return False
+def _dialog_style(): return style_dialog_light() if _es_claro() else style_dialog_dark()
+def _push_style(): return style_pushbutton_light() if _es_claro() else style_pushbutton_dark()
+def _input_style():
+    if _es_claro():
+        return "QLineEdit { background-color: #ffffff; color: #2d2d2d; border: 1px solid #c0c0ba; padding: 6px; font-size: 12px; } QLineEdit:focus { border: 1px solid #2979b9; }"
+    return "QLineEdit { background-color: #101010; color: #f0f0f0; border: 1px solid #333333; padding: 6px; font-size: 12px; } QLineEdit:focus { border: 1px solid #3daee9; }"
+def _list_style():
+    if _es_claro():
+        return "QListWidget { background-color: #ffffff; color: #2d2d2d; border: 1px solid #d0d0ca; } QListWidget::item { padding: 4px; } QListWidget::item:selected { background-color: #d0dde8; }"
+    return "QListWidget { background-color: #0d0d0d; color: #f0f0f0; border: 1px solid #333333; } QListWidget::item { padding: 4px; } QListWidget::item:selected { background-color: #1f3a4d; }"
+def _list_predef_style():
+    if _es_claro():
+        return "QListWidget { background-color: #f5f5f0; color: #6a6a6a; border: 1px solid #d0d0ca; font-style: italic; }"
+    return "QListWidget { background-color: #0d0d0d; color: #888888; border: 1px solid #333333; font-style: italic; }"
 
 
 class DialogoCrearPlantilla(QDialog):
@@ -35,7 +59,7 @@ class DialogoCrearPlantilla(QDialog):
         self.setWindowTitle("Crear Plantilla Nueva")
         self.setMinimumWidth(480)
         self.setMinimumHeight(500)
-        self.setStyleSheet(style_dialog_dark())
+        self.setStyleSheet(_dialog_style())
 
         layout = QVBoxLayout(self)
 
@@ -43,56 +67,44 @@ class DialogoCrearPlantilla(QDialog):
         titulo = QLabel("Crear nueva plantilla")
         titulo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         titulo.setStyleSheet(
-            "font-size: 16px; font-weight: bold; color: #3daee9; padding: 8px;"
+            "font-size: 16px; font-weight: bold; color: #2979b9; padding: 8px;" if _es_claro() else "font-size: 16px; font-weight: bold; color: #3daee9; padding: 8px;"
         )
         layout.addWidget(titulo)
 
         # ─── Nombre ───
         lbl_nombre = QLabel("Nombre de la plantilla:")
-        lbl_nombre.setStyleSheet("color: #cccccc; font-weight: bold;")
+        lbl_nombre.setStyleSheet("color: #2d2d2d; font-weight: bold;" if _es_claro() else "color: #cccccc; font-weight: bold;")
         layout.addWidget(lbl_nombre)
 
         self.input_nombre = QLineEdit()
         self.input_nombre.setPlaceholderText("Ejemplo: MIPROPIA (sin espacios ni ñ)")
-        self.input_nombre.setStyleSheet(
-            "QLineEdit { background-color: #101010; color: #f0f0f0;"
-            " border: 1px solid #333333; padding: 6px; font-size: 12px; }"
-            "QLineEdit:focus { border: 1px solid #3daee9; }"
-        )
+        self.input_nombre.setStyleSheet(_input_style())
         layout.addWidget(self.input_nombre)
 
         info_nombre = QLabel("Se creará: plantilla_NOMBRE.ui, plantilla_NOMBRE.py, datcorr_dao_nombre.py, NOMBRE.db")
         info_nombre.setWordWrap(True)
-        info_nombre.setStyleSheet("color: #777777; font-size: 10px;")
+        info_nombre.setStyleSheet("color: #6a6a6a; font-size: 10px;" if _es_claro() else "color: #777777; font-size: 10px;")
         layout.addWidget(info_nombre)
 
         # ─── Campos predefinidos ───
         lbl_predef = QLabel("Campos predefinidos (automáticos):")
-        lbl_predef.setStyleSheet("color: #999999; font-weight: bold;")
+        lbl_predef.setStyleSheet("color: #6a6a6a; font-weight: bold;" if _es_claro() else "color: #999999; font-weight: bold;")
         layout.addWidget(lbl_predef)
 
         lista_predef = QListWidget()
         lista_predef.setMaximumHeight(60)
-        lista_predef.setStyleSheet(
-            "QListWidget { background-color: #0d0d0d; color: #888888;"
-            " border: 1px solid #333333; font-style: italic; }"
-        )
+        lista_predef.setStyleSheet(_list_predef_style())
         lista_predef.addItem("id_{nombre}  —  INTEGER PRIMARY KEY")
         lista_predef.addItem("registro  —  TEXT (fecha/hora automática)")
         layout.addWidget(lista_predef)
 
         # ─── Campos personalizados ───
         lbl_campos = QLabel("Campos personalizados (mínimo 1):")
-        lbl_campos.setStyleSheet("color: #cccccc; font-weight: bold;")
+        lbl_campos.setStyleSheet("color: #2d2d2d; font-weight: bold;" if _es_claro() else "color: #cccccc; font-weight: bold;")
         layout.addWidget(lbl_campos)
 
         self.lista_campos = QListWidget()
-        self.lista_campos.setStyleSheet(
-            "QListWidget { background-color: #0d0d0d; color: #f0f0f0;"
-            " border: 1px solid #333333; }"
-            "QListWidget::item { padding: 4px; }"
-            "QListWidget::item:selected { background-color: #1f3a4d; }"
-        )
+        self.lista_campos.setStyleSheet(_list_style())
         layout.addWidget(self.lista_campos)
 
         # ─── Agregar campo ───
@@ -101,22 +113,18 @@ class DialogoCrearPlantilla(QDialog):
 
         self.input_campo = QLineEdit()
         self.input_campo.setPlaceholderText("Nombre del campo (ej: descripcion)")
-        self.input_campo.setStyleSheet(
-            "QLineEdit { background-color: #101010; color: #f0f0f0;"
-            " border: 1px solid #333333; padding: 6px; font-size: 12px; }"
-            "QLineEdit:focus { border: 1px solid #3daee9; }"
-        )
+        self.input_campo.setStyleSheet(_input_style())
         self.input_campo.returnPressed.connect(self._agregar_campo)
         fila_campo.addWidget(self.input_campo)
 
         btn_agregar = QPushButton("+ Agregar")
-        btn_agregar.setStyleSheet(style_pushbutton_dark())
+        btn_agregar.setStyleSheet(_push_style())
         btn_agregar.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_agregar.clicked.connect(self._agregar_campo)
         fila_campo.addWidget(btn_agregar)
 
         btn_quitar = QPushButton("- Quitar")
-        btn_quitar.setStyleSheet(style_pushbutton_dark())
+        btn_quitar.setStyleSheet(_push_style())
         btn_quitar.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_quitar.clicked.connect(self._quitar_campo)
         fila_campo.addWidget(btn_quitar)
@@ -127,7 +135,7 @@ class DialogoCrearPlantilla(QDialog):
         fila_botones = QHBoxLayout()
 
         btn_crear = QPushButton("Crear Plantilla")
-        btn_crear.setStyleSheet(style_pushbutton_dark())
+        btn_crear.setStyleSheet(_push_style())
         btn_crear.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_crear.clicked.connect(self._crear)
         fila_botones.addWidget(btn_crear)
@@ -135,7 +143,7 @@ class DialogoCrearPlantilla(QDialog):
         fila_botones.addStretch(1)
 
         btn_cancelar = QPushButton("Cancelar")
-        btn_cancelar.setStyleSheet(style_pushbutton_dark())
+        btn_cancelar.setStyleSheet(_push_style())
         btn_cancelar.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_cancelar.clicked.connect(self.reject)
         fila_botones.addWidget(btn_cancelar)

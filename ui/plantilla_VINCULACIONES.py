@@ -63,6 +63,7 @@ from ui.styles import (
 )
 
 from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado
+from controller.delegates_carga import EditorAlturaCompletaDelegate
 
 try:
     import ui.labels_png_rc
@@ -174,6 +175,10 @@ class Plantilla(QWidget):
         self.ui.treeView_carga_vinculaciones.setRootIsDecorated(False)
         self.ui.treeView_carga_vinculaciones.setAlternatingRowColors(True)
         self.ui.treeView_carga_vinculaciones.setFocusPolicy(Qt.StrongFocus)
+        # Delegate para edición con altura completa (evita texto recortado en doble-click)
+        self._delegate_carga = EditorAlturaCompletaDelegate(self.ui.treeView_carga_vinculaciones)
+        self.ui.treeView_carga_vinculaciones.setItemDelegate(self._delegate_carga)
+        self.ui.treeView_carga_vinculaciones.setUniformRowHeights(False)
 
         self._init_autocompletado()
 
@@ -190,10 +195,13 @@ self.ui.line_caja, self.ui.line_ano, self.ui.line_expediente, self.ui.line_local
         campos_vals = {}
         for campo in ["caja", "ano", "expediente", "localidad", "estado"]:
             le = getattr(self.ui, f"line_{campo}", None)
-            if le and es_campo_habilitado(self, campo):
-                campos_vals[campo] = le.text().strip()
+            if es_campo_habilitado(self, campo):
+                val = le.text().strip() if le else ""
+                campos_vals[campo] = val if val else "-"
+            else:
+                campos_vals[campo] = "-"
 
-        if not any(campos_vals.values()):
+        if not any(v and v != "-" for k, v in campos_vals.items() if es_campo_habilitado(self, k)):
             QMessageBox.warning(
                 self,
                 "Sin datos",
@@ -205,11 +213,13 @@ self.ui.line_caja, self.ui.line_ano, self.ui.line_expediente, self.ui.line_local
             id_nuevo = self.dao.insertar(**campos_vals)
 
             self.modelo_sesion.appendRow([
-                QStandardItem(str(campos_vals.get(c, "")))
+                QStandardItem(str(campos_vals[c]))
                 for c in ["caja", "ano", "expediente", "localidad", "estado"]
             ])
 
             for campo in ["caja", "ano", "expediente", "localidad", "estado"]:
+                if not es_campo_habilitado(self, campo):
+                    continue
                 le = getattr(self.ui, f"line_{campo}", None)
                 if le:
                     le.clear()

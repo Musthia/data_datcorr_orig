@@ -6,10 +6,29 @@ from PySide6.QtWidgets import (
     QComboBox, QPushButton, QMessageBox
 )
 
-from ui.styles import style_combobox_dark
-from ui.styles import style_pushbutton_dark
-
+from ui.styles import (
+    style_combobox_dark, style_combobox_light,
+    style_pushbutton_dark, style_pushbutton_light,
+    style_dialog_dark, style_dialog_light,
+)
 from utils import obtener_ruta_bases
+
+
+def _es_claro():
+    try:
+        from ui.theme import _obtener_tema
+        return _obtener_tema() == "light"
+    except Exception:
+        return False
+
+def _dialog_style():
+    return style_dialog_light() if _es_claro() else style_dialog_dark()
+
+def _push_style():
+    return style_pushbutton_light() if _es_claro() else style_pushbutton_dark()
+
+def _combo_style():
+    return style_combobox_light() if _es_claro() else style_combobox_dark()
 
 
 class SelectorBasesDialog(QDialog):
@@ -22,15 +41,17 @@ class SelectorBasesDialog(QDialog):
 
         self.setWindowTitle("Seleccionar base de datos")
         self.setMinimumWidth(300)
+        self.setStyleSheet(_dialog_style())
 
         self.layout = QVBoxLayout(self)
 
         self.label = QLabel("Seleccione una base de datos:")
+        self.label.setStyleSheet("color: #2d2d2d;" if _es_claro() else "color: #f0f0f0;")
         self.combo_bases = QComboBox()
-        self.combo_bases.setStyleSheet(style_combobox_dark())
+        self.combo_bases.setStyleSheet(_combo_style())
 
         self.btn_aceptar = QPushButton("Aceptar")
-        self.btn_aceptar.setStyleSheet(style_pushbutton_dark())
+        self.btn_aceptar.setStyleSheet(_push_style())
 
         self.layout.addWidget(self.label)
         self.layout.addWidget(self.combo_bases)

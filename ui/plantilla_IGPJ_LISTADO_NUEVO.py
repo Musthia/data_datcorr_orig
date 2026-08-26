@@ -58,6 +58,7 @@ from ui.styles import (
 )
 
 from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado
+from controller.delegates_carga import EditorAlturaCompletaDelegate
 
 # =========================
 # Recursos Qt (icons / png)
@@ -180,6 +181,10 @@ class Plantilla(QWidget):
         self.ui.treeView_carga_igpj_listado_nuevo.setAlternatingRowColors(True)
 
         self.ui.treeView_carga_igpj_listado_nuevo.setFocusPolicy(Qt.StrongFocus)
+        # Delegate para edición con altura completa (evita texto recortado en doble-click)
+        self._delegate_carga = EditorAlturaCompletaDelegate(self.ui.treeView_carga_igpj_listado_nuevo)
+        self.ui.treeView_carga_igpj_listado_nuevo.setItemDelegate(self._delegate_carga)
+        self.ui.treeView_carga_igpj_listado_nuevo.setUniformRowHeights(False)
 
         # ---------- AUTOCOMPLETADO ----------
         self._init_autocompletado()

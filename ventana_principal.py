@@ -60,12 +60,28 @@ from controller.cargador_plantillas import cargar_plantilla
 from controller.gestionador_backups import GestorBackups
 
 from ui.styles import (
-    style_dialog_dark,
-    style_pushbutton_dark,
-    style_combobox_dark,
+    style_dialog_dark, style_dialog_light,
+    style_pushbutton_dark, style_pushbutton_light,
+    style_combobox_dark, style_combobox_light,
 )
 
-from ui.theme import aplicar_tema_dark
+from ui.theme import aplicar_tema_dark, aplicar_tema_light
+
+def _es_claro():
+    try:
+        from ui.theme import _obtener_tema
+        return _obtener_tema() == "light"
+    except Exception:
+        return False
+
+def _push_style():
+    return style_pushbutton_light() if _es_claro() else style_pushbutton_dark()
+
+def _combo_style():
+    return style_combobox_light() if _es_claro() else style_combobox_dark()
+
+def _dialog_style():
+    return style_dialog_light() if _es_claro() else style_dialog_dark()
 
 from utils import obtener_ruta_bases, ruta_recurso
 
@@ -196,8 +212,8 @@ class VentanaPrincipal(QMainWindow):
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)
 
-        # Tema negro
-        aplicar_tema_dark(self)
+        # Tema claro por defecto
+        aplicar_tema_light(self)
 
         self.base_actual = None  # 👈 CLAVE
 
@@ -276,7 +292,7 @@ class VentanaPrincipal(QMainWindow):
         # ==========================================
         
         # 1. Botón cotidiano: exportar
-        self.ui.pushButton_exportar_a_excel.setStyleSheet(style_pushbutton_dark())
+        self.ui.pushButton_exportar_a_excel.setStyleSheet(_push_style())
         self.ui.pushButton_exportar_a_excel.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.ui.pushButton_exportar_a_excel.setToolTip("Exportar filas seleccionadas de la pestaña activa a Excel")
         self.ui.pushButton_exportar_a_excel.clicked.connect(self.exportar_a_excel)
@@ -292,25 +308,25 @@ class VentanaPrincipal(QMainWindow):
             self.ui.pushButton_estadisticas = QPushButton("Estadísticas", self.ui.centralwidget)
             self.ui.pushButton_estadisticas.setObjectName("pushButton_estadisticas")
             self.ui.pushButton_estadisticas.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-            self.ui.pushButton_estadisticas.setStyleSheet(style_pushbutton_dark())
+            self.ui.pushButton_estadisticas.setStyleSheet(_push_style())
 
         # 3. Grupo colapsable: Herramientas Básicas (carga datos + base datos)
         self.seccion_basica = WidgetColapsable(titulo="Herramientas Básicas", parent=self)
-        self.seccion_basica.toggle_button.setStyleSheet(style_pushbutton_dark())
+        self.seccion_basica.toggle_button.setStyleSheet(_push_style())
 
-        self.ui.pushButton_carga_datos.setStyleSheet(style_pushbutton_dark())
+        self.ui.pushButton_carga_datos.setStyleSheet(_push_style())
         self.ui.pushButton_carga_datos.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.ui.pushButton_carga_datos.setToolTip("Iniciar sesión de carga de datos")
         self.seccion_basica.agregar_widget(self.ui.pushButton_carga_datos)
 
-        self.ui.pushButton_consulta_bases.setStyleSheet(style_pushbutton_dark())
+        self.ui.pushButton_consulta_bases.setStyleSheet(_push_style())
         self.ui.pushButton_consulta_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.ui.pushButton_consulta_bases.setToolTip("Consultar base de datos completa")
         self.seccion_basica.agregar_widget(self.ui.pushButton_consulta_bases)
 
         # 4. Grupo colapsable: Herramientas Avanzadas
         self.seccion_periodica = WidgetColapsable(titulo="Herramientas Avanzadas", parent=self)
-        self.seccion_periodica.toggle_button.setStyleSheet(style_pushbutton_dark())
+        self.seccion_periodica.toggle_button.setStyleSheet(_push_style())
 
         self.seccion_periodica.agregar_widget(self.ui.pushButton_respaldar_bases)
         self.seccion_periodica.agregar_widget(self.ui.pushButton_restaurar_bases)
@@ -320,10 +336,23 @@ class VentanaPrincipal(QMainWindow):
         self.ui.pushButton_crea_plantilla = QPushButton("Crear Plantilla", self.ui.centralwidget)
         self.ui.pushButton_crea_plantilla.setObjectName("pushButton_crea_plantilla")
         self.ui.pushButton_crea_plantilla.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.ui.pushButton_crea_plantilla.setStyleSheet(style_pushbutton_dark())
+        self.ui.pushButton_crea_plantilla.setStyleSheet(_push_style())
         self.ui.pushButton_crea_plantilla.setToolTip("Crear una nueva plantilla y base de datos")
         self.ui.pushButton_crea_plantilla.clicked.connect(self.abrir_dialogo_crear_plantilla)
         self.seccion_periodica.agregar_widget(self.ui.pushButton_crea_plantilla)
+
+        # Crear botón "Eliminar Plantilla" dinámicamente
+        self.ui.pushButton_eliminar_plantilla = QPushButton("Eliminar Plantilla", self.ui.centralwidget)
+        self.ui.pushButton_eliminar_plantilla.setObjectName("pushButton_eliminar_plantilla")
+        self.ui.pushButton_eliminar_plantilla.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        # Estilo rojo para acción destructiva pero respetando tema
+        if _es_claro():
+            self.ui.pushButton_eliminar_plantilla.setStyleSheet("QPushButton { background-color: #e8d5d5; color: #8b0000; border: 1px solid #c8a0a0; border-radius: 4px; padding: 6px 12px; font-weight: bold; } QPushButton:hover { background-color: #f0c0c0; }")
+        else:
+            self.ui.pushButton_eliminar_plantilla.setStyleSheet("QPushButton { background-color: #3a1a1a; color: #ff6b6b; border: 1px solid #8b0000; border-radius: 4px; padding: 6px 12px; font-weight: bold; } QPushButton:hover { background-color: #4a2020; }")
+        self.ui.pushButton_eliminar_plantilla.setToolTip("Eliminar plantilla y mover DB a archivados_bd (requiere doble confirmación)")
+        self.ui.pushButton_eliminar_plantilla.clicked.connect(self.abrir_dialogo_eliminar_plantilla)
+        self.seccion_periodica.agregar_widget(self.ui.pushButton_eliminar_plantilla)
 
         # Configuración de botones avanzados
         self.ui.pushButton_respaldar_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
@@ -362,6 +391,52 @@ class VentanaPrincipal(QMainWindow):
         app = QApplication.instance()
         tema_nuevo = "light" if _obtener_tema() == "dark" else "dark"
         cambiar_tema_app(app, tema_nuevo, self)
+        # Re-aplicar estilos a botones con stylesheet propio (quedaban negros en claro)
+        for btn in [
+            self.ui.pushButton_consulta_bases,
+            self.ui.pushButton_exportar_a_excel,
+            self.ui.pushButton_carga_datos,
+            self.ui.pushButton_respaldar_bases,
+            self.ui.pushButton_restaurar_bases,
+            self.ui.pushButton_estadisticas,
+            getattr(self.ui, "pushButton_crea_plantilla", None),
+            getattr(self, "seccion_basica", None) and self.seccion_basica.toggle_button,
+            getattr(self, "seccion_periodica", None) and self.seccion_periodica.toggle_button,
+        ]:
+            if btn and isinstance(btn, QPushButton):
+                try:
+                    btn.setStyleSheet(_push_style())
+                except Exception:
+                    pass
+        # Botón eliminar plantilla (rojo, tema-dependiente)
+        try:
+            btn_del = getattr(self.ui, "pushButton_eliminar_plantilla", None)
+            if btn_del:
+                if _es_claro():
+                    btn_del.setStyleSheet("QPushButton { background-color: #e8d5d5; color: #8b0000; border: 1px solid #c8a0a0; border-radius: 4px; padding: 6px 12px; font-weight: bold; } QPushButton:hover { background-color: #f0c0c0; }")
+                else:
+                    btn_del.setStyleSheet("QPushButton { background-color: #3a1a1a; color: #ff6b6b; border: 1px solid #8b0000; border-radius: 4px; padding: 6px 12px; font-weight: bold; } QPushButton:hover { background-color: #4a2020; }")
+        except Exception:
+            pass
+        # Combo de bases
+        try:
+            self.ui.combo_bases.setStyleSheet(_combo_style())
+        except Exception:
+            pass
+        # Actualizar también el diálogo selector si está abierto
+        try:
+            if hasattr(self, "dialogo_bases") and self.dialogo_bases and self.dialogo_bases.isVisible():
+                from controller.selector_bases import SelectorBasesDialog
+                # Forzar re-estilo si el diálogo tiene helpers
+                if hasattr(self.dialogo_bases, "combo_bases"):
+                    self.dialogo_bases.combo_bases.setStyleSheet(_combo_style())
+                if hasattr(self.dialogo_bases, "btn_aceptar"):
+                    self.dialogo_bases.btn_aceptar.setStyleSheet(_push_style())
+                if hasattr(self.dialogo_bases, "label"):
+                    self.dialogo_bases.label.setStyleSheet("color: #2d2d2d;" if _es_claro() else "color: #f0f0f0;")
+                self.dialogo_bases.setStyleSheet(_dialog_style())
+        except Exception:
+            pass
 
     def closeEvent(self, event):
         if hasattr(self, "_dialogo_estadisticas") and self._dialogo_estadisticas is not None:
@@ -446,7 +521,32 @@ class VentanaPrincipal(QMainWindow):
                 self,
                 "Error al crear plantilla",
                 str(e),
+
             )
+
+    def abrir_dialogo_eliminar_plantilla(self):
+        from controller.eliminador_plantillas import DialogoEliminarPlantilla
+        dialogo = DialogoEliminarPlantilla(parent=self)
+        if dialogo.exec() == QDialog.Accepted:
+            plantilla = dialogo.plantilla_eliminada()
+            if plantilla:
+                # Refrescar combo de bases (la DB fue movida a archivados_bd)
+                try:
+                    bases = [
+                        f.replace(".db", "")
+                        for f in os.listdir(obtener_ruta_bases())
+                        if f.endswith(".db")
+                    ]
+                    self.ui.combo_bases.clear()
+                    self.ui.combo_bases.addItems(sorted(bases))
+                except Exception:
+                    pass
+                # También refrescar el selector de carga de datos si está abierto
+                try:
+                    if hasattr(self, "dialogo_bases") and self.dialogo_bases:
+                        self.dialogo_bases._cargar_bases()
+                except Exception:
+                    pass
 
     def exportar_a_excel(self):
         from controller.exportador_excel import exportar_seleccion
@@ -810,16 +910,23 @@ class VentanaPrincipal(QMainWindow):
         # ---------- CARGA DE DATOS ----------
         total = len(resultados)
 
-        # Crear barra de progreso temporal
+        # Crear barra de progreso temporal (tema actual)
         progress = QProgressBar()
         progress.setMaximum(total if total > 0 else 1)
         progress.setValue(0)
         progress.setFormat(f"Creando pestaña {base}: %v de %m registros")
-        progress.setStyleSheet(
-            "QProgressBar { background-color: #1a1a1a; border: 1px solid #333333;"
-            " text-align: center; color: #ffffff; font-size: 11px; }"
-            "QProgressBar::chunk { background-color: #3daee9; }"
-        )
+        if _es_claro():
+            progress.setStyleSheet(
+                "QProgressBar { background-color: #e8e8e2; border: 1px solid #d0d0ca; border-radius: 3px;"
+                " text-align: center; color: #2d2d2d; font-size: 11px; }"
+                "QProgressBar::chunk { background-color: #2979b9; border-radius: 3px; }"
+            )
+        else:
+            progress.setStyleSheet(
+                "QProgressBar { background-color: #1a1a1a; border: 1px solid #333333; border-radius: 3px;"
+                " text-align: center; color: #ffffff; font-size: 11px; }"
+                "QProgressBar::chunk { background-color: #3daee9; border-radius: 3px; }"
+            )
         progress.setMinimumHeight(24)
         self.statusBar().addPermanentWidget(progress)
         progress.show()
@@ -897,16 +1004,23 @@ class VentanaPrincipal(QMainWindow):
         model.setColumnCount(len(columnas))
         model.setHorizontalHeaderLabels(columnas)
 
-        # Crear barra de progreso temporal
+        # Crear barra de progreso temporal (tema actual)
         progress = QProgressBar()
         progress.setMaximum(total if total > 0 else 1)
         progress.setValue(0)
         progress.setFormat(f"Cargando {base}: %v de %m registros")
-        progress.setStyleSheet(
-            "QProgressBar { background-color: #1a1a1a; border: 1px solid #333333;"
-            " text-align: center; color: #ffffff; font-size: 11px; }"
-            "QProgressBar::chunk { background-color: #3daee9; }"
-        )
+        if _es_claro():
+            progress.setStyleSheet(
+                "QProgressBar { background-color: #e8e8e2; border: 1px solid #d0d0ca; border-radius: 3px;"
+                " text-align: center; color: #2d2d2d; font-size: 11px; }"
+                "QProgressBar::chunk { background-color: #2979b9; border-radius: 3px; }"
+            )
+        else:
+            progress.setStyleSheet(
+                "QProgressBar { background-color: #1a1a1a; border: 1px solid #333333; border-radius: 3px;"
+                " text-align: center; color: #ffffff; font-size: 11px; }"
+                "QProgressBar::chunk { background-color: #3daee9; border-radius: 3px; }"
+            )
         progress.setMinimumHeight(24)
         self.statusBar().addPermanentWidget(progress)
         progress.show()
@@ -981,7 +1095,7 @@ class VentanaPrincipal(QMainWindow):
 
         self.ui.combo_bases.blockSignals(True)
         self.ui.combo_bases.clear()
-        self.ui.combo_bases.setStyleSheet(style_combobox_dark())
+        self.ui.combo_bases.setStyleSheet(_combo_style())
 
         # DEBUG: ruta real de bases
         ruta_bases = obtener_ruta_bases()
@@ -1371,8 +1485,8 @@ class VentanaEdicionRegistro(QDialog):
 
         logging.debug(f"[EDICION] Usando DB: {self.ruta_db}")
 
-        # ---------- UI ----------
-        self.setStyleSheet(style_dialog_dark())
+        # ---------- UI (tema actual) ----------
+        self.setStyleSheet(_dialog_style())
         self.setWindowTitle(f"Editar registro - {base}")
 
         layout = QFormLayout(self)
@@ -1398,7 +1512,7 @@ class VentanaEdicionRegistro(QDialog):
             self.campos[col] = entry
 
         btn_guardar = QPushButton("Guardar cambios")
-        btn_guardar.setStyleSheet(style_pushbutton_dark())
+        btn_guardar.setStyleSheet(_push_style())
         btn_guardar.clicked.connect(self.guardar_cambios)
         btn_guardar.setAutoDefault(False)
 

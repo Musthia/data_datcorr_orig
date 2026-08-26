@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>Form_dpec</class>
- <widget class="QWidget" name="Form_dpec">
+ <class>Form_espacio</class>
+ <widget class="QWidget" name="Form_espacio">
   <property name="geometry">
    <rect>
     <x>0</x>
@@ -18,9 +18,9 @@
   </property>
   <layout class="QGridLayout" name="gridLayout">
     <item row="0" column="0">
-     <widget class="QLabel" name="label_caja">
+     <widget class="QLabel" name="label_dato">
       <property name="text">
-       <string>Caja</string>
+       <string>Dato</string>
       </property>
       <property name="font">
        <font>
@@ -34,9 +34,9 @@
      </widget>
     </item>
     <item row="1" column="0">
-     <widget class="QLabel" name="label_rango">
+     <widget class="QLabel" name="label_colegio">
       <property name="text">
-       <string>Rango</string>
+       <string>Colegio</string>
       </property>
       <property name="font">
        <font>
@@ -50,9 +50,9 @@
      </widget>
     </item>
     <item row="2" column="0">
-     <widget class="QLabel" name="label_expediente">
+     <widget class="QLabel" name="label_localidad">
       <property name="text">
-       <string>Expediente</string>
+       <string>Localidad</string>
       </property>
       <property name="font">
        <font>
@@ -66,9 +66,41 @@
      </widget>
     </item>
     <item row="3" column="0">
-     <widget class="QLabel" name="label_ano">
+     <widget class="QLabel" name="label_estado">
       <property name="text">
-       <string>Ano</string>
+       <string>Estado</string>
+      </property>
+      <property name="font">
+       <font>
+        <pointsize>10</pointsize>
+        <family>Segoe UI</family>
+       </font>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">color: #000012;</string>
+      </property>
+     </widget>
+    </item>
+    <item row="4" column="0">
+     <widget class="QLabel" name="label_cargo">
+      <property name="text">
+       <string>Cargo</string>
+      </property>
+      <property name="font">
+       <font>
+        <pointsize>10</pointsize>
+        <family>Segoe UI</family>
+       </font>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">color: #000012;</string>
+      </property>
+     </widget>
+    </item>
+    <item row="5" column="0">
+     <widget class="QLabel" name="label_ficha">
+      <property name="text">
+       <string>Ficha</string>
       </property>
       <property name="font">
        <font>
@@ -82,7 +114,7 @@
      </widget>
     </item>
     <item row="0" column="1">
-     <widget class="QLineEdit" name="line_caja">
+     <widget class="QLineEdit" name="line_dato">
       <property name="minimumSize">
        <size>
         <width>300</width>
@@ -101,7 +133,7 @@
      </widget>
     </item>
     <item row="1" column="1">
-     <widget class="QLineEdit" name="line_rango">
+     <widget class="QLineEdit" name="line_colegio">
       <property name="minimumSize">
        <size>
         <width>300</width>
@@ -120,7 +152,7 @@
      </widget>
     </item>
     <item row="2" column="1">
-     <widget class="QLineEdit" name="line_expediente">
+     <widget class="QLineEdit" name="line_localidad">
       <property name="minimumSize">
        <size>
         <width>300</width>
@@ -139,7 +171,7 @@
      </widget>
     </item>
     <item row="3" column="1">
-     <widget class="QLineEdit" name="line_ano">
+     <widget class="QLineEdit" name="line_estado">
       <property name="minimumSize">
        <size>
         <width>300</width>
@@ -157,8 +189,46 @@
       </property>
      </widget>
     </item>
-    <item row="4" column="0" colspan="2">
-     <widget class="QPushButton" name="pushButton_guardar_carga_dpec">
+    <item row="4" column="1">
+     <widget class="QLineEdit" name="line_cargo">
+      <property name="minimumSize">
+       <size>
+        <width>300</width>
+        <height>0</height>
+       </size>
+      </property>
+      <property name="font">
+       <font>
+        <pointsize>10</pointsize>
+        <family>Segoe UI</family>
+       </font>
+      </property>
+      <property name="readOnly">
+       <bool>false</bool>
+      </property>
+     </widget>
+    </item>
+    <item row="5" column="1">
+     <widget class="QLineEdit" name="line_ficha">
+      <property name="minimumSize">
+       <size>
+        <width>300</width>
+        <height>0</height>
+       </size>
+      </property>
+      <property name="font">
+       <font>
+        <pointsize>10</pointsize>
+        <family>Segoe UI</family>
+       </font>
+      </property>
+      <property name="readOnly">
+       <bool>false</bool>
+      </property>
+     </widget>
+    </item>
+    <item row="6" column="0" colspan="2">
+     <widget class="QPushButton" name="pushButton_guardar_carga_espacio">
       <property name="text">
        <string>Guardar</string>
       </property>
@@ -172,8 +242,8 @@
       </property>
      </widget>
     </item>
-    <item row="5" column="0" colspan="2">
-     <widget class="QTreeView" name="treeView_carga_dpec">
+    <item row="7" column="0" colspan="2">
+     <widget class="QTreeView" name="treeView_carga_espacio">
       <property name="alternatingRowColors">
        <bool>true</bool>
       </property>

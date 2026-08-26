@@ -22,6 +22,7 @@ from PySide6.QtCore import QTimer
 
 from ui.styles import style_lineedit_validation
 from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado
+from controller.delegates_carga import EditorAlturaCompletaDelegate
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QStandardItem
@@ -165,7 +166,11 @@ class Plantilla(QWidget):
         self.ui.treeView_carga_pediatrico.setRootIsDecorated(False)
         self.ui.treeView_carga_pediatrico.setAlternatingRowColors(True)  
 
-        self.ui.treeView_carga_pediatrico.setFocusPolicy(Qt.StrongFocus) 
+        self.ui.treeView_carga_pediatrico.setFocusPolicy(Qt.StrongFocus)
+        # Delegate para edición con altura completa (evita texto recortado en doble-click)
+        self._delegate_carga = EditorAlturaCompletaDelegate(self.ui.treeView_carga_pediatrico)
+        self.ui.treeView_carga_pediatrico.setItemDelegate(self._delegate_carga)
+        self.ui.treeView_carga_pediatrico.setUniformRowHeights(False) 
 
         # ---------- AUTOCOMPLETADO ----------
         self._init_autocompletado() 

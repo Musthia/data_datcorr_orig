@@ -58,6 +58,7 @@ from ui.styles import (
 )
 
 from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado
+from controller.delegates_carga import EditorAlturaCompletaDelegate
 
 # =========================
 # Recursos Qt (icons / png)
@@ -168,6 +169,10 @@ class Plantilla(QWidget):
         self.ui.treeView_carga_maternidad.setAlternatingRowColors(True)  
 
         self.ui.treeView_carga_maternidad.setFocusPolicy(Qt.StrongFocus)
+        # Delegate para edición con altura completa (evita texto recortado en doble-click)
+        self._delegate_carga = EditorAlturaCompletaDelegate(self.ui.treeView_carga_maternidad)
+        self.ui.treeView_carga_maternidad.setItemDelegate(self._delegate_carga)
+        self.ui.treeView_carga_maternidad.setUniformRowHeights(False)
 
         # ---------- AUTOCOMPLETADO ----------
         self._init_autocompletado() 

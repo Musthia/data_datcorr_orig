@@ -1194,10 +1194,7 @@ class DialogoEstadisticas(QDialog):
         prog.setRange(0, 0)
         prog.setTextVisible(False)
         prog.setFixedHeight(6)
-        prog.setStyleSheet(
-            _progress_style().split("}")[0] + "}"+'"'
-            "QProgressBar::chunk { background-color: #3daee9; border-radius: 3px; }"
-        )
+        prog.setStyleSheet(_progress_style())
         lay.addWidget(prog)
         QApplication.processEvents()
         return lay
