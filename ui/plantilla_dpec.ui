@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>Form_estudio</class>
- <widget class="QWidget" name="Form_estudio">
+ <class>Form_dpec</class>
+ <widget class="QWidget" name="Form_dpec">
   <property name="geometry">
    <rect>
     <x>0</x>
@@ -18,9 +18,9 @@
   </property>
   <layout class="QGridLayout" name="gridLayout">
     <item row="0" column="0">
-     <widget class="QLabel" name="label_ano">
+     <widget class="QLabel" name="label_denominacion">
       <property name="text">
-       <string>Ano</string>
+       <string>Denominacion</string>
       </property>
       <property name="font">
        <font>
@@ -34,9 +34,9 @@
      </widget>
     </item>
     <item row="1" column="0">
-     <widget class="QLabel" name="label_carga">
+     <widget class="QLabel" name="label_ano">
       <property name="text">
-       <string>Carga</string>
+       <string>Año</string>
       </property>
       <property name="font">
        <font>
@@ -50,9 +50,9 @@
      </widget>
     </item>
     <item row="2" column="0">
-     <widget class="QLabel" name="label_ficha">
+     <widget class="QLabel" name="label_rango">
       <property name="text">
-       <string>Ficha</string>
+       <string>Rango</string>
       </property>
       <property name="font">
        <font>
@@ -82,25 +82,9 @@
      </widget>
     </item>
     <item row="4" column="0">
-     <widget class="QLabel" name="label_localidad">
+     <widget class="QLabel" name="label_caja">
       <property name="text">
-       <string>Localidad</string>
-      </property>
-      <property name="font">
-       <font>
-        <pointsize>10</pointsize>
-        <family>Segoe UI</family>
-       </font>
-      </property>
-      <property name="styleSheet">
-       <string notr="true">color: #000012;</string>
-      </property>
-     </widget>
-    </item>
-    <item row="5" column="0">
-     <widget class="QLabel" name="label_denominacion">
-      <property name="text">
-       <string>Denominacion</string>
+       <string>Caja</string>
       </property>
       <property name="font">
        <font>
@@ -114,7 +98,7 @@
      </widget>
     </item>
     <item row="0" column="1">
-     <widget class="QLineEdit" name="line_ano">
+     <widget class="QLineEdit" name="line_denominacion">
       <property name="minimumSize">
        <size>
         <width>300</width>
@@ -133,7 +117,7 @@
      </widget>
     </item>
     <item row="1" column="1">
-     <widget class="QLineEdit" name="line_carga">
+     <widget class="QLineEdit" name="line_ano">
       <property name="minimumSize">
        <size>
         <width>300</width>
@@ -152,7 +136,7 @@
      </widget>
     </item>
     <item row="2" column="1">
-     <widget class="QLineEdit" name="line_ficha">
+     <widget class="QLineEdit" name="line_rango">
       <property name="minimumSize">
        <size>
         <width>300</width>
@@ -190,7 +174,7 @@
      </widget>
     </item>
     <item row="4" column="1">
-     <widget class="QLineEdit" name="line_localidad">
+     <widget class="QLineEdit" name="line_caja">
       <property name="minimumSize">
        <size>
         <width>300</width>
@@ -208,27 +192,8 @@
       </property>
      </widget>
     </item>
-    <item row="5" column="1">
-     <widget class="QLineEdit" name="line_denominacion">
-      <property name="minimumSize">
-       <size>
-        <width>300</width>
-        <height>0</height>
-       </size>
-      </property>
-      <property name="font">
-       <font>
-        <pointsize>10</pointsize>
-        <family>Segoe UI</family>
-       </font>
-      </property>
-      <property name="readOnly">
-       <bool>false</bool>
-      </property>
-     </widget>
-    </item>
-    <item row="6" column="0" colspan="2">
-     <widget class="QPushButton" name="pushButton_guardar_carga_estudio">
+    <item row="5" column="0" colspan="2">
+     <widget class="QPushButton" name="pushButton_guardar_carga_dpec">
       <property name="text">
        <string>Guardar</string>
       </property>
@@ -242,8 +207,8 @@
       </property>
      </widget>
     </item>
-    <item row="7" column="0" colspan="2">
-     <widget class="QTreeView" name="treeView_carga_estudio">
+    <item row="6" column="0" colspan="2">
+     <widget class="QTreeView" name="treeView_carga_dpec">
       <property name="alternatingRowColors">
        <bool>true</bool>
       </property>

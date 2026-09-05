@@ -9,8 +9,23 @@ automáticamente por cargador_plantillas.py y dialogo_campos_habilitados.py.
 import os
 import sys
 import sqlite3
+import unicodedata
 
 from utils import obtener_ruta_bases
+
+def _sanitize_widget_col(col):
+    """Sanitiza nombre de widget para QUiLoader: año->ano, señal->senal"""
+    try:
+        norm = unicodedata.normalize('NFD', col)
+        ascii_col = norm.encode('ascii', 'ignore').decode('ascii')
+        # reemplazar caracteres no alnum por _
+        sanit = ''.join(c if c.isalnum() or c == '_' else '_' for c in ascii_col)
+        # evitar empezar con número
+        if sanit and sanit[0].isdigit():
+            sanit = '_' + sanit
+        return sanit.lower() if sanit else col
+    except Exception:
+        return col.replace("ñ","n").replace("Ñ","N")
 
 
 def _ruta_base_archivos():
@@ -37,12 +52,14 @@ def _generar_ui_xml(nombre, campos):
     form_name = f"Form_{nombre_lower}"
 
     # Generar widgets de campos (label + line_edit)
+    # IMPORTANTE: objectName debe ser ASCII para QUiLoader (año -> ano)
     items_labels = ""
     items_lines = ""
     row = 0
     for campo in campos:
-        label_name = f"label_{campo}"
-        line_name = f"line_{campo}"
+        campo_widget = _sanitize_widget_col(campo)
+        label_name = f"label_{campo_widget}"
+        line_name = f"line_{campo_widget}"
 
         items_labels += f'''    <item row="{row}" column="0">
      <widget class="QLabel" name="{label_name}">
@@ -174,98 +191,34 @@ def _generar_wrapper_py(nombre, campos):
         for c in campos
     ])
 
-    # Autocompletado (primer campo de texto)
-    autocomplete_lines = ""
-    if campos:
-        autocomplete_lines = f"""
-    def _init_autocompletado(self):
-        self.autocomplete_campos = {{
-            self.ui.line_{campos[0]}: "{campos[0]}",
-        }}
-
-        self._timer_autocomplete = QTimer(self)
-        self._timer_autocomplete.setSingleShot(True)
-        self._timer_autocomplete.timeout.connect(
-            self._ejecutar_busqueda_autocomplete
-        )
-
-        self._texto_pendiente = ""
-        self._lineedit_pendiente = None
-
-        self.lista_autocomplete = QListWidget(self)
-        self.lista_autocomplete.setWindowFlags(
-            Qt.Popup | Qt.FramelessWindowHint
-        )
-        self.lista_autocomplete.setMaximumHeight(150)
-        self.lista_autocomplete.setStyleSheet(
-            "QListWidget {{ background-color: #1a1a1a; color: #f0f0f0;"
-            " border: 1px solid #333333; font-size: 11px; }}"
-        )
-        self.lista_autocomplete.itemClicked.connect(
-            self._seleccionar_autocomplete
-        )
-
-        for le in self.autocomplete_campos:
-            le.textChanged.connect(
-                lambda text, widget=le: self._iniciar_busqueda_autocomplete(text, widget)
-            )
-            le.installEventFilter(self)
-
-    def _iniciar_busqueda_autocomplete(self, text, widget):
-        self._texto_pendiente = text
-        self._lineedit_pendiente = widget
-        self._timer_autocomplete.start(300)
-
-    def _ejecutar_busqueda_autocomplete(self):
-        texto = self._texto_pendiente
-        widget = self._lineedit_pendiente
-        if not texto or not widget:
-            self.lista_autocomplete.hide()
-            return
-
-        columna = self.autocomplete_campos.get(widget)
-        if not columna:
-            return
-
-        ruta_db = os.path.join(_ruta_base(), f"{{self.base_actual}}.db")
+    # Helper para mapear db_col con ñ a widget ASCII (año->ano) - siempre necesario para QUiLoader
+    widget_helper_lines = f"""
+    def _widget_for_campo(self, campo):
+        \"\"\"Mapea db_col con ñ a widget ASCII (año->line_ano), con fallback a line_{{campo}}\"\"\"
+        sanit = campo
         try:
-            conn = sqlite3.connect(ruta_db)
-            cur = conn.cursor()
-            cur.execute(
-                f"SELECT DISTINCT {{columna}} FROM Datcorr_database "
-                f"WHERE {{columna}} LIKE ? LIMIT 30",
-                (f"%{{texto}}%",)
-            )
-            resultados = [r[0] for r in cur.fetchall() if r[0]]
-            conn.close()
+            import unicodedata
+            norm = unicodedata.normalize('NFD', campo)
+            sanit = norm.encode('ascii','ignore').decode('ascii')
+            sanit = ''.join(c if c.isalnum() or c=='_' else '_' for c in sanit).lower() or campo
         except Exception:
-            resultados = []
-
-        self.lista_autocomplete.clear()
-        if not resultados:
-            self.lista_autocomplete.hide()
-            return
-
-        for r in resultados:
-            self.lista_autocomplete.addItem(str(r))
-
-        pos = widget.mapToGlobal(widget.rect().bottomLeft())
-        self.lista_autocomplete.move(pos)
-        self.lista_autocomplete.show()
-        self.lista_autocomplete.setFocus()
-
-    def _seleccionar_autocomplete(self, item):
-        if self._lineedit_pendiente:
-            self._lineedit_pendiente.setText(item.text())
-        self.lista_autocomplete.hide()
-
-    def eventFilter(self, obj, event):
-        if event.type() == QEvent.KeyPress:
-            if event.key() == Qt.Key_Escape:
-                self.lista_autocomplete.hide()
-                return True
-        return super().eventFilter(obj, event)
+            sanit = campo.replace('ñ','n').replace('Ñ','N')
+        for cand in [f\"line_{{sanit}}\", f\"line_{{campo}}\"]:
+            w = getattr(self.ui, cand, None)
+            if w is not None:
+                return w
+        # fallback findChild
+        for w in self.findChildren(QWidget):
+            try:
+                from PySide6.QtWidgets import QLineEdit
+                if isinstance(w, QLineEdit) and w.objectName() in (f\"line_{{sanit}}\", f\"line_{{campo}}\"):
+                    return w
+            except Exception:
+                pass
+        return None
 """
+    # Autocompletado eliminado por pedido del usuario
+    autocomplete_lines = ""
 
     py = f'''# ui/plantilla_{nombre_lower}.py
 
@@ -405,10 +358,9 @@ class Plantilla(QWidget):
 
         self._configurar_navegacion_enter()
 
-        QTimer.singleShot(
-            0,
-            self.ui.line_{campos[0]}.setFocus
-        )
+        w_first = self._widget_for_campo("{campos[0]}")
+        if w_first:
+            QTimer.singleShot(0, w_first.setFocus)
 
         ruta_db = os.path.join(_ruta_base(), f"{{self.base_actual}}.db")
 
@@ -438,12 +390,11 @@ class Plantilla(QWidget):
         self.ui.treeView_carga_{nombre_lower}.setItemDelegate(self._delegate_carga)
         self.ui.treeView_carga_{nombre_lower}.setUniformRowHeights(False)
 
-        self._init_autocompletado()
-
     def _configurar_navegacion_enter(self):
         campos_orden = [
-{", ".join([f"self.ui.line_{c}" for c in campos])}
+{", ".join([f'self._widget_for_campo("{c}")' for c in campos])}
         ]
+        campos_orden = [c for c in campos_orden if c is not None]
         for i, campo in enumerate(campos_orden):
             if i < len(campos_orden) - 1:
                 siguiente = campos_orden[i + 1]
@@ -452,7 +403,7 @@ class Plantilla(QWidget):
     def guardar_registro(self):
         campos_vals = {{}}
         for campo in [{", ".join([f'"{c}"' for c in campos])}]:
-            le = getattr(self.ui, f"line_{{campo}}", None)
+            le = self._widget_for_campo(campo)
             if es_campo_habilitado(self, campo):
                 val = le.text().strip() if le else ""
                 campos_vals[campo] = val if val else "-"
@@ -479,11 +430,11 @@ class Plantilla(QWidget):
             for campo in [{", ".join([f'"{c}"' for c in campos])}]:
                 if not es_campo_habilitado(self, campo):
                     continue
-                le = getattr(self.ui, f"line_{{campo}}", None)
+                le = self._widget_for_campo(campo)
                 if le:
                     le.clear()
 
-            first_le = getattr(self.ui, f"line_{campos[0]}", None)
+            first_le = self._widget_for_campo("{campos[0]}")
             if first_le:
                 first_le.setFocus()
 
@@ -530,7 +481,7 @@ class Plantilla(QWidget):
         self._actualizando = True
         self.dao.actualizar(id_registro, nombre_db, item.text())
         self._actualizando = False
-{autocomplete_lines}
+{widget_helper_lines}
 
     def _cargar_datos_existentes(self):
         try:
@@ -562,7 +513,8 @@ def _generar_dao_py(nombre, campos):
 
     params = ", ".join(campos)
     placeholders = ", ".join(["?"] * len(campos) + ["datetime('now','localtime')"])
-    columnas = ", ".join(campos) + ", registro"
+    # Columnas entre comillas dobles para soportar ñ, acentos y espacios en SQLite
+    columnas = ", ".join([f'"{c}"' for c in campos]) + ', "registro"'
     valores = ", ".join([f"            {c}" for c in campos])
 
     dao = f'''import sqlite3
@@ -594,8 +546,9 @@ class DatcorrDAO:
     def actualizar(self, id_registro, columna, valor):
         conn = sqlite3.connect(self.ruta_db)
         cursor = conn.cursor()
+        # columna entre comillas para soportar ñ/acentos
         cursor.execute(
-            f"UPDATE Datcorr_database SET {{columna}} = ? WHERE id_Datcorr_database = ?",
+            f'UPDATE Datcorr_database SET "{{columna}}" = ? WHERE "id_Datcorr_database" = ?',
             (valor, id_registro)
         )
         conn.commit()

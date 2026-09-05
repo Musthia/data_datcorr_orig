@@ -423,6 +423,17 @@ class VentanaPrincipal(QMainWindow):
         layout_izq.addWidget(self.ui.mi_data_cons, alignment=Qt.AlignmentFlag.AlignLeft)
         layout_izq.addWidget(self.ui.entry_consultar)
 
+        # Buscar por Rango
+        lbl_rango = QLabel("Buscar por Rango:")
+        lbl_rango.setStyleSheet("color: #2d2d2d; font-weight: bold; background: transparent;" if _es_claro() else "color: #f0f0f0; font-weight: bold; background: transparent;")
+        layout_izq.addWidget(lbl_rango, alignment=Qt.AlignmentFlag.AlignLeft)
+
+        self._entry_buscar_rango = QLineEdit()
+        self._entry_buscar_rango.setPlaceholderText("Ej: 1500")
+        self._entry_buscar_rango.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._entry_buscar_rango.returnPressed.connect(self._buscar_por_rango)
+        layout_izq.addWidget(self._entry_buscar_rango)
+
         # Switch alineado a la izquierda (tema + efecto matrix)
         fila_switch = QHBoxLayout()
         fila_switch.setAlignment(Qt.AlignmentFlag.AlignLeft)
@@ -491,6 +502,112 @@ class VentanaPrincipal(QMainWindow):
 
         # Cerrar diálogo de estadísticas al cerrar ventana principal
         self._dialogo_estadisticas = None
+
+    def _buscar_por_rango(self):
+        texto = self._entry_buscar_rango.text().strip()
+        base = self.ui.combo_bases.currentText().strip()
+
+        if not texto:
+            QMessageBox.warning(self, "Campo vacío", "Ingrese un número para buscar por rango.")
+            return
+        if not base:
+            QMessageBox.warning(self, "Sin base", "Seleccione una base de datos primero.")
+            return
+
+        try:
+            num_buscar = int(texto)
+        except ValueError:
+            QMessageBox.warning(self, "Formato inválido", "El valor debe ser un número entero.")
+            return
+
+        ruta_db = os.path.join(obtener_ruta_bases(), f"{base}.db")
+        if not os.path.exists(ruta_db):
+            QMessageBox.critical(self, "Error", f"No se encontró la base '{base}'.")
+            return
+
+        try:
+            conn = sqlite3.connect(ruta_db)
+            cursor = conn.cursor()
+
+            cursor.execute("PRAGMA table_info(Datcorr_database)")
+            columnas_info = cursor.fetchall()
+            columnas = [col[1] for col in columnas_info if col[1].lower() != "id_datcorr_database"]
+
+            if "rango" not in [c.lower() for c in columnas]:
+                conn.close()
+                QMessageBox.warning(
+                    self,
+                    "Campo 'rango' no encontrado",
+                    f"La base '{base}' no tiene el campo 'rango'.\n"
+                    f"No se puede realizar esta búsqueda."
+                )
+                return
+
+            # Encontrar el nombre exacto de la columna rango (respetando caso)
+            col_rango = next(c for c in columnas if c.lower() == "rango")
+
+            # Traer TODOS los registros con rango no vacío
+            # El filtrado numérico se hace en Python porque SQL LIKE
+            # no puede comparar rangos "min-max" con un número
+            query = f"""
+                SELECT id_datcorr_database, {", ".join(columnas)}
+                FROM Datcorr_database
+                WHERE {col_rango} IS NOT NULL AND {col_rango} != ''
+            """
+
+            cursor.execute(query)
+            todos = cursor.fetchall()
+            conn.close()
+
+            # Filtrado numérico en Python
+            idx_rango = columnas.index(col_rango)
+            resultados = []
+            for fila in todos:
+                valor_rango = str(fila[idx_rango + 1])  # +1 porque columna 0 es id
+
+                if not valor_rango or valor_rango.strip() == "":
+                    continue
+
+                valor_rango = valor_rango.strip()
+
+                # Rango "min-max"
+                if "-" in valor_rango:
+                    partes = valor_rango.split("-", 1)
+                    try:
+                        min_r = int(partes[0].strip())
+                        max_r = int(partes[1].strip())
+                        if min_r <= num_buscar <= max_r:
+                            resultados.append(fila)
+                    except ValueError:
+                        pass
+                else:
+                    # Valor exacto sin rango
+                    try:
+                        if int(valor_rango) == num_buscar:
+                            resultados.append(fila)
+                    except ValueError:
+                        pass
+
+            logging.debug(f"[BUSCAR RANGO] num={num_buscar} resultados={len(resultados)}")
+
+            if not resultados:
+                QMessageBox.information(
+                    self,
+                    "Sin resultados",
+                    f"No se encontraron registros con rango que incluya {num_buscar} "
+                    f"en la base '{base}'."
+                )
+                return
+
+            self.crear_o_actualizar_pestana(
+                base=base,
+                columnas=columnas,
+                resultados=resultados
+            )
+
+        except Exception as e:
+            logging.exception("[BUSCAR RANGO] Error")
+            QMessageBox.critical(self, "Error", str(e))
 
     def _cambiar_tema(self):
         from ui.theme import cambiar_tema_app, _obtener_tema
@@ -980,7 +1097,7 @@ class VentanaPrincipal(QMainWindow):
             )
             return
 
-        # 🟢 1. SI YA ESTÁ ABIERTA → solo activar
+        # 🟢 1. SI YA ESTÁ ABIERTA → preguntar: solo ver o refresh pesado
         if base in self.pestanas_consulta:
             info = self.pestanas_consulta[base]
             widget = info["widget"]
@@ -992,27 +1109,49 @@ class VentanaPrincipal(QMainWindow):
                 index = self.ui.tabwidget_resultados_consulta.indexOf(widget)
 
                 if index != -1:
+                    # Traer al frente siempre
                     self.ui.tabwidget_resultados_consulta.setCurrentIndex(index)
 
-                    self._cargar_datos_tabla(
-                        base,
-                        info["model"],
-                        ruta_db=ruta_db
+                    # Preguntar antes de recargar (operación pesada y bloqueante)
+                    msg = QMessageBox(self)
+                    msg.setWindowTitle("Base ya abierta")
+                    msg.setIcon(QMessageBox.Question)
+                    msg.setText(f"La base '{base}' ya está cargada en '{self.ui.tabwidget_resultados_consulta.tabText(index)}'.")
+                    msg.setInformativeText(
+                        "¿Quieres recargar los datos desde disco?\n\n"
+                        "• Recargar = operación PESADA: re-lee toda la tabla\n"
+                        "  Puede tardar varios segundos y la app quedará sin responder\n"
+                        "  si la base es grande (10k+ registros).\n\n"
+                        "• Solo ver = instantáneo, solo activa la pestaña."
                     )
+                    btn_ver = msg.addButton("Solo ver pestaña", QMessageBox.RejectRole)
+                    btn_recargar = msg.addButton("Recargar (pesado)", QMessageBox.AcceptRole)
+                    msg.setDefaultButton(btn_ver)
+                    msg.exec()
+                    if msg.clickedButton() == btn_recargar:
+                        self._cargar_datos_tabla(
+                            base,
+                            info["model"],
+                            ruta_db=ruta_db
+                        )
                     return
+                else:
+                    # widget huérfano (tab cerrada pero entrada no limpiada) → limpiar y seguir a crear
+                    del self.pestanas_consulta[base]
 
-        # 🟡 2. SI ESTÁ EN CACHÉ (fue cerrada)
+        # 🟡 2. SI ESTÁ EN CACHÉ (fue cerrada) - requiere _crear_pestana_consulta con soporte model
         if hasattr(self, "cache_pestanas") and base in self.cache_pestanas:
             cache = self.cache_pestanas[base]
-
+            # _crear_pestana_consulta actual no acepta 'model', se ignora y se crea normal
+            # Si quieres reutilizar modelo, cambia su firma a def _crear_pestana_consulta(self, base, ruta_db, model=None)
             self._crear_pestana_consulta(
                 base,
                 ruta_db=ruta_db,
-                model=cache.get("model")  # reutiliza modelo
             )
-
-            # ❌ limpiar caché
-            del self.cache_pestanas[base]
+            try:
+                del self.cache_pestanas[base]
+            except KeyError:
+                pass
             return
 
         # 🔵 3. SI NO EXISTE → crear nueva
@@ -1415,11 +1554,10 @@ class VentanaPrincipal(QMainWindow):
             contenedor = QWidget()
             layout = QVBoxLayout(contenedor)
 
-            contenedor.setStyleSheet("""
-                QWidget {
-                    background-color: #0d0d0d;   /* superficie oscura */
-                }
-            """)
+            if _es_claro():
+                contenedor.setStyleSheet("QWidget { background-color: #f0f0ea; }")
+            else:
+                contenedor.setStyleSheet("QWidget { background-color: #0d0d0d; }")
 
             tree = QTreeView()
             layout.addWidget(tree)
@@ -1449,22 +1587,30 @@ class VentanaPrincipal(QMainWindow):
             header.setSectionsClickable(True)
             header.setSortIndicatorShown(True)
 
-            tree.setStyleSheet("""
-            QHeaderView::section {
-                background-color: #1a1a1a;
-                color: #ffffff;
-                padding: 4px;
-                border: 1px solid #2a2a2a;
-                font-weight: bold;
-            }
-            QHeaderView::section:hover {
-                background-color: #2a2a2a;
-            }
-
-            QHeaderView::section:checked {
-                background-color: #1f3a4d;
-            }
-            """)            
+            if _es_claro():
+                tree.setStyleSheet("""
+                QHeaderView::section {
+                    background-color: #e8e8e2;
+                    color: #2d2d2d;
+                    padding: 4px;
+                    border: 1px solid #d0d0ca;
+                    font-weight: bold;
+                }
+                QHeaderView::section:hover { background-color: #d8d8d2; }
+                QHeaderView::section:checked { background-color: #c0d4e4; }
+                """)
+            else:
+                tree.setStyleSheet("""
+                QHeaderView::section {
+                    background-color: #1a1a1a;
+                    color: #ffffff;
+                    padding: 4px;
+                    border: 1px solid #2a2a2a;
+                    font-weight: bold;
+                }
+                QHeaderView::section:hover { background-color: #2a2a2a; }
+                QHeaderView::section:checked { background-color: #1f3a4d; }
+                """)            
 
             tree.doubleClicked.connect(
                 lambda index, b=base: self.editar_fila(index, b)

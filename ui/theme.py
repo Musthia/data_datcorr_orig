@@ -100,6 +100,15 @@ QLineEdit:read-only {
     background-color: #151515;
     color: #8a8a8a;
 }
+QLineEdit:disabled {
+    background-color: #4a1a1a;
+    color: #ffcc66;
+    border: 2px solid #ff5555;
+    border-radius: 4px;
+    font-weight: bold;
+    font-style: italic;
+    padding: 5px 8px;
+}
 
 QComboBox {
     background-color: #000000;
@@ -432,6 +441,15 @@ QLineEdit[error="true"] {
 QLineEdit:read-only {
     background-color: #dcdcd2;
     color: #888888;
+}
+QLineEdit:disabled {
+    background-color: #ffdddd;
+    color: #8b0000;
+    border: 2px solid #ff4444;
+    border-radius: 4px;
+    font-weight: bold;
+    font-style: italic;
+    padding: 5px 8px;
 }
 
 QComboBox {

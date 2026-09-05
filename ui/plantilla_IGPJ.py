@@ -202,9 +202,9 @@ class Plantilla(QWidget):
         self.ui.treeView_carga_igpj.setUniformRowHeights(False)
 
         # ---------- AUTOCOMPLETADO ----------
-        self._init_autocompletado()
+        #self._init_autocompletado()
 
-    def _init_autocompletado(self):
+    """ def _init_autocompletado(self):
         self.autocomplete_campos = {
             self.ui.line_denominacion: "denominacion",
             #self.ui.line_expediente: "expediente",
@@ -249,7 +249,7 @@ class Plantilla(QWidget):
             #self.ui.line_departamento,
             
         ):
-            line.installEventFilter(self)   
+            line.installEventFilter(self)    """
 
     def _buscar_autocomplete(self, lineedit, texto):
         if self._actualizando:

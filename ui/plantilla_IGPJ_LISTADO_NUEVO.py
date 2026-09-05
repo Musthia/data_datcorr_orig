@@ -91,7 +91,7 @@ class Plantilla(QWidget):
             "Caja": "caja",
             "Observacion": "observacion",
             "Prefijo": "prefijo",
-            "Legajo": "legajoo",
+            "Legajo": "legajo",
             "Localidad": "localidad",
             "Entidad": "entidad",
             "Año": "anio",
@@ -135,7 +135,7 @@ class Plantilla(QWidget):
         # ---------- FOCO INICIAL ----------
         QTimer.singleShot(
             0,
-            self.ui.line_carpetas_listado_nuevo.setFocus
+            self.ui.line_estado_listado_nuevo.setFocus
         )
 
         # ---------- CONEXIÓN DB ----------
@@ -204,9 +204,9 @@ class Plantilla(QWidget):
         self.ui.treeView_carga_igpj_listado_nuevo.setUniformRowHeights(False)
 
         # ---------- AUTOCOMPLETADO ----------
-        self._init_autocompletado()
+        #self._init_autocompletado()
 
-    def _init_autocompletado(self):
+    """ def _init_autocompletado(self):
         self.autocomplete_campos = {
             self.ui.line_entidad_listado_nuevo: "entidad",
             #self.ui.line_expediente_listado_nuevo: "expediente",
@@ -251,7 +251,7 @@ class Plantilla(QWidget):
             #self.ui.line_departamento_listado_nuevo,
             
         ):
-            line.installEventFilter(self)   
+            line.installEventFilter(self)    """
 
     def _buscar_autocomplete(self, lineedit, texto):
         if self._actualizando:
@@ -555,14 +555,7 @@ class Plantilla(QWidget):
             self.ui.line_entidad_listado_nuevo,
 
             self.ui.line_legajo_listado_nuevo,
-            self.ui.line_localidad_listado_nuevo,
-            
-            
-            
-            
-            
-            
-          
+            self.ui.line_localidad_listado_nuevo,          
             ]
 
         for actual, siguiente in zip(campos, campos[1:]):

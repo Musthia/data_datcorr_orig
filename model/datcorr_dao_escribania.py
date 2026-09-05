@@ -3,24 +3,21 @@ import os
 
 # model/datcorr_dao_escribania.py
 
-class DatcorrDAO:
-    
+class DatcorrDAO:    
 
     def __init__(self, ruta_db):
         self.ruta_db = ruta_db
 
     def insertar(
         self,
-        estado, 
-        ingreso,
-        egreso,
-        observaciones, 
-        caja,
-        localidad, 
+        paquete,
         legajo, 
         nombre_apellido, 
-        timbrado_fiscal 
-        
+        timbrado_fiscal,
+        localidad, 
+        estado,     
+        egreso,
+        observaciones        
         
     ):
         conn = sqlite3.connect(self.ruta_db)
@@ -28,28 +25,26 @@ class DatcorrDAO:
 
         cursor.execute("""
             INSERT INTO Datcorr_database (
-                        estado, 
-                        ingreso,
-                        egreso,
-                        observaciones, 
-                        caja,
-                        localidad, 
-                        legajo, 
-                        nombre_apellido, 
-                        timbrado_fiscal ,
+                paquete,
+                legajo, 
+                nombre_apellido, 
+                timbrado_fiscal,
+                localidad, 
+                estado,     
+                egreso,
+                observaciones,
                 registro
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now','localtime'))
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now','localtime'))
         """, (
-            estado, 
-            ingreso,
+            paquete,
+            legajo,
+            nombre_apellido,
+            timbrado_fiscal,
+            localidad,
+            estado,
             egreso,
-            observaciones, 
-            caja,
-            localidad, 
-            legajo, 
-            nombre_apellido, 
-            timbrado_fiscal 
+            observaciones
         ))
 
         conn.commit()

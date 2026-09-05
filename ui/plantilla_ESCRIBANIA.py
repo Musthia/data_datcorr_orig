@@ -93,15 +93,15 @@ class Plantilla(QWidget):
     }
 
     MAPEO_COLUMNAS_DB = {
-            "Estado": "estado",
-            "Ingreso": "ingreso",
-            "Egreso": "egreso",
-            "Observaciones": "observaciones",
-            "Caja": "caja",
-            "Localidad": "localidad",
+            "Paquete": "paquete",
             "Legajo": "legajo",
             "Nombre Apellido": "nombre_apellido",
             "Timbrado Fiscal": "timbrado_fiscal",
+            "Localidad": "localidad",
+            "Estado": "estado",
+            "Egreso": "egreso",
+            "Observaciones": "observaciones",
+            "Caja": "caja",            
         }
      
     def __init__(self, base_actual, parent=None, campos_habilitados=None):
@@ -137,7 +137,7 @@ class Plantilla(QWidget):
         # ---------- FOCO INICIAL ----------
         QTimer.singleShot(
             0,
-            self.ui.line_estado.setFocus
+            self.ui.line_paquete.setFocus
         )
 
         # ---------- CONEXIÓN DB ----------
@@ -179,15 +179,14 @@ class Plantilla(QWidget):
         self.modelo_sesion = QStandardItemModel(self)
         self.modelo_sesion.itemChanged.connect(self._item_editado)
         self.modelo_sesion.setHorizontalHeaderLabels([
-            "Estado",
-            "Ingreso",
-            "Egreso",
-            "Observaciones",
-            "Caja",
-            "Localidad",  
+            "Paquete",
             "Legajo",
             "Nombre Apellido",           
-            "Timbrado Fiscal"     
+            "Timbrado Fiscal",
+            "Localidad",
+            "Estado",
+            "Egreso",
+            "Observaciones",
         ])
 
         self.ui.treeView_carga_escribania.setModel(self.modelo_sesion)
@@ -201,9 +200,9 @@ class Plantilla(QWidget):
         self.ui.treeView_carga_escribania.setUniformRowHeights(False)
 
         # ---------- AUTOCOMPLETADO ----------
-        self._init_autocompletado()
+        #self._init_autocompletado()
 
-    def _init_autocompletado(self):
+    """ def _init_autocompletado(self):
         self.autocomplete_campos = {
             self.ui.line_nomb_apell: "nombre_apellido",
             self.ui.line_legajo: "legajo",
@@ -248,7 +247,7 @@ class Plantilla(QWidget):
             self.ui.line_timb_fisc,
             #self.ui.line_localidad
         ):
-            line.installEventFilter(self)   
+            line.installEventFilter(self)   """ 
 
     def _buscar_autocomplete(self, lineedit, texto):
         if self._actualizando:
@@ -371,36 +370,20 @@ class Plantilla(QWidget):
             self._actualizando = True
 
             datos = {
-                "estado": fila[0],
-                "ingreso": fila[1],
-                "egreso": fila[2],
-                "observaciones": fila[3],
-                "caja": fila[4],
-                "localidad": fila[5],
-                "legajo": fila[6],                
-                "nombre_apellido": fila[7],
-                "timbrado_fiscal": fila[8],                             
+                "paquete": fila[0],
+                "legajo": fila[1],                
+                "nombre_apellido": fila[2],
+                "timbrado_fiscal": fila[3],
+                "localidad": fila[4],# No se carga desde la DB en este contexto
+                "estado": fila[5],
+                "egreso": fila[6],
+                "observaciones": fila[7],                                            
             }
 
             # 🔹 Asignación SELECTIVA
-            if "estado" in campos_a_cargar:
-                self.ui.line_estado.setText(datos["estado"] or "")
-
-            if "ingreso" in campos_a_cargar:
-                self.ui.line_ingreso.setText(datos["ingreso"] or "")
-            
-            if "egreso" in campos_a_cargar:
-                self.ui.line_egreso.setText(datos["egreso"] or "")
-
-            if "observaciones" in campos_a_cargar:
-                self.ui.line_observaciones.setText(datos["observaciones"] or "")  
-
-            if "caja" in campos_a_cargar:
-                self.ui.line_caja.setText(datos["caja"] or "")
-
-            if "localidad" in campos_a_cargar:
-                self.ui.line_localidad.setText(datos["localidad"] or "")
-
+            if "paquete" in campos_a_cargar:
+                self.ui.line_paquete.setText(datos["paquete"] or "")
+                
             if "legajo" in campos_a_cargar:
                 self.ui.line_legajo.setText(datos["legajo"] or "")   
     
@@ -408,14 +391,25 @@ class Plantilla(QWidget):
                 self.ui.line_nomb_apell.setText(datos["nombre_apellido"] or "")                       
 
             if "timbrado_fiscal" in campos_a_cargar:
-                self.ui.line_timb_fisc.setText(datos["timbrado_fiscal"] or "")            
+                self.ui.line_timb_fisc.setText(datos["timbrado_fiscal"] or "")
+                
+            if "localidad" in campos_a_cargar:
+                self.ui.line_localidad.setText(datos["localidad"] or "")
+            
+            if "estado" in campos_a_cargar:
+                self.ui.line_estado.setText(datos["estado"] or "")
+            
+            if "egreso" in campos_a_cargar:
+                self.ui.line_egreso.setText(datos["egreso"] or "")
 
-
+            if "observaciones" in campos_a_cargar:
+                self.ui.line_observaciones.setText(datos["observaciones"] or "")
+                
         finally:
             self._actualizando = False
             self.lista_autocomplete.hide()
 
-        self.ui.line_legajo.setFocus()
+        self.ui.line_paquete.setFocus()
 
     def eventFilter(self, obj, event):
         if event.type() == QEvent.KeyPress:
@@ -526,15 +520,14 @@ class Plantilla(QWidget):
 
     def _configurar_navegacion_enter(self):
         campos = [
-            self.ui.line_estado,
-            self.ui.line_ingreso,
-            self.ui.line_egreso,            
-            self.ui.line_observaciones,
-            self.ui.line_caja,
-            self.ui.line_localidad,
+            self.ui.line_paquete,
             self.ui.line_legajo,            
             self.ui.line_nomb_apell,
-            self.ui.line_timb_fisc,           
+            self.ui.line_timb_fisc,
+            self.ui.line_localidad,
+            self.ui.line_estado,            
+            self.ui.line_egreso,            
+            self.ui.line_observaciones,           
         ]
 
         for actual, siguiente in zip(campos, campos[1:]):
@@ -549,16 +542,14 @@ class Plantilla(QWidget):
     def _validar_campos_obligatorios(self):
 
         campos = [
-            ("Estado", self.ui.line_estado),
-            ("Ingreso", self.ui.line_ingreso),
-            ("Egreso", self.ui.line_egreso),
-            ("Observaciones", self.ui.line_observaciones),   
-            ("Caja", self.ui.line_caja),  
-            ("Localidad", self.ui.line_localidad),
-            ("legajo", self.ui.line_legajo),
-            ("Nombre Apellido", self.ui.line_nomb_apell),   
+            ("Paquete", self.ui.line_paquete),
+            ("Legajo", self.ui.line_legajo),
+            ("Nombre Apellido", self.ui.line_nomb_apell),
             ("Timbrado Fiscal", self.ui.line_timb_fisc),
-                               
+            ("Localidad", self.ui.line_localidad),
+            ("Estado", self.ui.line_estado),
+            ("Egreso", self.ui.line_egreso),
+            ("Observaciones", self.ui.line_observaciones),
         ]
 
         for nombre, widget in campos:
@@ -597,15 +588,14 @@ class Plantilla(QWidget):
     
         try:
             datos = [
-                obtener_valor_campo(self, "estado", self.ui.line_estado),
-                obtener_valor_campo(self, "ingreso", self.ui.line_ingreso),
-                obtener_valor_campo(self, "egreso", self.ui.line_egreso),
-                obtener_valor_campo(self, "observaciones", self.ui.line_observaciones),
-                obtener_valor_campo(self, "caja", self.ui.line_caja),
-                obtener_valor_campo(self, "localidad", self.ui.line_localidad),
+                obtener_valor_campo(self, "paquete", self.ui.line_paquete),
                 obtener_valor_campo(self, "legajo", self.ui.line_legajo),
                 obtener_valor_campo(self, "nombre_apellido", self.ui.line_nomb_apell),
                 obtener_valor_campo(self, "timbrado_fiscal", self.ui.line_timb_fisc),
+                obtener_valor_campo(self, "localidad", self.ui.line_localidad),
+                obtener_valor_campo(self, "estado", self.ui.line_estado),
+                obtener_valor_campo(self, "egreso", self.ui.line_egreso),
+                obtener_valor_campo(self, "observaciones", self.ui.line_observaciones),                
             ]
     
             # ---- INSERTAR EN DB Y OBTENER ID ----
@@ -690,15 +680,20 @@ class Plantilla(QWidget):
         #self.ui.line_ingreso.clear()
         #self.ui.line_egreso.clear()
         #self.ui.line_observaciones.clear()
-        if es_campo_habilitado(self, "localidad"):
-            self.ui.line_localidad.clear()
+            
         if es_campo_habilitado(self, "legajo"):
             self.ui.line_legajo.clear()
+            
         #self.ui.line_caja.clear()
         if es_campo_habilitado(self, "nombre_apellido"):
             self.ui.line_nomb_apell.clear()
+            
         if es_campo_habilitado(self, "timbrado_fiscal"):
             self.ui.line_timb_fisc.clear()
+            
+        if es_campo_habilitado(self, "localidad"):
+            self.ui.line_localidad.clear()
+            
         self.ui.line_legajo.setFocus()
 
     def eliminar_registro(self):

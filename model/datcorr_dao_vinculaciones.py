@@ -6,23 +6,40 @@ class DatcorrDAO:
     def __init__(self, ruta_db):
         self.ruta_db = ruta_db
 
-    def insertar(self, caja, ano, expediente, localidad, estado):
+    def insertar(self, 
+                 n_cuenta, 
+                 denominacion, 
+                 cuil_cuit, 
+                 n_lote, 
+                 id_cliente, 
+                 caja):
         conn = sqlite3.connect(self.ruta_db)
         cursor = conn.cursor()
 
         cursor.execute("""
             INSERT INTO Datcorr_database (
-                caja, ano, expediente, localidad, estado, registro
+                n_cuenta, 
+                denominacion, 
+                cuil_cuit, 
+                n_lote, 
+                id_cliente, 
+                caja, 
+                registro
             )
-            VALUES (?, ?, ?, ?, ?, datetime('now','localtime'))
+            VALUES (?, ?, ?, ?, ?, ?, datetime('now','localtime'))
         """, (
-            caja,             ano,             expediente,             localidad,             estado
-        ))
+            n_cuenta,             
+            denominacion,             
+            cuil_cuit,             
+            n_lote,             
+            id_cliente,             
+            caja
+        ))     
 
         conn.commit()
         id_insertado = cursor.lastrowid
-        conn.close()
         return id_insertado
+        conn.close()
 
     def actualizar(self, id_registro, columna, valor):
         conn = sqlite3.connect(self.ruta_db)

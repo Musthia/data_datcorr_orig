@@ -64,7 +64,6 @@ from ui.styles import (
 
 from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado
 from controller.delegates_carga import EditorAlturaCompletaDelegate
-from ui.fondo_manager import aplicar_fondo_efecto_actual
 
 try:
     import ui.labels_png_rc
@@ -105,21 +104,23 @@ def _ruta_base():
 
 class Plantilla(QWidget):
     CAMPOS_CARGA_POR_ORIGEN = {
-        "caja": [
+        "n_cuenta": [
+            "n_cuenta",
+            "denominacion",
+            "cuil_cuit",
+            "n_lote",
+            "id_cliente",
             "caja",
-            "ano",
-            "expediente",
-            "localidad",
-            "estado",
         ],
     }
 
     MAPEO_COLUMNAS_DB = {
+        "N Cuenta": "n_cuenta",
+        "Denominacion": "denominacion",
+        "Cuil Cuit": "cuil_cuit",
+        "N Lote": "n_lote",
+        "Id Cliente": "id_cliente",
         "Caja": "caja",
-        "Ano": "ano",
-        "Expediente": "expediente",
-        "Localidad": "localidad",
-        "Estado": "estado",
 
     }
 
@@ -150,7 +151,7 @@ class Plantilla(QWidget):
 
         QTimer.singleShot(
             0,
-            self.ui.line_caja.setFocus
+            self.ui.line_n_cuenta.setFocus
         )
 
         ruta_db = os.path.join(_ruta_base(), f"{self.base_actual}.db")
@@ -161,22 +162,6 @@ class Plantilla(QWidget):
             aplicar_campos_habilitados(self, campos_habilitados)
         except Exception:
             pass
-        try:
-            aplicar_fondo_efecto_actual(self)
-            # Para listas que aceptan fondo, también aplicar al viewport
-            from PySide6.QtWidgets import QWidget as _FondoWidget
-            for lst in self.findChildren(_FondoWidget):
-                from PySide6.QtWidgets import QTreeView, QTableView, QListWidget
-                if isinstance(lst, (QTreeView, QTableView, QListWidget)):
-                    try:
-                        vp = lst.viewport() if hasattr(lst, 'viewport') else lst
-                        aplicar_fondo_efecto_actual(vp)
-                        # Hacer que el viewport sea transparente para ver el fondo
-                        vp.setStyleSheet("background: transparent;")
-                    except Exception:
-                        pass
-        except Exception:
-            pass
 
         self.ui.pushButton_guardar_carga_vinculaciones.clicked.connect(
             self.guardar_registro
@@ -185,7 +170,7 @@ class Plantilla(QWidget):
         self.modelo_sesion = QStandardItemModel(self)
         self.modelo_sesion.itemChanged.connect(self._item_editado)
         self.modelo_sesion.setHorizontalHeaderLabels([
-"Caja", "Ano", "Expediente", "Localidad", "Estado"
+"N Cuenta", "Denominacion", "Cuil Cuit", "N Lote", "Id Cliente", "Caja"
         ])
 
         self.ui.treeView_carga_vinculaciones.setModel(self.modelo_sesion)
@@ -197,11 +182,11 @@ class Plantilla(QWidget):
         self.ui.treeView_carga_vinculaciones.setItemDelegate(self._delegate_carga)
         self.ui.treeView_carga_vinculaciones.setUniformRowHeights(False)
 
-        self._init_autocompletado()
+        #self._init_autocompletado()
 
     def _configurar_navegacion_enter(self):
         campos_orden = [
-self.ui.line_caja, self.ui.line_ano, self.ui.line_expediente, self.ui.line_localidad, self.ui.line_estado
+self.ui.line_n_cuenta, self.ui.line_denominacion, self.ui.line_cuil_cuit, self.ui.line_n_lote, self.ui.line_id_cliente, self.ui.line_caja
         ]
         for i, campo in enumerate(campos_orden):
             if i < len(campos_orden) - 1:
@@ -210,7 +195,7 @@ self.ui.line_caja, self.ui.line_ano, self.ui.line_expediente, self.ui.line_local
 
     def guardar_registro(self):
         campos_vals = {}
-        for campo in ["caja", "ano", "expediente", "localidad", "estado"]:
+        for campo in ["n_cuenta", "denominacion", "cuil_cuit", "n_lote", "id_cliente", "caja"]:
             le = getattr(self.ui, f"line_{campo}", None)
             if es_campo_habilitado(self, campo):
                 val = le.text().strip() if le else ""
@@ -218,11 +203,12 @@ self.ui.line_caja, self.ui.line_ano, self.ui.line_expediente, self.ui.line_local
             else:
                 campos_vals[campo] = "-"
 
+        # Validar al menos un campo habilitado con valor real (no "-" ni vacío)
         if not any(v and v != "-" for k, v in campos_vals.items() if es_campo_habilitado(self, k)):
             QMessageBox.warning(
                 self,
                 "Sin datos",
-                "Complete al menos un campo para guardar.",
+                "Complete al menos un campo habilitado para guardar.",
             )
             return
 
@@ -231,17 +217,17 @@ self.ui.line_caja, self.ui.line_ano, self.ui.line_expediente, self.ui.line_local
 
             self.modelo_sesion.appendRow([
                 QStandardItem(str(campos_vals[c]))
-                for c in ["caja", "ano", "expediente", "localidad", "estado"]
+                for c in ["n_cuenta", "denominacion", "cuil_cuit", "n_lote", "id_cliente", "caja"]
             ])
 
-            for campo in ["caja", "ano", "expediente", "localidad", "estado"]:
+            for campo in ["n_cuenta", "denominacion", "cuil_cuit", "n_lote", "id_cliente", "caja"]:
                 if not es_campo_habilitado(self, campo):
                     continue
                 le = getattr(self.ui, f"line_{campo}", None)
                 if le:
                     le.clear()
 
-            first_le = getattr(self.ui, f"line_caja", None)
+            first_le = getattr(self.ui, f"line_n_cuenta", None)
             if first_le:
                 first_le.setFocus()
 
@@ -253,6 +239,7 @@ self.ui.line_caja, self.ui.line_ano, self.ui.line_expediente, self.ui.line_local
                 "Error al guardar",
                 str(e),
             )
+            
 
     def _toast(self, mensaje):
         toast = QLabel(mensaje, self)
@@ -288,9 +275,9 @@ self.ui.line_caja, self.ui.line_ano, self.ui.line_expediente, self.ui.line_local
         self.dao.actualizar(id_registro, nombre_db, item.text())
         self._actualizando = False
 
-    def _init_autocompletado(self):
+    """ def _init_autocompletado(self):
         self.autocomplete_campos = {
-            self.ui.line_caja: "caja",
+            self.ui.line_n_cuenta: "n_cuenta",
         }
 
         self._timer_autocomplete = QTimer(self)
@@ -319,7 +306,7 @@ self.ui.line_caja, self.ui.line_ano, self.ui.line_expediente, self.ui.line_local
             le.textChanged.connect(
                 lambda text, widget=le: self._iniciar_busqueda_autocomplete(text, widget)
             )
-            le.installEventFilter(self)
+            le.installEventFilter(self) """
 
     def _iniciar_busqueda_autocomplete(self, text, widget):
         self._texto_pendiente = text
@@ -382,12 +369,12 @@ self.ui.line_caja, self.ui.line_ano, self.ui.line_expediente, self.ui.line_local
             registros = self.dao.obtener_todos()
             self.modelo_sesion.clear()
             self.modelo_sesion.setHorizontalHeaderLabels([
-"Caja", "Ano", "Expediente", "Localidad", "Estado"
+"N Cuenta", "Denominacion", "Cuil Cuit", "N Lote", "Id Cliente", "Caja"
             ])
             for reg in registros:
                 self.modelo_sesion.appendRow([
                     QStandardItem(str(reg.get(c, "")))
-                    for c in ["caja", "ano", "expediente", "localidad", "estado"]
+                    for c in ["n_cuenta", "denominacion", "cuil_cuit", "n_lote", "id_cliente", "caja"]
                 ])
         except Exception:
             pass

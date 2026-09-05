@@ -3,8 +3,7 @@ import os
 
 # model/datcorr_dao_ips.py
 
-class DatcorrDAO:
-    
+class DatcorrDAO:    
 
     def __init__(self, ruta_db):
         self.ruta_db = ruta_db

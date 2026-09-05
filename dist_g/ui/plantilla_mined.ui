@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>Form_prueba</class>
- <widget class="QWidget" name="Form_prueba">
+ <class>Form_mined</class>
+ <widget class="QWidget" name="Form_mined">
   <property name="geometry">
    <rect>
     <x>0</x>
@@ -18,9 +18,9 @@
   </property>
   <layout class="QGridLayout" name="gridLayout">
     <item row="0" column="0">
-     <widget class="QLabel" name="label_caja">
+     <widget class="QLabel" name="label_denominacion">
       <property name="text">
-       <string>Caja</string>
+       <string>Denominacion</string>
       </property>
       <property name="font">
        <font>
@@ -34,9 +34,9 @@
      </widget>
     </item>
     <item row="1" column="0">
-     <widget class="QLabel" name="label_ano">
+     <widget class="QLabel" name="label_departamento">
       <property name="text">
-       <string>Ano</string>
+       <string>Departamento</string>
       </property>
       <property name="font">
        <font>
@@ -50,6 +50,22 @@
      </widget>
     </item>
     <item row="2" column="0">
+     <widget class="QLabel" name="label_rango">
+      <property name="text">
+       <string>Rango</string>
+      </property>
+      <property name="font">
+       <font>
+        <pointsize>10</pointsize>
+        <family>Segoe UI</family>
+       </font>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">color: #000012;</string>
+      </property>
+     </widget>
+    </item>
+    <item row="3" column="0">
      <widget class="QLabel" name="label_estado">
       <property name="text">
        <string>Estado</string>
@@ -65,8 +81,24 @@
       </property>
      </widget>
     </item>
+    <item row="4" column="0">
+     <widget class="QLabel" name="label_caja">
+      <property name="text">
+       <string>Caja</string>
+      </property>
+      <property name="font">
+       <font>
+        <pointsize>10</pointsize>
+        <family>Segoe UI</family>
+       </font>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">color: #000012;</string>
+      </property>
+     </widget>
+    </item>
     <item row="0" column="1">
-     <widget class="QLineEdit" name="line_caja">
+     <widget class="QLineEdit" name="line_denominacion">
       <property name="minimumSize">
        <size>
         <width>300</width>
@@ -85,7 +117,7 @@
      </widget>
     </item>
     <item row="1" column="1">
-     <widget class="QLineEdit" name="line_ano">
+     <widget class="QLineEdit" name="line_departamento">
       <property name="minimumSize">
        <size>
         <width>300</width>
@@ -104,6 +136,25 @@
      </widget>
     </item>
     <item row="2" column="1">
+     <widget class="QLineEdit" name="line_rango">
+      <property name="minimumSize">
+       <size>
+        <width>300</width>
+        <height>0</height>
+       </size>
+      </property>
+      <property name="font">
+       <font>
+        <pointsize>10</pointsize>
+        <family>Segoe UI</family>
+       </font>
+      </property>
+      <property name="readOnly">
+       <bool>false</bool>
+      </property>
+     </widget>
+    </item>
+    <item row="3" column="1">
      <widget class="QLineEdit" name="line_estado">
       <property name="minimumSize">
        <size>
@@ -122,8 +173,27 @@
       </property>
      </widget>
     </item>
-    <item row="3" column="0" colspan="2">
-     <widget class="QPushButton" name="pushButton_guardar_carga_prueba">
+    <item row="4" column="1">
+     <widget class="QLineEdit" name="line_caja">
+      <property name="minimumSize">
+       <size>
+        <width>300</width>
+        <height>0</height>
+       </size>
+      </property>
+      <property name="font">
+       <font>
+        <pointsize>10</pointsize>
+        <family>Segoe UI</family>
+       </font>
+      </property>
+      <property name="readOnly">
+       <bool>false</bool>
+      </property>
+     </widget>
+    </item>
+    <item row="5" column="0" colspan="2">
+     <widget class="QPushButton" name="pushButton_guardar_carga_mined">
       <property name="text">
        <string>Guardar</string>
       </property>
@@ -137,8 +207,8 @@
       </property>
      </widget>
     </item>
-    <item row="4" column="0" colspan="2">
-     <widget class="QTreeView" name="treeView_carga_prueba">
+    <item row="6" column="0" colspan="2">
+     <widget class="QTreeView" name="treeView_carga_mined">
       <property name="alternatingRowColors">
        <bool>true</bool>
       </property>

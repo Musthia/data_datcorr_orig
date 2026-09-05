@@ -9,7 +9,7 @@ import sqlite3
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel,
     QCheckBox, QPushButton, QScrollArea, QWidget,
-    QMessageBox
+    QMessageBox, QComboBox, QLineEdit
 )
 from PySide6.QtCore import Qt
 
@@ -203,6 +203,10 @@ class DialogoCamposHabilitados(QDialog):
         layout.addWidget(self.scroll)
 
         self.checks = {}  # db_col -> QCheckBox
+        self.combo_estado = None  # QComboBox para estado si existe
+        self.estado_existe = False
+        self.edit_caratula = None  # QLineEdit para caratula si existe
+        self.caratula_existe = False
 
         campos = _obtener_campos_plantilla(nombre_base)
         if not campos:
@@ -220,6 +224,69 @@ class DialogoCamposHabilitados(QDialog):
                     return 999
             campos_sorted = sorted(campos, key=sort_key)
             for db_col, display in campos_sorted:
+                if db_col.lower() == "caratula":
+                    self.caratula_existe = True
+                    # Carátula siempre habilitada, texto predefinido = nombre base en mayúsculas
+                    fila = QWidget()
+                    fila.setStyleSheet("background: transparent;")
+                    lay = QHBoxLayout(fila)
+                    lay.setContentsMargins(4, 2, 4, 2)
+                    lay.setSpacing(8)
+                    lbl = QLabel(f"{display}  ({db_col})  →")
+                    lbl.setStyleSheet("color: #2d2d2d; font-weight: bold; background: transparent;" if _es_claro() else "color: #f0f0f0; font-weight: bold; background: transparent;")
+                    lay.addWidget(lbl)
+                    edit = QLineEdit()
+                    edit.setText(self.nombre_base.upper())
+                    edit.setPlaceholderText(self.nombre_base.upper())
+                    edit.setMinimumWidth(140)
+                    edit.setCursor(Qt.CursorShape.IBeamCursor)
+                    try:
+                        # estilo acorde al tema
+                        if _es_claro():
+                            edit.setStyleSheet("QLineEdit { background-color: #ffffff; color: #2d2d2d; border: 1px solid #c0c0ba; padding: 4px; font-size: 12px; } QLineEdit:focus { border: 1px solid #2979b9; }")
+                        else:
+                            edit.setStyleSheet("QLineEdit { background-color: #1a1a1a; color: #f0f0f0; border: 1px solid #333333; padding: 4px; font-size: 12px; } QLineEdit:focus { border: 1px solid #3daee9; }")
+                    except Exception:
+                        pass
+                    lay.addWidget(edit)
+                    lay.addStretch(1)
+                    hint = QLabel("siempre habilitado")
+                    hint.setStyleSheet("color: #6a6a6a; font-size: 10px; font-style: italic; background: transparent;" if _es_claro() else "color: #888888; font-size: 10px; font-style: italic; background: transparent;")
+                    lay.addWidget(hint)
+                    self.layout_checks.addWidget(fila)
+                    self.edit_caratula = edit
+                    continue
+                if db_col.lower() == "estado":
+                    self.estado_existe = True
+                    # Estado siempre habilitado, con ComboBox DATCORR/VERIFICADO
+                    fila = QWidget()
+                    fila.setStyleSheet("background: transparent;")
+                    lay = QHBoxLayout(fila)
+                    lay.setContentsMargins(4, 2, 4, 2)
+                    lay.setSpacing(8)
+                    lbl = QLabel(f"{display}  ({db_col})  →")
+                    lbl.setStyleSheet("color: #2d2d2d; font-weight: bold; background: transparent;" if _es_claro() else "color: #f0f0f0; font-weight: bold; background: transparent;")
+                    lay.addWidget(lbl)
+                    combo = QComboBox()
+                    combo.addItems(["DATCORR", "VERIFICADO"])
+                    combo.setCurrentText("DATCORR")
+                    # estilo combobox según tema
+                    try:
+                        combo.setStyleSheet(style_combobox_light() if _es_claro() else style_combobox_dark())
+                    except Exception:
+                        pass
+                    combo.setCursor(Qt.CursorShape.PointingHandCursor)
+                    combo.setMinimumWidth(140)
+                    lay.addWidget(combo)
+                    lay.addStretch(1)
+                    # hint
+                    hint = QLabel("siempre habilitado")
+                    hint.setStyleSheet("color: #6a6a6a; font-size: 10px; font-style: italic; background: transparent;" if _es_claro() else "color: #888888; font-size: 10px; font-style: italic; background: transparent;")
+                    lay.addWidget(hint)
+                    self.layout_checks.addWidget(fila)
+                    self.combo_estado = combo
+                    # no se agrega a self.checks, siempre habilitado
+                    continue
                 # No permitir deshabilitar 'registro' si es automático, pero igual lo mostramos desmarcable con aviso
                 cb = QCheckBox(f"{display}  ({db_col})")
                 cb.setChecked(True)  # por defecto todos habilitados
@@ -262,6 +329,12 @@ class DialogoCamposHabilitados(QDialog):
 
     def accept(self):
         habilitados = {db_col for db_col, cb in self.checks.items() if cb.isChecked()}
+        # Estado siempre habilitado si existe (con valor del combobox)
+        if getattr(self, 'estado_existe', False):
+            habilitados.add("estado")
+        # Carátula siempre habilitada si existe (con texto predefinido base.upper())
+        if getattr(self, 'caratula_existe', False):
+            habilitados.add("caratula")
         if not habilitados:
             QMessageBox.warning(self, "Sin campos", "Debe habilitar al menos un campo.")
             return
@@ -271,3 +344,24 @@ class DialogoCamposHabilitados(QDialog):
     def get_campos_habilitados(self):
         """Retorna set de db_col habilitados o None si se canceló."""
         return self.campos_habilitados
+
+    def get_valor_estado(self):
+        """Retorna DATCORR o VERIFICADO si existe campo estado, si no None."""
+        if getattr(self, 'combo_estado', None) is not None:
+            try:
+                return self.combo_estado.currentText().strip()
+            except Exception:
+                return "DATCORR"
+        return None
+
+    def get_valor_caratula(self):
+        """Retorna texto predefinido para carátula (BASE.upper()) si existe, si no None."""
+        if getattr(self, 'caratula_existe', False):
+            try:
+                if getattr(self, 'edit_caratula', None) is not None:
+                    txt = self.edit_caratula.text().strip()
+                    return txt if txt else self.nombre_base.upper()
+                return self.nombre_base.upper()
+            except Exception:
+                return self.nombre_base.upper()
+        return None

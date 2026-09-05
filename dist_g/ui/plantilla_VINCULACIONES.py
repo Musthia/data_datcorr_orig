@@ -1,4 +1,4 @@
-# ui/plantilla_pruebita.py
+# ui/plantilla_vinculaciones.py
 
 import os
 import sys
@@ -28,7 +28,32 @@ from PySide6.QtGui import (
 
 from PySide6.QtUiTools import QUiLoader
 
-from model.datcorr_dao_pruebita import DatcorrDAO
+try:
+    from model.datcorr_dao_vinculaciones import DatcorrDAO
+except ImportError:
+    import importlib.util
+    _dao_candidates = []
+    if getattr(sys, 'frozen', False):
+        _exe_dir = os.path.dirname(sys.executable)
+        _dao_candidates.append(os.path.join(_exe_dir, "model", "datcorr_dao_vinculaciones.py"))
+        _meipass = getattr(sys, '_MEIPASS', None)
+        if _meipass:
+            _dao_candidates.append(os.path.join(_meipass, "model", "datcorr_dao_vinculaciones.py"))
+    _dao_candidates.append(os.path.join(os.path.dirname(__file__), "..", "model", "datcorr_dao_vinculaciones.py"))
+    _dao_candidates.append(os.path.join(os.path.abspath("."), "model", "datcorr_dao_vinculaciones.py"))
+    _DaoMod = None
+    for _p in _dao_candidates:
+        if os.path.isfile(_p):
+            _spec = importlib.util.spec_from_file_location("model.datcorr_dao_vinculaciones", _p)
+            _mod = importlib.util.module_from_spec(_spec)
+            _spec.loader.exec_module(_mod)
+            _DaoMod = _mod
+            break
+    if _DaoMod is not None:
+        DatcorrDAO = _DaoMod.DatcorrDAO
+    else:
+        raise
+
 from utils import obtener_ruta_bases
 
 from ui.styles import (
@@ -39,7 +64,6 @@ from ui.styles import (
 
 from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado
 from controller.delegates_carga import EditorAlturaCompletaDelegate
-from ui.fondo_manager import aplicar_fondo_efecto_actual
 
 try:
     import ui.labels_png_rc
@@ -51,26 +75,26 @@ def _ruta_ui():
     """Resuelve la ruta del .ui según entorno (desarrollo o producción)."""
     candidatos = []
     try:
-        candidatos.append(os.path.join(os.path.dirname(__file__), "plantilla_pruebita.ui"))
+        candidatos.append(os.path.join(os.path.dirname(__file__), "plantilla_vinculaciones.ui"))
     except Exception:
         pass
     if getattr(sys, 'frozen', False):
         exe_dir = os.path.dirname(sys.executable)
-        candidatos.append(os.path.join(exe_dir, "ui", "plantilla_pruebita.ui"))
-        candidatos.append(os.path.join(exe_dir, "plantilla_pruebita.ui"))
+        candidatos.append(os.path.join(exe_dir, "ui", "plantilla_vinculaciones.ui"))
+        candidatos.append(os.path.join(exe_dir, "plantilla_vinculaciones.ui"))
         meipass = getattr(sys, '_MEIPASS', None)
         if meipass:
-            candidatos.append(os.path.join(meipass, "ui", "plantilla_pruebita.ui"))
+            candidatos.append(os.path.join(meipass, "ui", "plantilla_vinculaciones.ui"))
     else:
         try:
             base_proj = os.path.abspath(".")
-            candidatos.append(os.path.join(base_proj, "ui", "plantilla_pruebita.ui"))
+            candidatos.append(os.path.join(base_proj, "ui", "plantilla_vinculaciones.ui"))
         except Exception:
             pass
     for p in candidatos:
         if os.path.isfile(p):
             return p
-    return candidatos[0] if candidatos else os.path.join(os.path.dirname(__file__), "plantilla_pruebita.ui")
+    return candidatos[0] if candidatos else os.path.join(os.path.dirname(__file__), "plantilla_vinculaciones.ui")
 
 
 def _ruta_base():
@@ -80,16 +104,22 @@ def _ruta_base():
 
 class Plantilla(QWidget):
     CAMPOS_CARGA_POR_ORIGEN = {
-        "rango": [
-            "rango",
-            "expediente",
+        "n_cuenta": [
+            "n_cuenta",
+            "denominacion",
+            "cuil_cuit",
+            "n_lote",
+            "id_cliente",
             "caja",
         ],
     }
 
     MAPEO_COLUMNAS_DB = {
-        "Rango": "rango",
-        "Expediente": "expediente",
+        "N Cuenta": "n_cuenta",
+        "Denominacion": "denominacion",
+        "Cuil Cuit": "cuil_cuit",
+        "N Lote": "n_lote",
+        "Id Cliente": "id_cliente",
         "Caja": "caja",
 
     }
@@ -121,7 +151,7 @@ class Plantilla(QWidget):
 
         QTimer.singleShot(
             0,
-            self.ui.line_rango.setFocus
+            self.ui.line_n_cuenta.setFocus
         )
 
         ruta_db = os.path.join(_ruta_base(), f"{self.base_actual}.db")
@@ -132,47 +162,31 @@ class Plantilla(QWidget):
             aplicar_campos_habilitados(self, campos_habilitados)
         except Exception:
             pass
-        try:
-            aplicar_fondo_efecto_actual(self)
-            # Para listas que aceptan fondo, también aplicar al viewport
-            from PySide6.QtWidgets import QWidget as _FondoWidget
-            for lst in self.findChildren(_FondoWidget):
-                from PySide6.QtWidgets import QTreeView, QTableView, QListWidget
-                if isinstance(lst, (QTreeView, QTableView, QListWidget)):
-                    try:
-                        vp = lst.viewport() if hasattr(lst, 'viewport') else lst
-                        aplicar_fondo_efecto_actual(vp)
-                        # Hacer que el viewport sea transparente para ver el fondo
-                        vp.setStyleSheet("background: transparent;")
-                    except Exception:
-                        pass
-        except Exception:
-            pass
 
-        self.ui.pushButton_guardar_carga_pruebita.clicked.connect(
+        self.ui.pushButton_guardar_carga_vinculaciones.clicked.connect(
             self.guardar_registro
         )
 
         self.modelo_sesion = QStandardItemModel(self)
         self.modelo_sesion.itemChanged.connect(self._item_editado)
         self.modelo_sesion.setHorizontalHeaderLabels([
-"Rango", "Expediente", "Caja"
+"N Cuenta", "Denominacion", "Cuil Cuit", "N Lote", "Id Cliente", "Caja"
         ])
 
-        self.ui.treeView_carga_pruebita.setModel(self.modelo_sesion)
-        self.ui.treeView_carga_pruebita.setRootIsDecorated(False)
-        self.ui.treeView_carga_pruebita.setAlternatingRowColors(True)
-        self.ui.treeView_carga_pruebita.setFocusPolicy(Qt.StrongFocus)
+        self.ui.treeView_carga_vinculaciones.setModel(self.modelo_sesion)
+        self.ui.treeView_carga_vinculaciones.setRootIsDecorated(False)
+        self.ui.treeView_carga_vinculaciones.setAlternatingRowColors(True)
+        self.ui.treeView_carga_vinculaciones.setFocusPolicy(Qt.StrongFocus)
         # Delegate para edición con altura completa (evita texto recortado en doble-click)
-        self._delegate_carga = EditorAlturaCompletaDelegate(self.ui.treeView_carga_pruebita)
-        self.ui.treeView_carga_pruebita.setItemDelegate(self._delegate_carga)
-        self.ui.treeView_carga_pruebita.setUniformRowHeights(False)
+        self._delegate_carga = EditorAlturaCompletaDelegate(self.ui.treeView_carga_vinculaciones)
+        self.ui.treeView_carga_vinculaciones.setItemDelegate(self._delegate_carga)
+        self.ui.treeView_carga_vinculaciones.setUniformRowHeights(False)
 
-        self._init_autocompletado()
+        #self._init_autocompletado()
 
     def _configurar_navegacion_enter(self):
         campos_orden = [
-self.ui.line_rango, self.ui.line_expediente, self.ui.line_caja
+self.ui.line_n_cuenta, self.ui.line_denominacion, self.ui.line_cuil_cuit, self.ui.line_n_lote, self.ui.line_id_cliente, self.ui.line_caja
         ]
         for i, campo in enumerate(campos_orden):
             if i < len(campos_orden) - 1:
@@ -181,7 +195,7 @@ self.ui.line_rango, self.ui.line_expediente, self.ui.line_caja
 
     def guardar_registro(self):
         campos_vals = {}
-        for campo in ["rango", "expediente", "caja"]:
+        for campo in ["n_cuenta", "denominacion", "cuil_cuit", "n_lote", "id_cliente", "caja"]:
             le = getattr(self.ui, f"line_{campo}", None)
             if es_campo_habilitado(self, campo):
                 val = le.text().strip() if le else ""
@@ -189,11 +203,12 @@ self.ui.line_rango, self.ui.line_expediente, self.ui.line_caja
             else:
                 campos_vals[campo] = "-"
 
+        # Validar al menos un campo habilitado con valor real (no "-" ni vacío)
         if not any(v and v != "-" for k, v in campos_vals.items() if es_campo_habilitado(self, k)):
             QMessageBox.warning(
                 self,
                 "Sin datos",
-                "Complete al menos un campo para guardar.",
+                "Complete al menos un campo habilitado para guardar.",
             )
             return
 
@@ -202,17 +217,17 @@ self.ui.line_rango, self.ui.line_expediente, self.ui.line_caja
 
             self.modelo_sesion.appendRow([
                 QStandardItem(str(campos_vals[c]))
-                for c in ["rango", "expediente", "caja"]
+                for c in ["n_cuenta", "denominacion", "cuil_cuit", "n_lote", "id_cliente", "caja"]
             ])
 
-            for campo in ["rango", "expediente", "caja"]:
+            for campo in ["n_cuenta", "denominacion", "cuil_cuit", "n_lote", "id_cliente", "caja"]:
                 if not es_campo_habilitado(self, campo):
                     continue
                 le = getattr(self.ui, f"line_{campo}", None)
                 if le:
                     le.clear()
 
-            first_le = getattr(self.ui, f"line_rango", None)
+            first_le = getattr(self.ui, f"line_n_cuenta", None)
             if first_le:
                 first_le.setFocus()
 
@@ -224,6 +239,7 @@ self.ui.line_rango, self.ui.line_expediente, self.ui.line_caja
                 "Error al guardar",
                 str(e),
             )
+            
 
     def _toast(self, mensaje):
         toast = QLabel(mensaje, self)
@@ -259,9 +275,9 @@ self.ui.line_rango, self.ui.line_expediente, self.ui.line_caja
         self.dao.actualizar(id_registro, nombre_db, item.text())
         self._actualizando = False
 
-    def _init_autocompletado(self):
+    """ def _init_autocompletado(self):
         self.autocomplete_campos = {
-            self.ui.line_rango: "rango",
+            self.ui.line_n_cuenta: "n_cuenta",
         }
 
         self._timer_autocomplete = QTimer(self)
@@ -290,7 +306,7 @@ self.ui.line_rango, self.ui.line_expediente, self.ui.line_caja
             le.textChanged.connect(
                 lambda text, widget=le: self._iniciar_busqueda_autocomplete(text, widget)
             )
-            le.installEventFilter(self)
+            le.installEventFilter(self) """
 
     def _iniciar_busqueda_autocomplete(self, text, widget):
         self._texto_pendiente = text
@@ -353,12 +369,12 @@ self.ui.line_rango, self.ui.line_expediente, self.ui.line_caja
             registros = self.dao.obtener_todos()
             self.modelo_sesion.clear()
             self.modelo_sesion.setHorizontalHeaderLabels([
-"Rango", "Expediente", "Caja"
+"N Cuenta", "Denominacion", "Cuil Cuit", "N Lote", "Id Cliente", "Caja"
             ])
             for reg in registros:
                 self.modelo_sesion.appendRow([
                     QStandardItem(str(reg.get(c, "")))
-                    for c in ["rango", "expediente", "caja"]
+                    for c in ["n_cuenta", "denominacion", "cuil_cuit", "n_lote", "id_cliente", "caja"]
                 ])
         except Exception:
             pass

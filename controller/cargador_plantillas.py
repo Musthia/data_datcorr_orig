@@ -215,11 +215,156 @@ def cargar_plantilla(nombre_base, tabwidget, parent=None):
         QMessageBox.critical(parent, "Error", f"No se pudo instanciar la plantilla {nombre_base}")
         return
 
+    # Estado: aplicar valor por defecto del combobox (DATCORR/VERIFICADO) siempre habilitado y editable
+    try:
+        valor_estado = None
+        if hasattr(dialogo_campos, 'get_valor_estado'):
+            valor_estado = dialogo_campos.get_valor_estado()
+        elif hasattr(dialogo_campos, 'combo_estado') and dialogo_campos.combo_estado is not None:
+            try:
+                valor_estado = dialogo_campos.combo_estado.currentText()
+            except Exception:
+                valor_estado = None
+        if valor_estado:
+            # buscar line_estado (con o sin sufijo _listado_nuevo) y fijar texto sin deshabilitar
+            from PySide6.QtWidgets import QLineEdit
+            encontrado = False
+            for le in widget.findChildren(QLineEdit):
+                if 'estado' in le.objectName().lower():
+                    le.setEnabled(True)
+                    le.setReadOnly(False)
+                    le.setText(valor_estado)
+                    # limpiar estilo deshabilitado si lo tuviera
+                    try:
+                        le.setStyleSheet("")
+                    except Exception:
+                        pass
+                    encontrado = True
+                    break
+            if not encontrado and hasattr(widget, 'ui'):
+                for cand in ["line_estado", "line_estado_listado_nuevo", "line_estado_ips"]:
+                    if hasattr(widget.ui, cand):
+                        try:
+                            w = getattr(widget.ui, cand)
+                            if w is not None:
+                                w.setEnabled(True)
+                                w.setReadOnly(False)
+                                w.setText(valor_estado)
+                                w.setStyleSheet("")
+                                break
+                        except Exception:
+                            pass
+            # asegurar que campos_habilitados incluya estado (ya lo hace el diálogo)
+            try:
+                if hasattr(widget, 'campos_habilitados') and widget.campos_habilitados is not None:
+                    widget.campos_habilitados.add("estado")
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+    # Carátula: aplicar texto predefinido BASE.upper() siempre habilitada y editable
+    try:
+        valor_caratula = None
+        if hasattr(dialogo_campos, 'get_valor_caratula'):
+            valor_caratula = dialogo_campos.get_valor_caratula()
+        elif hasattr(dialogo_campos, 'edit_caratula') and dialogo_campos.edit_caratula is not None:
+            try:
+                valor_caratula = dialogo_campos.edit_caratula.text()
+            except Exception:
+                valor_caratula = None
+        if not valor_caratula and getattr(dialogo_campos, 'caratula_existe', False):
+            valor_caratula = dialogo_campos.nombre_base.upper() if hasattr(dialogo_campos, 'nombre_base') else nombre_base.upper()
+        if valor_caratula:
+            from PySide6.QtWidgets import QLineEdit
+            encontrado = False
+            for le in widget.findChildren(QLineEdit):
+                if 'caratula' in le.objectName().lower():
+                    le.setEnabled(True)
+                    le.setReadOnly(False)
+                    le.setText(valor_caratula)
+                    try:
+                        le.setStyleSheet("")
+                    except Exception:
+                        pass
+                    encontrado = True
+                    break
+            if not encontrado and hasattr(widget, 'ui'):
+                for cand in ["line_caratula", "line_caratula_listado_nuevo"]:
+                    if hasattr(widget.ui, cand):
+                        try:
+                            w = getattr(widget.ui, cand)
+                            if w is not None:
+                                w.setEnabled(True)
+                                w.setReadOnly(False)
+                                w.setText(valor_caratula)
+                                w.setStyleSheet("")
+                                break
+                        except Exception:
+                            pass
+            try:
+                if hasattr(widget, 'campos_habilitados') and widget.campos_habilitados is not None:
+                    widget.campos_habilitados.add("caratula")
+            except Exception:
+                pass
+    except Exception:
+        pass
+
     # Aplicar tema actual (sobrescribe estilos inline claros del .ui)
     if _obtener_tema() == "light":
         aplicar_tema_light(widget)
     else:
         aplicar_tema_dark(widget)
+
+    # Re-aplicar alto contraste para deshabilitados DESPUÉS del tema
+    # (aplicar_tema_* hace for hijo in findChildren: hijo.setStyleSheet(TEMA) y borra el estilo ID #objectName:disabled)
+    try:
+        from controller.helpers_campos import aplicar_campos_habilitados as _reaplicar_disabled
+        _reaplicar_disabled(widget, campos_habilitados)
+    except Exception:
+        pass
+    # Re-inyectar estado/caratula con valores por defecto (el tema pudo limpiar texto/estilo)
+    try:
+        # estado
+        valor_estado = None
+        if hasattr(dialogo_campos, 'get_valor_estado'):
+            valor_estado = dialogo_campos.get_valor_estado()
+        if valor_estado:
+            from PySide6.QtWidgets import QLineEdit as _QLE2
+            for le in widget.findChildren(_QLE2):
+                if 'estado' in le.objectName().lower():
+                    le.setEnabled(True)
+                    le.setReadOnly(False)
+                    le.setText(valor_estado)
+                    try:
+                        # limpiar posible estilo deshabilitado heredado y forzar repolish
+                        # no tocar stylesheet del tema, solo asegurar enabled
+                        le.style().unpolish(le)
+                        le.style().polish(le)
+                    except Exception:
+                        pass
+                    break
+        # caratula
+        valor_caratula = None
+        if hasattr(dialogo_campos, 'get_valor_caratula'):
+            valor_caratula = dialogo_campos.get_valor_caratula()
+        if not valor_caratula and getattr(dialogo_campos, 'caratula_existe', False):
+            valor_caratula = dialogo_campos.nombre_base.upper() if hasattr(dialogo_campos, 'nombre_base') else nombre_base.upper()
+        if valor_caratula:
+            from PySide6.QtWidgets import QLineEdit as _QLE3
+            for le in widget.findChildren(_QLE3):
+                if 'caratula' in le.objectName().lower():
+                    le.setEnabled(True)
+                    le.setReadOnly(False)
+                    le.setText(valor_caratula)
+                    try:
+                        le.style().unpolish(le)
+                        le.style().polish(le)
+                    except Exception:
+                        pass
+                    break
+    except Exception:
+        pass
 
     widget.setProperty("base_nombre", nombre_base)
 

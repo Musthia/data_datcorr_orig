@@ -94,7 +94,7 @@ class DialogoCrearPlantilla(QDialog):
         layout.addWidget(lbl_nombre)
 
         self.input_nombre = QLineEdit()
-        self.input_nombre.setPlaceholderText("Ejemplo: MIPROPIA (sin espacios ni ñ)")
+        self.input_nombre.setPlaceholderText("Ejemplo: MIPROPIA (sin espacios, se admite ñ)")
         self.input_nombre.setStyleSheet(_input_style())
         layout.addWidget(self.input_nombre)
 
@@ -172,15 +172,20 @@ class DialogoCrearPlantilla(QDialog):
         if not texto:
             return
 
-        # Validar nombre de campo
-        texto_limpio = texto.lower().replace(" ", "_").replace("ñ", "n")
+        # Validar nombre de campo - se preserva ñ y letras acentuadas (SQLite citado con "campo")
+        texto_limpio = texto.lower().replace(" ", "_")
+        # Normaliza: quita espacios extra pero mantiene ñ/acentos
+        texto_limpio = "_".join(filter(None, texto_limpio.split("_")))
+        if not texto_limpio:
+            QMessageBox.warning(self, "Nombre inválido", "El campo no puede quedar vacío.")
+            return
         for caract in texto_limpio:
             if not caract.isalnum() and caract != "_":
                 QMessageBox.warning(
                     self,
                     "Nombre inválido",
                     f"El campo '{texto}' contiene caracteres no permitidos.\n"
-                    "Solo se permiten letras, números y guiones bajos."
+                    "Solo se permiten letras (incluida ñ), números y guiones bajos."
                 )
                 return
 
@@ -217,15 +222,19 @@ class DialogoCrearPlantilla(QDialog):
             )
             return
 
-        # Limpiar nombre
-        nombre_limpio = nombre.lower().replace(" ", "_").replace("ñ", "n")
+        # Limpiar nombre - se preserva ñ (archivo y DB se crean con comillas/utf-8)
+        nombre_limpio = nombre.lower().replace(" ", "_")
+        nombre_limpio = "_".join(filter(None, nombre_limpio.split("_")))
+        if not nombre_limpio:
+            QMessageBox.warning(self, "Nombre inválido", "El nombre no puede quedar vacío.")
+            return
         for caract in nombre_limpio:
             if not caract.isalnum() and caract != "_":
                 QMessageBox.warning(
                     self,
                     "Nombre inválido",
                     f"El nombre '{nombre}' contiene caracteres no permitidos.\n"
-                    "Solo se permiten letras, números y guiones bajos."
+                    "Solo se permiten letras (incluida ñ), números y guiones bajos."
                 )
                 return
 
