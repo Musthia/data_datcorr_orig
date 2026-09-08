@@ -44,16 +44,26 @@ def _ruta_base_archivos():
 
 
 def _verificar_password(parent, password_ingresado):
-    """Verifica contra maestro base/base y contra User_data.db"""
-    if password_ingresado == "base":  # maestro por defecto (usuario base, pass base)
-        # También aceptar si coincide con contrasena_maestra
-        # En base_datcorr.py es usuario_maestro="base", contrasena_maestra="base"
-        # Por lo que password "base" es válido
-        return True
-    # Intentar verificar en User_data.db
+    """Verifica contra hash de maestro en config y contra hashes en User_data.db"""
+    import bcrypt
+    from config.settings import MASTER_PASSWORD_HASH
+    
+    if not password_ingresado:
+        return False
+    
+    # Verificar contra hash de maestro desde config
+    try:
+        if MASTER_PASSWORD_HASH and bcrypt.checkpw(
+            password_ingresado.encode("utf-8"),
+            MASTER_PASSWORD_HASH.encode("utf-8")
+        ):
+            return True
+    except Exception:
+        pass
+    
+    # Verificar contra hashes de usuarios en la DB
     try:
         db_path = os.path.join("database", "User_data.db")
-        # En producción, buscar también junto al exe
         if not os.path.exists(db_path) and getattr(sys, 'frozen', False):
             exe_dir = os.path.dirname(sys.executable)
             alt = os.path.join(exe_dir, "database", "User_data.db")
@@ -62,11 +72,16 @@ def _verificar_password(parent, password_ingresado):
         if os.path.exists(db_path):
             conn = sqlite3.connect(db_path)
             cur = conn.cursor()
-            cur.execute("SELECT 1 FROM Usuarios_database WHERE contrasena = ?", (password_ingresado,))
-            row = cur.fetchone()
+            cur.execute("SELECT contrasena FROM Usuarios_database")
+            for row in cur.fetchall():
+                stored_hash = row[0]
+                if stored_hash and bcrypt.checkpw(
+                    password_ingresado.encode("utf-8"),
+                    stored_hash.encode("utf-8")
+                ):
+                    conn.close()
+                    return True
             conn.close()
-            if row:
-                return True
     except Exception:
         pass
     return False

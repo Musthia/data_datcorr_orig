@@ -103,6 +103,7 @@ class Ui_MainWindow(object):
 
         self.entry_usuario_contrasena = QLineEdit(self.widget)
         self.entry_usuario_contrasena.setObjectName(u"entry_usuario_contrasena")
+        self.entry_usuario_contrasena.setEchoMode(QLineEdit.EchoMode.Password)
 
         self.gridLayout.addWidget(self.entry_usuario_contrasena, 1, 4, 1, 1)
 

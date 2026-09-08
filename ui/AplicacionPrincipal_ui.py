@@ -19,6 +19,7 @@ from PySide6.QtGui import (QAction, QBrush, QColor, QConicalGradient,
 from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QGridLayout,
     QLabel, QLineEdit, QMainWindow, QPushButton,
     QSizePolicy, QTabWidget, QWidget)
+from utils import ruta_recurso
 
 class Ui_MainWindow(object):
     def setupUi(self, MainWindow):
@@ -51,7 +52,7 @@ class Ui_MainWindow(object):
         palette.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ToolTipText, brush)
         MainWindow.setPalette(palette)
         icon = QIcon()
-        icon.addFile(u"../../Users/archivodatcorrsa/.designer/img/Escudo.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        icon.addFile(ruta_recurso("img/Escudo.ico"), QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         MainWindow.setWindowIcon(icon)
         MainWindow.setWindowOpacity(99.000000000000000)
         MainWindow.setStyleSheet(u"\n"
@@ -59,7 +60,7 @@ class Ui_MainWindow(object):
         self.menu_ayuda = QAction(MainWindow)
         self.menu_ayuda.setObjectName(u"menu_ayuda")
         icon1 = QIcon()
-        icon1.addFile(u"../../Users/archivodatcorrsa/visor_viernes/img/whastapp.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        icon1.addFile(ruta_recurso("img/whastapp.png"), QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         self.menu_ayuda.setIcon(icon1)
         self.actionManejo_de_Usuarios = QAction(MainWindow)
         self.actionManejo_de_Usuarios.setObjectName(u"actionManejo_de_Usuarios")

@@ -25,6 +25,16 @@ pyvenv.cfg
 *.env
 config_local.py
 secret.py
+config/settings_local.py
+config/secrets.py
+*.key
+*.pem
+
+# =========================
+# COPIAS / BACKUPS (stale copies)
+# =========================
+base_datcorr copy.py
+ventana_principal copy*.py
 
 # =========================
 # 🧠 IDEs / Editores

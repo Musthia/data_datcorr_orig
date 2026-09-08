@@ -23,8 +23,8 @@ from controller.gestionador_backups import (
 )
 from utils import obtener_ruta_bases
 
-# Código de superusuario requerido para autorizar la restauración
-CODIGO_SUPERUSUARIO = "base"
+import bcrypt
+from config.settings import SUPERUSER_CODE_HASH
 
 
 def bases_en_respaldo(ruta_respaldo):
@@ -55,8 +55,19 @@ def ruta_ultimo_respaldo():
 def validar_codigo_superusuario(codigo):
     """
     Devuelve True si el código ingresado coincide con el superusuario.
+    Verifica contra hash bcrypt desde configuración.
     """
-    return codigo.strip() == CODIGO_SUPERUSUARIO
+    if not codigo or not codigo.strip():
+        return False
+    try:
+        if SUPERUSER_CODE_HASH:
+            return bcrypt.checkpw(
+                codigo.strip().encode("utf-8"),
+                SUPERUSER_CODE_HASH.encode("utf-8")
+            )
+    except Exception:
+        pass
+    return False
 
 
 def restaurar_bases(ruta_respaldo, bases_a_restaurar=None):
