@@ -6,46 +6,30 @@ class DatcorrDAO:
     def __init__(self, ruta_db):
         self.ruta_db = ruta_db
 
-    def insertar(self, 
-                 n_cuenta, 
-                 denominacion, 
-                 cuil_cuit, 
-                 n_lote, 
-                 id_cliente, 
-                 caja):
+    def insertar(self, caja, estado, n_cuenta, denominaciones, cuil_cuit, n_lote, id_cliente):
         conn = sqlite3.connect(self.ruta_db)
         cursor = conn.cursor()
 
         cursor.execute("""
             INSERT INTO Datcorr_database (
-                n_cuenta, 
-                denominacion, 
-                cuil_cuit, 
-                n_lote, 
-                id_cliente, 
-                caja, 
-                registro
+                "caja", "estado", "n_cuenta", "denominaciones", "cuil_cuit", "n_lote", "id_cliente", "registro"
             )
-            VALUES (?, ?, ?, ?, ?, ?, datetime('now','localtime'))
+            VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now','localtime'))
         """, (
-            n_cuenta,             
-            denominacion,             
-            cuil_cuit,             
-            n_lote,             
-            id_cliente,             
-            caja
-        ))     
+            caja,             estado,             n_cuenta,             denominaciones,             cuil_cuit,             n_lote,             id_cliente
+        ))
 
         conn.commit()
         id_insertado = cursor.lastrowid
-        return id_insertado
         conn.close()
+        return id_insertado
 
     def actualizar(self, id_registro, columna, valor):
         conn = sqlite3.connect(self.ruta_db)
         cursor = conn.cursor()
+        # columna entre comillas para soportar ñ/acentos
         cursor.execute(
-            f"UPDATE Datcorr_database SET {columna} = ? WHERE id_Datcorr_database = ?",
+            f'UPDATE Datcorr_database SET "{columna}" = ? WHERE "id_Datcorr_database" = ?',
             (valor, id_registro)
         )
         conn.commit()
