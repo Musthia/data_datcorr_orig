@@ -6,6 +6,7 @@ Los campos deshabilitados se guardarán automáticamente como "-".
 
 import os
 import sqlite3
+from database.conexion import get_conn
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel,
     QCheckBox, QPushButton, QScrollArea, QWidget,
@@ -76,11 +77,10 @@ def _obtener_columnas_db(nombre_base):
     if not os.path.exists(ruta_db):
         return []
     try:
-        conn = sqlite3.connect(ruta_db)
-        cur = conn.cursor()
-        cur.execute("PRAGMA table_info(Datcorr_database)")
-        cols = [row[1] for row in cur.fetchall()]
-        conn.close()
+        with get_conn(ruta_db) as conn:
+            cur = conn.cursor()
+            cur.execute("PRAGMA table_info(Datcorr_database)")
+            cols = [row[1] for row in cur.fetchall()]
         # Filtrar PK y registro automático si se desea mostrar, pero incluir todo excepto id
         excluir = {"id_Datcorr_database", "id_datcorr_database", "id"}
         return [c for c in cols if c not in excluir]

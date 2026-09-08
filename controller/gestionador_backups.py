@@ -27,6 +27,7 @@ import json
 import shutil
 import logging
 import sqlite3
+from database.conexion import get_conn, get_conn_raw
 from datetime import datetime, timedelta
 
 from PySide6.QtCore import QObject, QTimer, Signal
@@ -365,9 +366,9 @@ class GestorBackups(QObject):
         Si la base no puede abrirse como SQLite, copia el archivo tal cual.
         """
         try:
-            src = sqlite3.connect(origen)
+            src = get_conn_raw(origen)
             try:
-                dst = sqlite3.connect(destino)
+                dst = get_conn_raw(destino)
                 try:
                     with dst:
                         src.backup(dst)

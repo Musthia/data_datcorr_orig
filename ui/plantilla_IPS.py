@@ -5,6 +5,7 @@
 # =========================
 import os
 import sqlite3
+from database.conexion import get_conn
 
 # =========================
 # PySide6 - Widgets
@@ -283,24 +284,21 @@ class Plantilla(QWidget):
         columna = self.autocomplete_campos[lineedit]
 
         try:
-            conn = sqlite3.connect(
-                os.path.join(obtener_ruta_bases(), f"{self.base_actual}.db")
-            )
-            cursor = conn.cursor()
-            print("BASE:", self.base_actual)
-            print("COLUMNA:", columna)
-            print("TEXTO:", texto)
+            with get_conn(os.path.join(obtener_ruta_bases(), f"{self.base_actual}.db")) as conn:
+                cursor = conn.cursor()
+                print("BASE:", self.base_actual)
+                print("COLUMNA:", columna)
+                print("TEXTO:", texto)
 
 
-            cursor.execute(f"""
-                SELECT id_Datcorr_database, {columna}
-                FROM Datcorr_database
-                WHERE {columna} LIKE ?
-                LIMIT 30
-            """, (f"%{texto}%",))
+                cursor.execute(f"""
+                    SELECT id_Datcorr_database, {columna}
+                    FROM Datcorr_database
+                    WHERE {columna} LIKE ?
+                    LIMIT 30
+                """, (f"%{texto}%",))
 
-            resultados = cursor.fetchall()
-            conn.close()
+                resultados = cursor.fetchall()
 
         except Exception:
             self.lista_autocomplete.hide()
@@ -346,29 +344,26 @@ class Plantilla(QWidget):
         campos_a_cargar = self.CAMPOS_CARGA_POR_ORIGEN[columna_origen]
 
         try:
-            conn = sqlite3.connect(
-                os.path.join(obtener_ruta_bases(), f"{self.base_actual}.db")
-            )
-            cursor = conn.cursor()
+            with get_conn(os.path.join(obtener_ruta_bases(), f"{self.base_actual}.db")) as conn:
+                cursor = conn.cursor()
 
-            cursor.execute("""
-                SELECT denominacion,
-                            expediente, 
-                           documento,
-                           caratula,
-                           estado, 
-                           caja,
-                           n_lote,                      
-                           ingreso, 
-                           egreso,
-                           ultimo_movimiento                       
+                cursor.execute("""
+                    SELECT denominacion,
+                                expediente, 
+                               documento,
+                               caratula,
+                               estado, 
+                               caja,
+                               n_lote,                      
+                               ingreso, 
+                               egreso,
+                               ultimo_movimiento                       
                            
-                FROM Datcorr_database
-                WHERE id_Datcorr_database = ?
-            """, (id_registro,))
+                    FROM Datcorr_database
+                    WHERE id_Datcorr_database = ?
+                """, (id_registro,))
 
-            fila = cursor.fetchone()
-            conn.close()
+                fila = cursor.fetchone()
 
             if not fila:
                 return

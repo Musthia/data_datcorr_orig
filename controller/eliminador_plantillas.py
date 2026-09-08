@@ -8,6 +8,7 @@ import os
 import sys
 import shutil
 import sqlite3
+from database.conexion import get_conn, get_conn_raw
 import glob
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel,
@@ -70,7 +71,7 @@ def _verificar_password(parent, password_ingresado):
             if os.path.exists(alt):
                 db_path = alt
         if os.path.exists(db_path):
-            conn = sqlite3.connect(db_path)
+            conn = get_conn_raw(db_path)
             cur = conn.cursor()
             cur.execute("SELECT contrasena FROM Usuarios_database")
             for row in cur.fetchall():
