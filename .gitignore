@@ -29,6 +29,8 @@ config/settings_local.py
 config/secrets.py
 *.key
 *.pem
+*.kilo
+
 
 # =========================
 # COPIAS / BACKUPS (stale copies)
