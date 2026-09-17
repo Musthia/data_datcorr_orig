@@ -6,6 +6,7 @@ Los campos deshabilitados se guardan automáticamente como "-".
 
 from PySide6.QtWidgets import QLineEdit
 import unicodedata
+from database.conexion import get_conn
 
 def _sanitize_widget_col(col):
     """Convierte db_col con ñ/acentos a nombre de widget ASCII: año -> ano"""
@@ -210,19 +211,17 @@ def _todos_columnas_posibles(plantilla):
     # También desde DAO si existe
     if hasattr(plantilla, 'dao') and hasattr(plantilla.dao, 'ruta_db'):
         try:
-            import os, sqlite3
-            from utils import obtener_ruta_bases
-            # Intentar obtener columnas de la DB
+            import os
+            # Intentar obtener columnas de la DB con WAL
             ruta = plantilla.dao.ruta_db
             if os.path.exists(ruta):
-                conn = sqlite3.connect(ruta)
-                cur = conn.cursor()
-                cur.execute("PRAGMA table_info(Datcorr_database)")
-                for row in cur.fetchall():
-                    col = row[1]
-                    if col not in ("id_Datcorr_database", "id_datcorr_database", "id"):
-                        cols.add(col)
-                conn.close()
+                with get_conn(ruta) as conn:
+                    cur = conn.cursor()
+                    cur.execute("PRAGMA table_info(Datcorr_database)")
+                    for row in cur.fetchall():
+                        col = row[1]
+                        if col not in ("id_Datcorr_database", "id_datcorr_database", "id"):
+                            cols.add(col)
         except Exception:
             pass
     return cols

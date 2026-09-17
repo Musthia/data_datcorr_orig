@@ -9,6 +9,7 @@ automáticamente por cargador_plantillas.py y dialogo_campos_habilitados.py.
 import os
 import sys
 import sqlite3
+from database.conexion import get_conn
 import unicodedata
 
 from utils import obtener_ruta_bases
@@ -526,51 +527,47 @@ class DatcorrDAO:
         self.ruta_db = ruta_db
 
     def insertar(self, {params}):
-        conn = sqlite3.connect(self.ruta_db)
-        cursor = conn.cursor()
+        with get_conn(self.ruta_db) as conn:
+            cursor = conn.cursor()
 
-        cursor.execute("""
+            cursor.execute("""
             INSERT INTO Datcorr_database (
                 {columnas}
             )
             VALUES ({placeholders})
-        """, (
-{valores}
-        ))
+            """, (
+    {valores}
+            ))
 
-        conn.commit()
-        id_insertado = cursor.lastrowid
-        conn.close()
+            conn.commit()
+            id_insertado = cursor.lastrowid
         return id_insertado
 
     def actualizar(self, id_registro, columna, valor):
-        conn = sqlite3.connect(self.ruta_db)
-        cursor = conn.cursor()
-        # columna entre comillas para soportar ñ/acentos
-        cursor.execute(
+        with get_conn(self.ruta_db) as conn:
+            cursor = conn.cursor()
+            # columna entre comillas para soportar ñ/acentos
+            cursor.execute(
             f'UPDATE Datcorr_database SET "{{columna}}" = ? WHERE "id_Datcorr_database" = ?',
             (valor, id_registro)
-        )
-        conn.commit()
-        conn.close()
+            )
+            conn.commit()
 
     def eliminar(self, id_registro):
-        conn = sqlite3.connect(self.ruta_db)
-        cursor = conn.cursor()
-        cursor.execute(
+        with get_conn(self.ruta_db) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
             "DELETE FROM Datcorr_database WHERE id_datcorr_database = ?",
             (id_registro,)
-        )
-        conn.commit()
-        conn.close()
+            )
+            conn.commit()
 
     def obtener_todos(self):
-        conn = sqlite3.connect(self.ruta_db)
-        cursor = conn.cursor()
-        cursor.execute("SELECT * FROM Datcorr_database ORDER BY id_Datcorr_database")
-        columnas = [desc[0] for desc in cursor.description]
-        resultados = [dict(zip(columnas, row)) for row in cursor.fetchall()]
-        conn.close()
+        with get_conn(self.ruta_db) as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM Datcorr_database ORDER BY id_Datcorr_database")
+            columnas = [desc[0] for desc in cursor.description]
+            resultados = [dict(zip(columnas, row)) for row in cursor.fetchall()]
         return resultados
 '''
     return dao
@@ -595,10 +592,9 @@ def _crear_db(nombre, campos):
     schema = ", ".join(columnas_sql)
     sql = f"CREATE TABLE IF NOT EXISTS Datcorr_database ({schema})"
 
-    conn = sqlite3.connect(ruta_db)
-    conn.execute(sql)
-    conn.commit()
-    conn.close()
+    with get_conn(ruta_db) as conn:
+        conn.execute(sql)
+        conn.commit()
 
     return ruta_db
 

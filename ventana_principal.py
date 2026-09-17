@@ -96,6 +96,7 @@ import os
 import sys
 import json
 import sqlite3
+from database.conexion import get_conn, get_conn_raw
 import subprocess
 import logging
 import importlib
@@ -526,7 +527,7 @@ class VentanaPrincipal(QMainWindow):
             return
 
         try:
-            conn = sqlite3.connect(ruta_db)
+            conn = get_conn_raw(ruta_db)
             cursor = conn.cursor()
 
             cursor.execute("PRAGMA table_info(Datcorr_database)")
@@ -1187,7 +1188,7 @@ class VentanaPrincipal(QMainWindow):
 
         # ---------- CONSULTA DB ----------
         try:
-            conn = sqlite3.connect(ruta_db)
+            conn = get_conn_raw(ruta_db)
             cursor = conn.cursor()
 
             cursor.execute("PRAGMA table_info(Datcorr_database)")
@@ -1310,7 +1311,7 @@ class VentanaPrincipal(QMainWindow):
             return
 
         try:
-            conn = sqlite3.connect(ruta_db)
+            conn = get_conn_raw(ruta_db)
             cursor = conn.cursor()
 
             cursor.execute("SELECT * FROM Datcorr_database")
@@ -1474,7 +1475,7 @@ class VentanaPrincipal(QMainWindow):
             return  # 👈 solo consola, sin QMessageBox
 
         try:
-            conn = sqlite3.connect(ruta_db)
+            conn = get_conn_raw(ruta_db)
             cursor = conn.cursor()
 
             cursor.execute("PRAGMA table_info(Datcorr_database)")
@@ -1875,7 +1876,7 @@ class VentanaEdicionRegistro(QDialog):
         """
 
         try:
-            conn = sqlite3.connect(self.ruta_db)
+            conn = get_conn_raw(self.ruta_db)
             cursor = conn.cursor()
 
             cursor.execute(query, valores + [self.id_registro])

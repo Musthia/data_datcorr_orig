@@ -6,6 +6,7 @@ import sqlite3
 import os
 import sys
 import logging
+from database.conexion import get_conn
 
 # En producción (--onefile), agregar la carpeta del exe a sys.path
 # para que las plantillas creadas en runtime se puedan importar
@@ -24,7 +25,7 @@ from ventana_principal import VentanaPrincipal
 from ui.theme import aplicar_tema_app, aplicar_tema_dark, aplicar_tema_light
 
 # Utilidades (rutas de recursos empaquetados)
-from utils import ruta_recurso
+from utils import ruta_recurso, ruta_user_db, migrar_si_necesario
 
 def configurar_logging():
     nivel = logging.DEBUG  # en producción podés cambiar a INFO
@@ -40,6 +41,12 @@ def configurar_logging():
     logging.debug("Logging inicializado")
 
 configurar_logging()
+# FASE 2: migrar bases a LOCALAPPDATA si es necesario (con lock e integrity)
+try:
+    from utils import migrar_si_necesario as _migrar
+    _migrar()
+except Exception as e:
+    logging.warning(f"Migración APPDATA falló: {e}")
 
 def iniciar_aplicacion_principal():
     ventana = VentanaPrincipal()
@@ -77,58 +84,57 @@ class InicioSesion(QMainWindow):
         usuario = self.ui.entry_usuario.text()
         contrasena = self.ui.entry_contrasena.text()
     
-        conn = sqlite3.connect("database/User_data.db")
-        cursor = conn.cursor()
+        # Ruta APPDATA + WAL via get_conn (fail-closed)
+        db_path = str(ruta_user_db())
+        with get_conn(db_path) as conn:
+            cursor = conn.cursor()
     
-        # Verificar contra hash de maestro desde config
-        try:
-            if (usuario == MASTER_USERNAME and MASTER_PASSWORD_HASH and
-                bcrypt.checkpw(contrasena.encode("utf-8"), MASTER_PASSWORD_HASH.encode("utf-8"))):
-                cursor.execute(
-                    "SELECT 1 FROM Usuarios_database WHERE usuario = ?", (usuario,)
-                )
-                if not cursor.fetchone():
-                    hashed = bcrypt.hashpw(contrasena.encode("utf-8"), bcrypt.gensalt())
-                    cursor.execute(
-                        "INSERT INTO Usuarios_database (nombre, apellido, usuario, contrasena, rol, nivel_de_seguridad) "
-                        "VALUES (?, ?, ?, ?, ?, ?)",
-                        ("Admin", "Sistema", usuario, hashed.decode("utf-8"), "superadmin", None)
-                    )
-                    conn.commit()
-                self.hide()
-                self.ventana_principal = iniciar_aplicacion_principal()
-                conn.close()
-                return
-        except Exception as e:
-            logging.warning(f"Error verificando maestro: {e}")
-    
-        # Usuarios regulares: verificar hash desde DB
-        cursor.execute(
-            "SELECT nombre, rol, nivel_de_seguridad, contrasena FROM Usuarios_database WHERE usuario = ?",
-            (usuario,)
-        )
-        resultado = cursor.fetchone()
-    
-        if resultado:
-            nombre_usuario, rol, nivel_de_seguridad, stored_hash = resultado
+            # Verificar contra hash de maestro desde config
             try:
-                if stored_hash and bcrypt.checkpw(contrasena.encode("utf-8"), stored_hash.encode("utf-8")):
-                    QMessageBox.information(
-                        self,
-                        "Inicio de Sesión",
-                        f"Inicio de sesión exitoso. Rol: {rol}, Nivel de Seguridad: {nivel_de_seguridad}"
+                if (usuario == MASTER_USERNAME and MASTER_PASSWORD_HASH and
+                    bcrypt.checkpw(contrasena.encode("utf-8"), MASTER_PASSWORD_HASH.encode("utf-8"))):
+                    cursor.execute(
+                        "SELECT 1 FROM Usuarios_database WHERE usuario = ?", (usuario,)
                     )
+                    if not cursor.fetchone():
+                        hashed = bcrypt.hashpw(contrasena.encode("utf-8"), bcrypt.gensalt())
+                        cursor.execute(
+                            "INSERT INTO Usuarios_database (nombre, apellido, usuario, contrasena, rol, nivel_de_seguridad) "
+                            "VALUES (?, ?, ?, ?, ?, ?)",
+                            ("Admin", "Sistema", usuario, hashed.decode("utf-8"), "superadmin", None)
+                        )
+                        conn.commit()
                     self.hide()
-                    self.ventana_principal = iniciar_aplicacion_principal(nivel_de_seguridad, nombre_usuario, rol)
-                else:
-                    QMessageBox.critical(self, "Error", "Credenciales incorrectas.")
+                    self.ventana_principal = iniciar_aplicacion_principal()
+                    return
             except Exception as e:
-                logging.error(f"Error verificando contraseña: {e}")
-                QMessageBox.critical(self, "Error", "Error al verificar credenciales.")
-        else:
-            QMessageBox.critical(self, "Error", "Credenciales incorrectas.")
+                logging.warning(f"Error verificando maestro: {e}")
     
-        conn.close()
+            # Usuarios regulares: verificar hash desde DB
+            cursor.execute(
+                "SELECT nombre, rol, nivel_de_seguridad, contrasena FROM Usuarios_database WHERE usuario = ?",
+                (usuario,)
+            )
+            resultado = cursor.fetchone()
+    
+            if resultado:
+                nombre_usuario, rol, nivel_de_seguridad, stored_hash = resultado
+                try:
+                    if stored_hash and bcrypt.checkpw(contrasena.encode("utf-8"), stored_hash.encode("utf-8")):
+                        QMessageBox.information(
+                            self,
+                            "Inicio de Sesión",
+                            f"Inicio de sesión exitoso. Rol: {rol}, Nivel de Seguridad: {nivel_de_seguridad}"
+                        )
+                        self.hide()
+                        self.ventana_principal = iniciar_aplicacion_principal(nivel_de_seguridad, nombre_usuario, rol)
+                    else:
+                        QMessageBox.critical(self, "Error", "Credenciales incorrectas.")
+                except Exception as e:
+                    logging.error(f"Error verificando contraseña: {e}")
+                    QMessageBox.critical(self, "Error", "Error al verificar credenciales.")
+            else:
+                QMessageBox.critical(self, "Error", "Credenciales incorrectas.")
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)

@@ -4,6 +4,7 @@ Migracion de contraseñas de texto plano a hashes bcrypt.
 Ejecutar UNA SOLA VEZ antes de desplegar el nuevo código.
 """
 import sqlite3
+from database.conexion import get_conn
 import bcrypt
 import os
 import shutil
@@ -18,15 +19,14 @@ backup_path = db_path + ".bak"
 shutil.copy2(db_path, backup_path)
 print(f"Backup creado: {backup_path}")
 
-conn = sqlite3.connect(db_path)
-cur = conn.cursor()
+with get_conn(db_path) as conn:
+    cur = conn.cursor()
 
-# Verificar si ya tiene hashes
-cur.execute("PRAGMA table_info(Usuarios_database)")
-cols = [c[1] for c in cur.fetchall()]
-if "contrasena_hash" in cols:
+    # Verificar si ya tiene hashes
+    cur.execute("PRAGMA table_info(Usuarios_database)")
+    cols = [c[1] for c in cur.fetchall()]
+    if "contrasena_hash" in cols:
     print("Migracion ya realizada (columna contrasena_hash existe)")
-    conn.close()
     exit(0)
 
 # Paso 1: Agregar columna temporal
