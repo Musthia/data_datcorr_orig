@@ -350,7 +350,9 @@ class DialogoRestaurarBackups(QDialog):
         self.lbl_estado_drive.setText("Consultando Google Drive...")
 
         worker = DriveListWorker(factory=self._drive_factory)
-        worker.setParent(self)
+        # Sin padre + autodestrucción: cerrar el diálogo en curso no
+        # destruye el hilo (ver DialogoBackups._conectar_drive).
+        worker.finished.connect(worker.deleteLater)
         self._drive_list_worker = worker
         worker.terminado.connect(self._on_lista_drive_ok)
         worker.fallido.connect(self._on_lista_drive_fail)
@@ -404,7 +406,9 @@ class DialogoRestaurarBackups(QDialog):
         )
 
         worker = DriveDownloadWorker(nombre, destino, factory=self._drive_factory)
-        worker.setParent(self)
+        # Sin padre + autodestrucción: cerrar el diálogo en curso no
+        # destruye el hilo (ver DialogoBackups._conectar_drive).
+        worker.finished.connect(worker.deleteLater)
         self._drive_dl_worker = worker
         worker.terminado.connect(self._on_drive_descargado)
         worker.fallido.connect(self._on_drive_descarga_fallo)

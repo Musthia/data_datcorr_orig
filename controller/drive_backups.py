@@ -233,8 +233,13 @@ class DriveBackupService:
     # ------------------------------------------------------------------
     # Conexión
     # ------------------------------------------------------------------
-    def conectar(self):
-        """Autentica con OAuth (token guardado o flujo instalado) y crea el cliente."""
+    def conectar(self, on_auth_url=None):
+        """Autentica con OAuth (token guardado o flujo instalado) y crea el cliente.
+
+        on_auth_url: callback opcional url->None. Se invoca con la URL de
+        autorización cuando hay que abrir el navegador (p. ej. para
+        mostrarla en la UI si el navegador no se abre solo en el exe).
+        """
         _requerir_google()
 
         creds = None
@@ -261,7 +266,27 @@ class DriveBackupService:
                     "Debe colocarse manualmente, nunca va en git."
                 )
             flow = _InstalledAppFlow.from_client_secrets_file(cred_path, SCOPES)
-            creds = flow.run_local_server(port=0)
+            if on_auth_url is not None:
+                import webbrowser as _wb
+                _orig_open = _wb.open
+
+                def _open_capturado(url, *args, **kwargs):
+                    try:
+                        on_auth_url(url)
+                    except Exception:
+                        pass
+                    try:
+                        return _orig_open(url, *args, **kwargs)
+                    except Exception:
+                        return False
+
+                _wb.open = _open_capturado
+                try:
+                    creds = flow.run_local_server(port=0)
+                finally:
+                    _wb.open = _orig_open
+            else:
+                creds = flow.run_local_server(port=0)
             with open(token_path, "w", encoding="utf-8") as f:
                 f.write(creds.to_json())
             logger.info("[DRIVE] token guardado")

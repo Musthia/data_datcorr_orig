@@ -51,7 +51,15 @@ def entorno(tmp_path, monkeypatch):
     monkeypatch.setattr(gb, "obtener_ruta_config", lambda: str(cfg))
     monkeypatch.setattr(rb, "obtener_ruta_backups", lambda: str(dst))
     g = gb.GestorBackups()
-    return g, src, dst, cfg
+    yield g, src, dst, cfg
+    # Drenar workers: el slot de terminado corre antes de que el hilo salga
+    # de run(); destruir el gestor en ese hueco crashea ("destroyed while
+    # running"). Lo mismo debe hacerse al cerrar la app real.
+    try:
+        g.esperar_workers()
+    except Exception:
+        pass
+    _app().processEvents()
 
 
 class _FakeDriveService:

@@ -506,7 +506,7 @@ class GestorBackups(QObject):
         self._workers_backup.append(worker)
         worker.terminado.connect(self._on_backup_local_ok)
         worker.fallido.connect(self._on_backup_local_fail)
-        worker.finished.connect(lambda: self._retirar_worker(worker))
+        worker.finished.connect(self._retirar_worker_terminado)
         worker.start()
         return True
 
@@ -534,6 +534,32 @@ class GestorBackups(QObject):
                 self._workers_backup.remove(worker)
         except Exception:
             pass
+
+    def _retirar_worker_terminado(self):
+        # Slot con receptor (corre en el hilo principal): retirar con
+        # lambda sin receptor ejecutaba en el hilo worker y corrompía la lista.
+        try:
+            self._retirar_worker(self.sender())
+        except Exception:
+            pass
+
+    def esperar_workers(self, timeout_ms=15000):
+        """Espera a que terminen los workers activos (cierre seguro).
+
+        El slot de terminado corre en el hilo principal antes de que el
+        QThread haya salido de run(); destruir el gestor en ese hueco
+        provoca 'QThread destroyed while running'. Llamar al cerrar.
+        """
+        try:
+            pendientes = list(self._workers_backup)
+        except Exception:
+            return
+        for worker in pendientes:
+            try:
+                if not worker.isFinished():
+                    worker.wait(timeout_ms)
+            except Exception:
+                continue
 
     # ------------------------------------------------------------------
     # Subida a Drive asíncrona (Fase 3)
@@ -587,7 +613,7 @@ class GestorBackups(QObject):
         self._workers_backup.append(worker)
         worker.terminado.connect(self._on_drive_ok)
         worker.fallido.connect(self._on_drive_fail)
-        worker.finished.connect(lambda: self._retirar_worker(worker))
+        worker.finished.connect(self._retirar_worker_terminado)
         worker.start()
         return True
 

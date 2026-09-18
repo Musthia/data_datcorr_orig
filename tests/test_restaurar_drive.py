@@ -133,6 +133,23 @@ def _dialogo(factory):
     return DialogoRestaurarBackups(drive_factory=lambda: factory)
 
 
+def _drenar_dialogo(dlg):
+    """Espera workers del diálogo antes de destruirlo (anti 'destroyed
+    while running', igual que al cerrar la app real)."""
+    for attr in ("_drive_list_worker", "_drive_dl_worker"):
+        try:
+            w = getattr(dlg, attr, None)
+            if w is not None and not w.isFinished():
+                w.wait(10000)
+        except Exception:
+            pass
+    _app().processEvents()
+    try:
+        dlg.reject()
+    except Exception:
+        pass
+
+
 # ---- preflight unitario ----
 def test_preflight_ok_y_fallos(tmp_path):
     d = tmp_path / "b"
@@ -181,10 +198,7 @@ def test_drive_auto_ok(base):
         assert os.path.isfile(os.path.join(str(dest), "B.db"))
         assert dlg._drive_temp is None
     finally:
-        try:
-            dlg.reject()
-        except Exception:
-            pass
+        _drenar_dialogo(dlg)
 
 
 def test_drive_manual_solo_seleccionadas(base):
@@ -211,10 +225,7 @@ def test_drive_manual_solo_seleccionadas(base):
         assert os.path.isfile(os.path.join(str(dest), "A.db"))
         assert not os.path.isfile(os.path.join(str(dest), "B.db"))
     finally:
-        try:
-            dlg.reject()
-        except Exception:
-            pass
+        _drenar_dialogo(dlg)
 
 
 def test_drive_hash_roto_no_restaura(base, monkeypatch):
@@ -241,10 +252,7 @@ def test_drive_hash_roto_no_restaura(base, monkeypatch):
         assert not os.path.isfile(os.path.join(str(dest), "A.db"))
         assert dlg._drive_temp is None
     finally:
-        try:
-            dlg.reject()
-        except Exception:
-            pass
+        _drenar_dialogo(dlg)
 
 
 def test_drive_incompleto_no_restaura(base, monkeypatch):
@@ -285,10 +293,7 @@ def test_drive_incompleto_no_restaura(base, monkeypatch):
         assert llamadas == []
         assert dlg._drive_temp is None
     finally:
-        try:
-            dlg.reject()
-        except Exception:
-            pass
+        _drenar_dialogo(dlg)
 
 
 def test_local_sigue_igual(base):
@@ -300,7 +305,4 @@ def test_local_sigue_igual(base):
         assert _esperar(lambda: dlg.result() == QDialog.Accepted, timeout_ms=20000)
         assert os.path.isfile(os.path.join(str(dest), "A.db"))
     finally:
-        try:
-            dlg.reject()
-        except Exception:
-            pass
+        _drenar_dialogo(dlg)

@@ -13,8 +13,8 @@ Todos los respaldos se conservan; la eliminación es manual.
 
 import os
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QCursor
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QCursor, QDesktopServices
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -22,10 +22,12 @@ from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QProgressBar,
     QPushButton,
     QSpinBox,
     QVBoxLayout,
+    QWidget,
 )
 
 from ui.styles import (
@@ -155,6 +157,18 @@ class DialogoBackups(QDialog):
 
         v_drive = QVBoxLayout(grupo_drive)
 
+        # Guía rápida: solo visible si Drive aún no está conectado.
+        self.lbl_drive_guia = QLabel(
+            "Guía rápida para conectar:\n"
+            "1) Coloque el archivo credentials.json en la carpeta drive\n"
+            "    (al lado del exe o en %LOCALAPPDATA%\\MI APP\\drive).\n"
+            "2) Pulse «Conectar Drive».\n"
+            "3) Autorice en el navegador con su cuenta de Google.\n"
+            "4) Listo: el acceso se guarda solo en este equipo."
+        )
+        self.lbl_drive_guia.setWordWrap(True)
+        v_drive.addWidget(self.lbl_drive_guia)
+
         fila_conexion = QHBoxLayout()
         self.lbl_drive_estado = QLabel("Drive: no conectado")
         self.lbl_drive_estado.setWordWrap(True)
@@ -175,6 +189,37 @@ class DialogoBackups(QDialog):
 
         self.lbl_drive_cuenta = QLabel("Cuenta: ---")
         v_drive.addWidget(self.lbl_drive_cuenta)
+
+        # URL manual: aparece si el navegador no se abrió solo (típico en el exe).
+        self.fila_drive_url = QHBoxLayout()
+        self.edit_drive_url = QLineEdit()
+        self.edit_drive_url.setReadOnly(True)
+        self.edit_drive_url.setPlaceholderText("URL de autorización de Google")
+        self.fila_drive_url.addWidget(self.edit_drive_url, 1)
+
+        self.btn_drive_abrir_url = QPushButton("Abrir navegador")
+        self.btn_drive_abrir_url.setStyleSheet(_push_style())
+        self.btn_drive_abrir_url.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_drive_abrir_url.clicked.connect(self._abrir_drive_url)
+        self.fila_drive_url.addWidget(self.btn_drive_abrir_url)
+
+        self.btn_drive_copiar_url = QPushButton("Copiar")
+        self.btn_drive_copiar_url.setStyleSheet(_push_style())
+        self.btn_drive_copiar_url.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_drive_copiar_url.clicked.connect(self._copiar_drive_url)
+        self.fila_drive_url.addWidget(self.btn_drive_copiar_url)
+
+        self.contenedor_drive_url = QWidget()
+        lay_url = QVBoxLayout(self.contenedor_drive_url)
+        lay_url.setContentsMargins(0, 0, 0, 0)
+        lbl_url_hint = QLabel(
+            "Si el navegador no se abrió solo, abra o copie esta dirección:"
+        )
+        lbl_url_hint.setWordWrap(True)
+        lay_url.addWidget(lbl_url_hint)
+        lay_url.addLayout(self.fila_drive_url)
+        v_drive.addWidget(self.contenedor_drive_url)
+        self._set_drive_url_visible(False)
 
         self.btn_drive_subir = QPushButton("Subir último respaldo a Drive ahora")
         self.btn_drive_subir.setStyleSheet(_push_style())
@@ -385,11 +430,19 @@ class DialogoBackups(QDialog):
         self.lbl_drive_estado.setText("Drive: conectando (puede abrir el navegador)...")
 
         worker = DriveConnectWorker()
-        worker.setParent(self)
+        # Sin padre: si el diálogo se cierra con el flujo OAuth en curso,
+        # el worker sobrevive (sus señales a slots muertos se desconectan
+        # solas) y se autodestruye al terminar. Con padre colgaba del
+        # diálogo y Qt lo destruía con el hilo aún corriendo.
+        worker.finished.connect(worker.deleteLater)
         self._drive_connect_worker = worker
         worker.terminado.connect(self._on_connect_ok)
         worker.fallido.connect(self._on_connect_fail)
         worker.finished.connect(self._on_connect_finished)
+        try:
+            worker.url_lista.connect(self._on_drive_url)
+        except Exception:
+            pass
         worker.start()
 
     def _on_connect_finished(self):
@@ -404,12 +457,47 @@ class DialogoBackups(QDialog):
             self.gestor.set_drive_cuenta(email)
         except Exception:
             pass
+        self._set_drive_url_visible(False)
         self._actualizar_drive_estado()
         self.lbl_drive_error.setText("")
 
     def _on_connect_fail(self, mensaje):
         self.lbl_drive_estado.setText("Drive: no conectado")
+        self._set_drive_url_visible(False)
         self.lbl_drive_error.setText(f"No se pudo conectar: {mensaje}")
+
+    def _set_drive_url_visible(self, visible):
+        try:
+            self.contenedor_drive_url.setVisible(bool(visible))
+            if not visible:
+                self.edit_drive_url.clear()
+        except Exception:
+            pass
+
+    def _on_drive_url(self, url):
+        """Muestra la URL de autorización por si el navegador no se abrió solo."""
+        try:
+            if url:
+                self.edit_drive_url.setText(url)
+                self._set_drive_url_visible(True)
+        except Exception:
+            pass
+
+    def _abrir_drive_url(self):
+        try:
+            url = self.edit_drive_url.text().strip()
+            if url:
+                QDesktopServices.openUrl(QUrl(url))
+        except Exception:
+            pass
+
+    def _copiar_drive_url(self):
+        try:
+            from PySide6.QtWidgets import QApplication
+            QApplication.clipboard().setText(self.edit_drive_url.text().strip())
+            self.lbl_drive_error.setText("Dirección copiada al portapapeles.")
+        except Exception:
+            pass
 
     def _desconectar_drive(self):
         try:
@@ -421,6 +509,7 @@ class DialogoBackups(QDialog):
             self.gestor.set_drive_cuenta(None)
         except Exception:
             pass
+        self._set_drive_url_visible(False)
         self._actualizar_drive_estado()
         self.lbl_drive_error.setText("Cuenta desvinculada en este equipo.")
 
@@ -496,9 +585,11 @@ class DialogoBackups(QDialog):
         if cuenta:
             self.lbl_drive_estado.setText("Drive: conectado")
             self.lbl_drive_cuenta.setText(f"Cuenta: {cuenta}")
+            self.lbl_drive_guia.setVisible(False)
         else:
             self.lbl_drive_estado.setText("Drive: no conectado")
             self.lbl_drive_cuenta.setText("Cuenta: ---")
+            self.lbl_drive_guia.setVisible(True)
 
         try:
             ultimo = (self.gestor.config.get("drive") or {}).get("ultimo_backup_drive")

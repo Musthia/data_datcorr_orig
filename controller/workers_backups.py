@@ -59,6 +59,7 @@ class DriveConnectWorker(QThread):
 
     terminado = Signal(str)
     fallido = Signal(str)
+    url_lista = Signal(str)  # URL de autorización (si el navegador no se abre sola)
 
     def __init__(self, factory=None):
         super().__init__()
@@ -66,12 +67,12 @@ class DriveConnectWorker(QThread):
 
     def run(self):
         try:
-            if self._factory is not None:
-                servicio = self._factory()
-            else:
-                servicio = DriveBackupService()
+            servicio = _servicio_drive(self._factory)
             if getattr(servicio, "drive", None) is None:
-                servicio.conectar()
+                try:
+                    servicio.conectar(on_auth_url=lambda u: self.url_lista.emit(u))
+                except TypeError:
+                    servicio.conectar()  # servicios antiguos sin callback
             email = ""
             try:
                 email = servicio.obtener_email() or ""
