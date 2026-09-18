@@ -212,7 +212,12 @@ class WidgetColapsable(QWidget):
 # Ventana Principal
 # ----------------------------
 class VentanaPrincipal(QMainWindow):
-    def __init__(self):
+    def __init__(self, *args, **kwargs):
+        # Compat: aceptar nivel_de_seguridad, nombre_usuario, rol si vienen de base_datcorr.validar_login
+        # args puede ser (nivel, nombre, rol) o kwargs con esas claves; se ignoran pero se guardan por compatibilidad
+        self.nivel_de_seguridad = kwargs.get("nivel_de_seguridad", args[0] if len(args) >= 1 else None)
+        self.nombre_usuario = kwargs.get("nombre_usuario", args[1] if len(args) >= 2 else None)
+        self.rol_usuario = kwargs.get("rol", args[2] if len(args) >= 3 else kwargs.get("rol_usuario"))
         super().__init__()
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)

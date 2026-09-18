@@ -48,8 +48,8 @@ try:
 except Exception as e:
     logging.warning(f"Migración APPDATA falló: {e}")
 
-def iniciar_aplicacion_principal():
-    ventana = VentanaPrincipal()
+def iniciar_aplicacion_principal(*args, **kwargs):
+    ventana = VentanaPrincipal(*args, **kwargs)
     ventana.show()
     return ventana
 
