@@ -70,8 +70,15 @@ pyinstaller --noconfirm --clean %PYI_MODE% --windowed ^
   --hidden-import controller.selector_bases ^
   --hidden-import controller.dialogo_campos_habilitados ^
   --hidden-import controller.helpers_campos ^
+  --hidden-import controller.drive_backups ^
+  --hidden-import controller.workers_backups ^
   --hidden-import ui.theme ^
   --hidden-import ui.styles ^
+  --hidden-import googleapiclient.discovery ^
+  --hidden-import googleapiclient.http ^
+  --hidden-import google.auth.transport.requests ^
+  --hidden-import google.oauth2.credentials ^
+  --hidden-import google_auth_oauthlib.flow ^
   !HIDDEN_PLANTILLAS! ^
   base_datcorr.py
 

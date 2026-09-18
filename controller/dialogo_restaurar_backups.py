@@ -76,10 +76,23 @@ from controller.restore_backups import (
 class DialogoRestaurarBackups(QDialog):
     """
     Ventana de restauración de bases de datos desde respaldos.
+
+    Origen local: flujo original (selección → doble confirmación → restore).
+    Origen Google Drive (Fase 5): listado remoto → descarga a temporal →
+    preflight (manifiesto/hash/integrity_check) → doble confirmación →
+    restore → limpieza del temporal.
     """
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, drive_factory=None):
         super().__init__(parent)
+        # Fábrica inyectable del servicio Drive (tests). None = real.
+        self._drive_factory = drive_factory
+        self._origen = "local"
+        self._drive_items = {}  # nombre remoto -> item listado
+        self._drive_temp = None  # carpeta temporal validada
+        self._drive_bases = []  # bases del manifiesto descargado
+        self._drive_list_worker = None
+        self._drive_dl_worker = None
 
         self.setWindowTitle("Restaurar Bases de Datos")
         self.setMinimumWidth(520)
@@ -102,6 +115,37 @@ class DialogoRestaurarBackups(QDialog):
         except Exception:
             pass
         layout = QVBoxLayout(self)
+
+        # ─────────────── Origen del respaldo (Fase 5) ───────────────
+        grupo_origen = QGroupBox("Origen del respaldo")
+        layout.addWidget(grupo_origen)
+
+        v_origen = QVBoxLayout(grupo_origen)
+
+        fila_origen = QHBoxLayout()
+        self.radio_local = QRadioButton("Local")
+        self.radio_local.setChecked(True)
+        self.radio_local.toggled.connect(self._cambiar_origen)
+        fila_origen.addWidget(self.radio_local)
+
+        self.radio_drive = QRadioButton("Google Drive")
+        fila_origen.addWidget(self.radio_drive)
+        fila_origen.addStretch(1)
+
+        self.btn_actualizar_drive = QPushButton("Actualizar lista de Drive")
+        self.btn_actualizar_drive.setStyleSheet(_push_style())
+        self.btn_actualizar_drive.setCursor(
+            QCursor(Qt.CursorShape.PointingHandCursor)
+        )
+        self.btn_actualizar_drive.clicked.connect(self._actualizar_lista_drive)
+        self.btn_actualizar_drive.setVisible(False)
+        fila_origen.addWidget(self.btn_actualizar_drive)
+        v_origen.addLayout(fila_origen)
+
+        self.lbl_estado_drive = QLabel("")
+        self.lbl_estado_drive.setWordWrap(True)
+        self.lbl_estado_drive.setVisible(False)
+        v_origen.addWidget(self.lbl_estado_drive)
 
         # ─────────────── Seleccionar respaldo ───────────────
         grupo_respaldo = QGroupBox("Respaldo a restaurar")
@@ -181,6 +225,31 @@ class DialogoRestaurarBackups(QDialog):
 
     # ─────────────── Métodos internos ───────────────
 
+    def _cambiar_origen(self):
+        """Alterna entre respaldo local y Google Drive."""
+        self._origen = "drive" if self.radio_drive.isChecked() else "local"
+        self.btn_actualizar_drive.setVisible(self._origen == "drive")
+        self.lbl_estado_drive.setVisible(self._origen == "drive")
+        self._limpiar_temp_drive()
+        self.combo_respaldos.blockSignals(True)
+        self.combo_respaldos.clear()
+        self.combo_respaldos.blockSignals(False)
+        self.checkboxes_bases.clear()
+        while self.grid_bases.count():
+            item = self.grid_bases.takeAt(0)
+            widget = item.widget()
+            if widget:
+                widget.deleteLater()
+        if self._origen == "local":
+            self.lbl_estado_drive.setText("")
+            self._cargar_respaldos()
+        else:
+            self.lbl_info_respaldo.setText(
+                "Pulse «Actualizar lista de Drive» para ver los respaldos remotos."
+            )
+            self.lbl_estado_drive.setText("")
+            self.btn_continuar.setEnabled(False)
+
     def _cargar_respaldos(self):
         """Carga la lista de respaldos disponibles en el combo."""
         respaldos = listar_respaldos()
@@ -201,6 +270,21 @@ class DialogoRestaurarBackups(QDialog):
 
         if not nombre:
             self.lbl_info_respaldo.setText("")
+            return
+
+        if self._origen == "drive":
+            item = self._drive_items.get(nombre, {})
+            modificado = item.get("modifiedTime", "")
+            # Si había una descarga validada de otro respaldo, invalidarla.
+            if self._drive_temp is not None:
+                self._limpiar_temp_drive()
+                self._crear_checkboxes([])
+                self.grupo_bases.setVisible(False)
+            self.lbl_info_respaldo.setText(
+                f"Fecha (Drive): {modificado}\n"
+                "Al continuar se descargará a un temporal y se validará "
+                "(manifiesto, hashes e integridad) antes de restaurar."
+            )
             return
 
         ruta = os.path.join(obtener_ruta_backups(), nombre)
@@ -255,9 +339,263 @@ class DialogoRestaurarBackups(QDialog):
             if chk.isChecked():
                 seleccionadas.append(base)
         return seleccionadas
+    def _actualizar_lista_drive(self):
+        """Trae el listado remoto en un worker (usa IDs, no solo nombres)."""
+        if self._drive_list_worker is not None:
+            return
+        from controller.workers_backups import DriveListWorker
+
+        self.btn_actualizar_drive.setEnabled(False)
+        self.btn_continuar.setEnabled(False)
+        self.lbl_estado_drive.setText("Consultando Google Drive...")
+
+        worker = DriveListWorker(factory=self._drive_factory)
+        worker.setParent(self)
+        self._drive_list_worker = worker
+        worker.terminado.connect(self._on_lista_drive_ok)
+        worker.fallido.connect(self._on_lista_drive_fail)
+        worker.finished.connect(self._on_lista_drive_finished)
+        worker.start()
+
+    def _on_lista_drive_finished(self):
+        self._drive_list_worker = None
+        try:
+            self.btn_actualizar_drive.setEnabled(True)
+        except Exception:
+            pass
+
+    def _on_lista_drive_ok(self, items):
+        try:
+            self._drive_items = {it.get("name"): it for it in items}
+            self.combo_respaldos.blockSignals(True)
+            self.combo_respaldos.clear()
+            self.combo_respaldos.addItems(sorted(self._drive_items))
+            self.combo_respaldos.blockSignals(False)
+            if self._drive_items:
+                self.btn_continuar.setEnabled(True)
+                self.lbl_estado_drive.setText(
+                    f"Se encontraron {len(self._drive_items)} respaldo(s) en Drive."
+                )
+                self._actualizar_info_respaldo()
+            else:
+                self.lbl_estado_drive.setText("No hay respaldos en Google Drive.")
+        except Exception:
+            pass
+
+    def _on_lista_drive_fail(self, mensaje):
+        self.lbl_estado_drive.setText(f"No se pudo listar Drive: {mensaje}")
+
+    def _iniciar_descarga_drive(self, nombre):
+        """Descarga + preflight en worker; al terminar sigue el flujo."""
+        if self._drive_dl_worker is not None:
+            return
+        from datetime import datetime as _dt
+
+        from controller.drive_backups import dir_temporal_drive
+        from controller.workers_backups import DriveDownloadWorker
+
+        destino = os.path.join(
+            dir_temporal_drive(),
+            f"{nombre}_{_dt.now().strftime('%Y%m%d_%H%M%S_%f')}",
+        )
+        self.btn_continuar.setEnabled(False)
+        self.lbl_estado_drive.setText(
+            "Descargando y validando desde Drive (manifiesto, hashes, integridad)..."
+        )
+
+        worker = DriveDownloadWorker(nombre, destino, factory=self._drive_factory)
+        worker.setParent(self)
+        self._drive_dl_worker = worker
+        worker.terminado.connect(self._on_drive_descargado)
+        worker.fallido.connect(self._on_drive_descarga_fallo)
+        worker.finished.connect(self._on_drive_dl_finished)
+        worker.start()
+
+    def _on_drive_dl_finished(self):
+        self._drive_dl_worker = None
+
+    def _on_drive_descargado(self, ruta_temp):
+        """Temporal validado: en auto restaura ya; en manual pide selección."""
+        try:
+            from controller.drive_backups import NOMBRE_MANIFIESTO
+            import json as _json
+
+            with open(os.path.join(ruta_temp, NOMBRE_MANIFIESTO), "r", encoding="utf-8") as f:
+                manifiesto = _json.load(f)
+            self._drive_temp = ruta_temp
+            self._drive_bases = [i["nombre"] for i in manifiesto.get("archivos", [])]
+            self.lbl_estado_drive.setText(
+                f"Descarga validada: {len(self._drive_bases)} base(s) íntegras."
+            )
+            if self.radio_automatica.isChecked():
+                self._continuar_drive_confirmado()
+            else:
+                self._crear_checkboxes(self._drive_bases)
+                self.grupo_bases.setVisible(True)
+                self.lbl_estado_drive.setText(
+                    "Descarga validada. Seleccione las bases y pulse "
+                    "«Continuar» para restaurar."
+                )
+                self.btn_continuar.setEnabled(True)
+        except Exception as e:
+            self._on_drive_descarga_fallo(f"Manifiesto inválido: {e}")
+
+    def _on_drive_descarga_fallo(self, mensaje):
+        QMessageBox.critical(
+            self,
+            "Descarga inválida",
+            f"No se puede restaurar desde Drive:\n{mensaje}\n\n"
+            "No se tocó ninguna base local.",
+        )
+        self._limpiar_temp_drive()
+        self.lbl_estado_drive.setText(f"Validación fallida: {mensaje}")
+        self.btn_continuar.setEnabled(True)
+
+    def _limpiar_temp_drive(self):
+        import shutil
+
+        if self._drive_temp:
+            try:
+                shutil.rmtree(self._drive_temp, ignore_errors=True)
+            except Exception:
+                pass
+        self._drive_temp = None
+        self._drive_bases = []
+
+    def reject(self):
+        self._limpiar_temp_drive()
+        super().reject()
+
+    def closeEvent(self, event):
+        self._limpiar_temp_drive()
+        super().closeEvent(event)
+
+    def _continuar_drive_confirmado(self):
+        """Ya descargado+validado: confirmaciones y restore desde el temporal."""
+        if self.radio_automatica.isChecked():
+            bases = None
+            cantidad = len(self._drive_bases)
+        else:
+            bases = self._obtener_bases_seleccionadas()
+            cantidad = len(bases)
+            if cantidad == 0:
+                QMessageBox.warning(
+                    self,
+                    "Sin selección",
+                    "Seleccione al menos una base a restaurar.",
+                )
+                return
+
+        if not self._pedir_doble_confirmacion(cantidad, bases, origen="Google Drive"):
+            self._limpiar_temp_drive()
+            self.btn_continuar.setEnabled(True)
+            return
+
+        ok_total = self._ejecutar_y_reportar(self._drive_temp, bases)
+        self._limpiar_temp_drive()
+        self.btn_continuar.setEnabled(True)
+        if ok_total:
+            self.accept()
+
+    def _pedir_doble_confirmacion(self, cantidad, bases_seleccionadas, origen="respaldo"):
+        """Confirmación visual + código de superusuario. True si autoriza."""
+        if bases_seleccionadas is None:
+            texto = (
+                f"Se restaurarán TODAS las bases ({cantidad}) desde el "
+                f"{origen} seleccionado.\n\n"
+                "Los archivos existentes en bases_g serán reescritos.\n"
+                "La eliminación de respaldos es manual."
+            )
+        else:
+            lista = "\n".join(f"  • {b.replace('.db','')}" for b in bases_seleccionadas)
+            texto = (
+                f"Se restaurarán {cantidad} base(s) desde el {origen}:\n\n"
+                f"{lista}\n\n"
+                "Los archivos existentes en bases_g serán reescritos."
+            )
+
+        respuesta = QMessageBox.question(
+            self,
+            "Confirmación de restauración",
+            texto,
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+        if respuesta != QMessageBox.Yes:
+            return False
+
+        codigo, ok = QInputDialog.getText(
+            self,
+            "Código de superusuario",
+            "Ingrese el código de superusuario para autorizar la restauración:",
+            QLineEdit.Password,
+        )
+        if not ok:
+            return False
+
+        if not validar_codigo_superusuario(codigo):
+            QMessageBox.critical(
+                self,
+                "Código incorrecto",
+                "El código ingresado no es válido.\n"
+                "La restauración fue cancelada.",
+            )
+            return False
+        return True
+
+    def _ejecutar_y_reportar(self, ruta, bases_seleccionadas):
+        """Ejecuta restaurar_bases y reporta total/parcial. True si total."""
+        self.btn_continuar.setEnabled(False)
+        self.setCursor(Qt.CursorShape.WaitCursor)
+
+        resultado = restaurar_bases(ruta, bases_seleccionadas)
+
+        self.setCursor(Qt.CursorShape.ArrowCursor)
+        self.btn_continuar.setEnabled(True)
+
+        restauradas = resultado["restauradas"]
+        fallidas = resultado["fallidas"]
+
+        if fallidas:
+            QMessageBox.warning(
+                self,
+                "Restauración parcial",
+                f"Restauradas: {len(restauradas)} base(s)\n"
+                f"Fallidas:   {len(fallidas)} base(s)\n\n"
+                f"No se pudo sobrescribir:\n"
+                + "\n".join(f"  • {f}" for f in fallidas)
+                + "\n\nEs posible que alguna base esté abierta. "
+                  "Cierre los registros y reintente.",
+            )
+            return False
+
+        QMessageBox.information(
+            self,
+            "Restauración completada",
+            f"Se restauraron {len(restauradas)} base(s) correctamente.",
+        )
+        return True
 
     def _on_continuar(self):
-        """Flujo: selección → doble confirmación → restauración."""
+        """Flujo: selección → (descarga+preflight si Drive) → doble confirmación → restauración."""
+        # ──── Origen Google Drive ────
+        if self._origen == "drive":
+            nombre = self.combo_respaldos.currentText()
+            if not nombre:
+                QMessageBox.warning(
+                    self,
+                    "Sin respaldo",
+                    "Actualice la lista de Drive y seleccione un respaldo.",
+                )
+                return
+            # Segunda pulsación en modo manual: ya descargado, ir a confirmar.
+            if self._drive_temp is not None:
+                self._continuar_drive_confirmado()
+                return
+            self._iniciar_descarga_drive(nombre)
+            return
+
+        # ──── Origen local (flujo original) ────
         nombre = self.combo_respaldos.currentText()
 
         if not nombre:
@@ -286,81 +624,8 @@ class DialogoRestaurarBackups(QDialog):
                 )
                 return
 
-        # ──── Confirmación 1: ¿Está seguro? ────
-        if bases_seleccionadas is None:
-            texto = (
-                f"Se restaurarán TODAS las bases ({cantidad}) desde el "
-                f"respaldo seleccionado.\n\n"
-                "Los archivos existentes en bases_g serán reescritos.\n"
-                "La eliminación de respaldos es manual."
-            )
-        else:
-            lista = "\n".join(f"  • {b.replace('.db','')}" for b in bases_seleccionadas)
-            texto = (
-                f"Se restaurarán {cantidad} base(s):\n\n"
-                f"{lista}\n\n"
-                "Los archivos existentes en bases_g serán reescritos."
-            )
-
-        respuesta = QMessageBox.question(
-            self,
-            "Confirmación de restauración",
-            texto,
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
-        )
-
-        if respuesta != QMessageBox.Yes:
+        if not self._pedir_doble_confirmacion(cantidad, bases_seleccionadas):
             return
 
-        # ──── Confirmación 2: código de superusuario ────
-        codigo, ok = QInputDialog.getText(
-            self,
-            "Código de superusuario",
-            "Ingrese el código de superusuario para autorizar la restauración:",
-            QLineEdit.Password,
-        )
-
-        if not ok:
-            return
-
-        if not validar_codigo_superusuario(codigo):
-            QMessageBox.critical(
-                self,
-                "Código incorrecto",
-                "El código ingresado no es válido.\n"
-                "La restauración fue cancelada.",
-            )
-            return
-
-        # ──── Ejecutar restauración ────
-        self.btn_continuar.setEnabled(False)
-        self.setCursor(Qt.CursorShape.WaitCursor)
-
-        resultado = restaurar_bases(ruta, bases_seleccionadas)
-
-        self.setCursor(Qt.CursorShape.ArrowCursor)
-        self.btn_continuar.setEnabled(True)
-
-        # ──── Resultado ────
-        restauradas = resultado["restauradas"]
-        fallidas = resultado["fallidas"]
-
-        if fallidas:
-            QMessageBox.warning(
-                self,
-                "Restauración parcial",
-                f"Restauradas: {len(restauradas)} base(s)\n"
-                f"Fallidas:   {len(fallidas)} base(s)\n\n"
-                f"No se pudo sobrescribir:\n"
-                + "\n".join(f"  • {f}" for f in fallidas)
-                + "\n\nEs posible que alguna base esté abierta. "
-                  "Cierre los registros y reintente.",
-            )
-        else:
-            QMessageBox.information(
-                self,
-                "Restauración completada",
-                f"Se restauraron {len(restauradas)} base(s) correctamente.",
-            )
+        if self._ejecutar_y_reportar(ruta, bases_seleccionadas):
             self.accept()

@@ -91,9 +91,18 @@ dist/
 *_rc.py
 
 # =========================
-# 🔐 Variables sensibles
+# 🔐 Variables sensibles (ver sección ARCHIVOS SENSIBLES arriba)
 # =========================
-.env
+
+# =========================
+# ☁️ Google Drive / OAuth (Fase 0 backups Drive: nunca en git ni en el exe)
+# =========================
+credentials.json
+**/credentials.json
+token.json
+**/token.json
+*oauth*.json
+**/drive/*.json
 
 # =========================
 # 🧾 Sistema

@@ -43,6 +43,17 @@ NOMBRE_CONFIG = "config_backups.json"
 # Cantidad de días por defecto entre respaldos automáticos
 PERIODO_DIAS_POR_DEFECTO = 3
 
+# Período por defecto para la subida automática a Drive (Fase 2, independiente)
+PERIODO_DIAS_DRIVE_POR_DEFECTO = 7
+
+# Defaults de la sección Drive (configs antiguas no la traen: se fusiona al cargar)
+DRIVE_CONFIG_POR_DEFECTO = {
+    "activo": False,
+    "periodo_dias": PERIODO_DIAS_DRIVE_POR_DEFECTO,
+    "carpeta_id": None,
+    "ultimo_backup_drive": None,
+}
+
 # Formato de fecha usado en la configuración
 FORMATO_FECHA = "%Y-%m-%d %H:%M:%S"
 
@@ -112,6 +123,12 @@ class GestorBackups(QObject):
     backup_completado = Signal(dict)
     backup_fallido = Signal(str)
 
+    # Fase 3: señales de la subida a Drive (el fallo de Drive nunca
+    # invalida un backup local correcto).
+    backup_drive_iniciado = Signal()
+    backup_drive_completado = Signal(dict)
+    backup_drive_fallido = Signal(str)
+
     def __init__(self, parent=None):
         super().__init__(parent)
 
@@ -121,11 +138,23 @@ class GestorBackups(QObject):
             "automatico": False,          # respaldo periódico activo
             "periodo_dias": PERIODO_DIAS_POR_DEFECTO,  # cada cuántos días
             "ultimo_backup": None,        # info del último respaldo
+            "drive": dict(DRIVE_CONFIG_POR_DEFECTO),  # Fase 2: subida a Drive
         }
 
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self._verificar_automatico)
+
+        # Fase 3: scheduler independiente para Drive + workers retenidos
+        # (evita "QThread destroyed while running" al cerrar).
+        self.timer_drive = QTimer(self)
+        self.timer_drive.setSingleShot(True)
+        self.timer_drive.timeout.connect(self._verificar_drive)
+
+        self._backup_local_en_curso = False
+        self._subida_drive_en_curso = False
+        self._workers_backup = []
+        self._drive_service_factory = None  # inyectable en tests
 
         self._cargar_config()
         self._aplicar_config()
@@ -145,6 +174,13 @@ class GestorBackups(QObject):
                 if clave in datos:
                     self.config[clave] = datos[clave]
 
+            # Fase 2: fusionar sección drive (configs antiguas no la traen)
+            drive_guardado = datos.get("drive")
+            if isinstance(drive_guardado, dict):
+                fusion = dict(DRIVE_CONFIG_POR_DEFECTO)
+                fusion.update(drive_guardado)
+                self.config["drive"] = fusion
+
             #logging.info(f"[BACKUP] Configuración cargada desde {self.config_path}")
         except Exception:
             logging.exception("[BACKUP] No se pudo leer la configuración")
@@ -155,8 +191,11 @@ class GestorBackups(QObject):
             if not os.path.isdir(carpeta):
                 os.makedirs(carpeta, exist_ok=True)
 
-            with open(self.config_path, "w", encoding="utf-8") as f:
+            # Escritura atómica (Fase 2): tmp + replace para no corromper el JSON
+            tmp_path = self.config_path + ".tmp"
+            with open(tmp_path, "w", encoding="utf-8") as f:
                 json.dump(self.config, f, indent=4, ensure_ascii=False)
+            os.replace(tmp_path, self.config_path)
 
             logging.info(f"[BACKUP] Configuración guardada en {self.config_path}")
         except Exception:
@@ -168,6 +207,12 @@ class GestorBackups(QObject):
             self._verificar_automatico()
         else:
             self.detener_backup_automatico()
+
+        # Fase 3: scheduler de Drive independiente del local
+        if self._cfg_drive().get("activo"):
+            self._verificar_drive()
+        else:
+            self.timer_drive.stop()
 
     # ------------------------------------------------------------------
     # Respaldo automático (periódico por días)
@@ -207,6 +252,75 @@ class GestorBackups(QObject):
 
     def respaldo_automatico_activo(self):
         return bool(self.config.get("automatico", False))
+
+    # ------------------------------------------------------------------
+    # Drive (Fase 2: configuración; la subida vive en Fase 3)
+    # ------------------------------------------------------------------
+    def _cfg_drive(self):
+        drive = self.config.get("drive")
+        if not isinstance(drive, dict):
+            drive = dict(DRIVE_CONFIG_POR_DEFECTO)
+            self.config["drive"] = drive
+        return drive
+
+    def drive_activo(self):
+        return bool(self._cfg_drive().get("activo", False))
+
+    def set_drive_activo(self, activo):
+        self._cfg_drive()["activo"] = bool(activo)
+        self._guardar_config()
+        # Fase 3: al activar, verificar de inmediato si corresponde subir
+        if activo:
+            self._verificar_drive()
+        else:
+            self.timer_drive.stop()
+
+    def periodo_drive(self):
+        try:
+            return max(1, int(self._cfg_drive().get(
+                "periodo_dias", PERIODO_DIAS_DRIVE_POR_DEFECTO)))
+        except (TypeError, ValueError):
+            return PERIODO_DIAS_DRIVE_POR_DEFECTO
+
+    def set_periodo_drive(self, dias):
+        try:
+            dias = max(1, int(dias))
+        except (TypeError, ValueError):
+            dias = PERIODO_DIAS_DRIVE_POR_DEFECTO
+        self._cfg_drive()["periodo_dias"] = dias
+        self._guardar_config()
+        # Fase 4: reprogramar de inmediato si el envío automático está activo
+        if self.drive_activo():
+            self._verificar_drive()
+
+    def drive_cuenta(self):
+        """Email de la cuenta de Drive vinculada (Fase 4, solo display)."""
+        return self._cfg_drive().get("cuenta")
+
+    def set_drive_cuenta(self, email):
+        self._cfg_drive()["cuenta"] = email or None
+        self._guardar_config()
+
+    def registrar_backup_drive(self, info):
+        """Guarda info del último backup subido a Drive (sin secretos)."""
+        self._cfg_drive()["ultimo_backup_drive"] = info
+        if info and info.get("carpeta_id"):
+            self._cfg_drive()["carpeta_id"] = info["carpeta_id"]
+        self._guardar_config()
+
+    def proxima_fecha_drive(self):
+        """Próxima subida automática a Drive, o None si no corresponde."""
+        if not self.drive_activo():
+            return None
+        ultimo = self._cfg_drive().get("ultimo_backup_drive") or {}
+        fecha_str = ultimo.get("fecha")
+        if not fecha_str:
+            return None
+        try:
+            return datetime.strptime(fecha_str, FORMATO_FECHA) + timedelta(
+                days=self.periodo_drive())
+        except (TypeError, ValueError):
+            return None
 
     def _fecha_ultimo_backup(self):
         """
@@ -292,7 +406,7 @@ class GestorBackups(QObject):
     # ------------------------------------------------------------------
     def realizar_backup(self):
         """
-        Realiza un respaldo completo de las bases de bases_g.
+        Realiza un respaldo completo de las bases de bases_g (síncrono).
 
         Crea una carpeta 'backup_YYYYMMDD_HHMMSS_MMM' dentro de backups_bases
         y copia allí cada base SQLite. Todos los respaldos se conservan.
@@ -302,55 +416,15 @@ class GestorBackups(QObject):
         self.backup_iniciado.emit()
 
         try:
-            ruta_origen = obtener_ruta_bases()
-
-            if not os.path.isdir(ruta_origen):
-                raise FileNotFoundError(
-                    f"No existe la carpeta de bases: {ruta_origen}"
-                )
-
-            bases = listar_bases_origen()
-
-            if not bases:
-                raise FileNotFoundError(
-                    "No se encontraron bases de datos SQLite en "
-                    f"{ruta_origen}"
-                )
-
-            carpeta_backup = os.path.join(
-                obtener_ruta_backups(),
-                datetime.now().strftime("backup_%Y%m%d_%H%M%S_%f")[:-3],
-            )
-            os.makedirs(carpeta_backup, exist_ok=True)
-
-            copiadas = 0
-            tamano_total = 0
-
-            for archivo in bases:
-                origen = os.path.join(ruta_origen, archivo)
-                destino = os.path.join(carpeta_backup, archivo)
-                self._copiar_base(origen, destino)
-                tamano_total += os.path.getsize(destino)
-                copiadas += 1
-
-            info = {
-                "carpeta": carpeta_backup,
-                "fecha": datetime.now().strftime(FORMATO_FECHA),
-                "bases": copiadas,
-                "tamano_bytes": tamano_total,
-            }
-
-            self.config["ultimo_backup"] = info
-            self._guardar_config()
-
-            # Reprogramar el próximo respaldo a partir de este
-            self._armar_timer()
+            info = self._copiar_respaldo_local()
+            self._registrar_backup_local(info)
 
             logging.info(
-                f"[BACKUP] Respaldo completado: {copiadas} base(s) en "
-                f"{carpeta_backup}"
+                f"[BACKUP] Respaldo completado: {info['bases']} base(s) en "
+                f"{info['carpeta']}"
             )
             self.backup_completado.emit(info)
+            self._programar_subida_drive()
 
             return info
 
@@ -358,6 +432,213 @@ class GestorBackups(QObject):
             logging.exception("[BACKUP] Error al realizar el respaldo")
             self.backup_fallido.emit(str(e))
             return None
+
+    def _copiar_respaldo_local(self):
+        """
+        Copia física del respaldo local. Sin señales, config ni timers:
+        apta para ejecutarse dentro de un worker (Fase 3).
+
+        Retorna el dict info o lanza excepción.
+        """
+        ruta_origen = obtener_ruta_bases()
+
+        if not os.path.isdir(ruta_origen):
+            raise FileNotFoundError(
+                f"No existe la carpeta de bases: {ruta_origen}"
+            )
+
+        bases = listar_bases_origen()
+
+        if not bases:
+            raise FileNotFoundError(
+                "No se encontraron bases de datos SQLite en "
+                f"{ruta_origen}"
+            )
+
+        carpeta_backup = os.path.join(
+            obtener_ruta_backups(),
+            datetime.now().strftime("backup_%Y%m%d_%H%M%S_%f")[:-3],
+        )
+        os.makedirs(carpeta_backup, exist_ok=True)
+
+        copiadas = 0
+        tamano_total = 0
+
+        for archivo in bases:
+            origen = os.path.join(ruta_origen, archivo)
+            destino = os.path.join(carpeta_backup, archivo)
+            self._copiar_base(origen, destino)
+            tamano_total += os.path.getsize(destino)
+            copiadas += 1
+
+        return {
+            "carpeta": carpeta_backup,
+            "fecha": datetime.now().strftime(FORMATO_FECHA),
+            "bases": copiadas,
+            "tamano_bytes": tamano_total,
+        }
+
+    def _registrar_backup_local(self, info):
+        """Actualiza config con el último respaldo y reprograma el timer."""
+        self.config["ultimo_backup"] = info
+        self._guardar_config()
+
+        # Reprogramar el próximo respaldo a partir de este
+        self._armar_timer()
+
+    # ------------------------------------------------------------------
+    # Respaldo local asíncrono (Fase 3)
+    # ------------------------------------------------------------------
+    def realizar_backup_async(self):
+        """
+        Lanza el respaldo local en un worker. Retorna True si se lanzó,
+        False si ya había uno en curso.
+        """
+        if self._backup_local_en_curso:
+            return False
+
+        from controller.workers_backups import BackupLocalWorker
+
+        self._backup_local_en_curso = True
+        self.backup_iniciado.emit()
+
+        worker = BackupLocalWorker(self)
+        self._workers_backup.append(worker)
+        worker.terminado.connect(self._on_backup_local_ok)
+        worker.fallido.connect(self._on_backup_local_fail)
+        worker.finished.connect(lambda: self._retirar_worker(worker))
+        worker.start()
+        return True
+
+    def _on_backup_local_ok(self, info):
+        self._backup_local_en_curso = False
+        try:
+            self._registrar_backup_local(info)
+        except Exception:
+            logging.exception("[BACKUP] no se pudo registrar el respaldo")
+        logging.info(
+            f"[BACKUP] Respaldo completado: {info.get('bases')} base(s) en "
+            f"{info.get('carpeta')}"
+        )
+        self.backup_completado.emit(info)
+        self._programar_subida_drive()
+
+    def _on_backup_local_fail(self, mensaje):
+        self._backup_local_en_curso = False
+        logging.error(f"[BACKUP] respaldo asíncrono fallido: {mensaje}")
+        self.backup_fallido.emit(mensaje)
+
+    def _retirar_worker(self, worker):
+        try:
+            if worker in self._workers_backup:
+                self._workers_backup.remove(worker)
+        except Exception:
+            pass
+
+    # ------------------------------------------------------------------
+    # Subida a Drive asíncrona (Fase 3)
+    # ------------------------------------------------------------------
+    def _drive_service(self):
+        """Crea el servicio Drive (fábrica inyectable en tests)."""
+        if self._drive_service_factory is not None:
+            return self._drive_service_factory()
+        from controller.drive_backups import DriveBackupService
+        return DriveBackupService()
+
+    def _drive_vencido(self):
+        """True si corresponde subir a Drive (activo y plazo cumplido)."""
+        if not self.drive_activo():
+            return False
+        proxima = self.proxima_fecha_drive()
+        if proxima is None:
+            return True  # nunca se subió: corresponde subir
+        return datetime.now() >= proxima
+
+    def subir_ultimo_a_drive_async(self, manual=False):
+        """
+        Sube el último respaldo local a Drive en un worker.
+
+        manual=True omite el chequeo de vencimiento (reintento sin repetir
+        el backup local). Retorna True si se lanzó la subida.
+        """
+        if self._subida_drive_en_curso:
+            return False
+
+        try:
+            from controller.restore_backups import ruta_ultimo_respaldo
+        except Exception as e:
+            self.backup_drive_fallido.emit(f"No se pudo resolver respaldos: {e}")
+            return False
+
+        carpeta = ruta_ultimo_respaldo()
+        if not carpeta:
+            self.backup_drive_fallido.emit("Sin respaldo local para subir a Drive")
+            return False
+
+        if not manual and not self._drive_vencido():
+            return False
+
+        from controller.workers_backups import DriveUploadWorker
+
+        self._subida_drive_en_curso = True
+        self.backup_drive_iniciado.emit()
+
+        worker = DriveUploadWorker(self, carpeta)
+        self._workers_backup.append(worker)
+        worker.terminado.connect(self._on_drive_ok)
+        worker.fallido.connect(self._on_drive_fail)
+        worker.finished.connect(lambda: self._retirar_worker(worker))
+        worker.start()
+        return True
+
+    def _on_drive_ok(self, resultado):
+        self._subida_drive_en_curso = False
+        try:
+            archivos = resultado.get("archivos", [])
+            self.registrar_backup_drive({
+                "nombre": resultado.get("nombre"),
+                "fecha": datetime.now().strftime(FORMATO_FECHA),
+                "bases": len(archivos),
+                "carpeta_id": resultado.get("carpeta_id"),
+            })
+        except Exception:
+            logging.exception("[DRIVE] no se pudo registrar la subida")
+        logging.info(f"[DRIVE] subida completada: {resultado.get('nombre')}")
+        self.backup_drive_completado.emit(resultado)
+        self._armar_timer_drive()
+
+    def _on_drive_fail(self, mensaje):
+        self._subida_drive_en_curso = False
+        logging.error(f"[DRIVE] subida fallida: {mensaje}")
+        self.backup_drive_fallido.emit(mensaje)
+        self._armar_timer_drive()
+
+    def _programar_subida_drive(self):
+        """Tras un backup local OK, subir a Drive si corresponde."""
+        try:
+            if self.drive_activo() and self._drive_vencido():
+                self.subir_ultimo_a_drive_async()
+        except Exception:
+            logging.exception("[DRIVE] no se pudo programar la subida")
+
+    def _verificar_drive(self):
+        """Scheduler Drive: subir si venció y reprogramar el timer."""
+        if not self.drive_activo():
+            self.timer_drive.stop()
+            return
+        if self._drive_vencido():
+            self.subir_ultimo_a_drive_async()
+        self._armar_timer_drive()
+
+    def _armar_timer_drive(self):
+        proxima = self.proxima_fecha_drive()
+        if proxima is None:
+            self.timer_drive.stop()
+            return
+        segundos = (proxima - datetime.now()).total_seconds()
+        if segundos < 60:
+            segundos = 60
+        self.timer_drive.start(int(segundos * 1000))
 
     def _copiar_base(self, origen, destino):
         """

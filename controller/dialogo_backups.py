@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QProgressBar,
     QPushButton,
     QSpinBox,
     QVBoxLayout,
@@ -148,6 +149,70 @@ class DialogoBackups(QDialog):
         lbl_ayuda.setWordWrap(True)
         form.addRow(lbl_ayuda)
 
+        # ---------------- Google Drive (Fase 4) ----------------
+        grupo_drive = QGroupBox("Google Drive")
+        layout.addWidget(grupo_drive)
+
+        v_drive = QVBoxLayout(grupo_drive)
+
+        fila_conexion = QHBoxLayout()
+        self.lbl_drive_estado = QLabel("Drive: no conectado")
+        self.lbl_drive_estado.setWordWrap(True)
+        fila_conexion.addWidget(self.lbl_drive_estado, 1)
+
+        self.btn_drive_conectar = QPushButton("Conectar Drive")
+        self.btn_drive_conectar.setStyleSheet(_push_style())
+        self.btn_drive_conectar.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_drive_conectar.clicked.connect(self._conectar_drive)
+        fila_conexion.addWidget(self.btn_drive_conectar)
+
+        self.btn_drive_desconectar = QPushButton("Desconectar")
+        self.btn_drive_desconectar.setStyleSheet(_push_style())
+        self.btn_drive_desconectar.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_drive_desconectar.clicked.connect(self._desconectar_drive)
+        fila_conexion.addWidget(self.btn_drive_desconectar)
+        v_drive.addLayout(fila_conexion)
+
+        self.lbl_drive_cuenta = QLabel("Cuenta: ---")
+        v_drive.addWidget(self.lbl_drive_cuenta)
+
+        self.btn_drive_subir = QPushButton("Subir último respaldo a Drive ahora")
+        self.btn_drive_subir.setStyleSheet(_push_style())
+        self.btn_drive_subir.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_drive_subir.clicked.connect(self._subir_drive_ahora)
+        v_drive.addWidget(self.btn_drive_subir)
+
+        self.bar_drive = QProgressBar()
+        self.bar_drive.setRange(0, 1)
+        self.bar_drive.setValue(0)
+        self.bar_drive.setTextVisible(False)
+        self.bar_drive.setVisible(False)
+        v_drive.addWidget(self.bar_drive)
+
+        form_drive = QFormLayout()
+        self.chk_drive_auto = QCheckBox("Activar subida automática a Drive")
+        self.chk_drive_auto.toggled.connect(self._cambiar_drive_auto)
+        form_drive.addRow(self.chk_drive_auto)
+
+        self.spin_drive_periodo = QSpinBox()
+        self.spin_drive_periodo.setRange(1, 365)
+        self.spin_drive_periodo.setSuffix(" día(s)")
+        self.spin_drive_periodo.setValue(self.gestor.periodo_drive())
+        self.spin_drive_periodo.valueChanged.connect(self._cambiar_drive_periodo)
+        form_drive.addRow("Cada:", self.spin_drive_periodo)
+        v_drive.addLayout(form_drive)
+
+        self.lbl_drive_ultimo = QLabel("Último envío: ---")
+        self.lbl_drive_ultimo.setWordWrap(True)
+        v_drive.addWidget(self.lbl_drive_ultimo)
+
+        self.lbl_drive_proximo = QLabel("Próximo envío: ---")
+        v_drive.addWidget(self.lbl_drive_proximo)
+
+        self.lbl_drive_error = QLabel("")
+        self.lbl_drive_error.setWordWrap(True)
+        v_drive.addWidget(self.lbl_drive_error)
+
         # ---------------- Botones ----------------
         fila_botones = QHBoxLayout()
 
@@ -171,24 +236,86 @@ class DialogoBackups(QDialog):
         self.chk_automatico.blockSignals(False)
         self._actualizar_estado()
 
+        # Fase 4: señales async (local + Drive) y estado inicial de Drive.
+        # Se desconectan al cerrar para no tocar un diálogo destruido.
+        self._senales_conectadas = False
+        self._drive_connect_worker = None
+        try:
+            self.gestor.backup_iniciado.connect(self._on_local_iniciado)
+            self.gestor.backup_completado.connect(self._on_local_ok)
+            self.gestor.backup_fallido.connect(self._on_local_fail)
+            self.gestor.backup_drive_iniciado.connect(self._on_drive_iniciado)
+            self.gestor.backup_drive_completado.connect(self._on_drive_ok)
+            self.gestor.backup_drive_fallido.connect(self._on_drive_fail)
+            self._senales_conectadas = True
+        except Exception:
+            pass
+        self.chk_drive_auto.blockSignals(True)
+        self.chk_drive_auto.setChecked(self.gestor.drive_activo())
+        self.chk_drive_auto.blockSignals(False)
+        self._actualizar_drive_estado()
+
+    def _desconectar_senales(self):
+        if not getattr(self, "_senales_conectadas", False):
+            return
+        self._senales_conectadas = False
+        pares = [
+            (self.gestor.backup_iniciado, self._on_local_iniciado),
+            (self.gestor.backup_completado, self._on_local_ok),
+            (self.gestor.backup_fallido, self._on_local_fail),
+            (self.gestor.backup_drive_iniciado, self._on_drive_iniciado),
+            (self.gestor.backup_drive_completado, self._on_drive_ok),
+            (self.gestor.backup_drive_fallido, self._on_drive_fail),
+        ]
+        for senal, slot in pares:
+            try:
+                senal.disconnect(slot)
+            except Exception:
+                pass
+
+    def reject(self):
+        self._desconectar_senales()
+        super().reject()
+
+    def closeEvent(self, event):
+        self._desconectar_senales()
+        super().closeEvent(event)
+
     # ------------------------------------------------------------------
     # Acciones
     # ------------------------------------------------------------------
     def _respaldar_manual(self):
+        # Fase 4: respaldo local asíncrono (la UI no se congela).
         self.btn_respaldar.setEnabled(False)
         self.lbl_estado.setText("Realizando respaldo...")
 
-        info = self.gestor.realizar_backup()
+        if not self.gestor.realizar_backup_async():
+            self.btn_respaldar.setEnabled(True)
+            self.lbl_estado.setText("Ya hay un respaldo en curso...")
 
-        self.btn_respaldar.setEnabled(True)
+    def _on_local_iniciado(self):
+        try:
+            self.btn_respaldar.setEnabled(False)
+            self.lbl_estado.setText("Realizando respaldo...")
+        except Exception:
+            pass
 
-        if info:
+    def _on_local_ok(self, info):
+        try:
+            self.btn_respaldar.setEnabled(True)
             self._actualizar_estado()
             self.lbl_estado.setText(
-                f"Respaldo completado: {info['bases']} base(s) respaldada(s)."
+                f"Respaldo completado: {info.get('bases')} base(s) respaldada(s)."
             )
-        else:
-            self.lbl_estado.setText("El respaldo no se pudo completar.")
+        except Exception:
+            pass
+
+    def _on_local_fail(self, mensaje):
+        try:
+            self.btn_respaldar.setEnabled(True)
+            self.lbl_estado.setText(f"El respaldo no se pudo completar: {mensaje}")
+        except Exception:
+            pass
 
     def _cambiar_automatico(self, activo):
         if activo:
@@ -245,3 +372,152 @@ class DialogoBackups(QDialog):
             f"Carpeta de respaldos: {obtener_ruta_backups()}\n"
             f"Respaldo(s) existente(s): {cantidad}"
         )
+
+    # ------------------------------------------------------------------
+    # Google Drive (Fase 4)
+    # ------------------------------------------------------------------
+    def _conectar_drive(self):
+        if getattr(self, "_drive_connect_worker", None) is not None:
+            return
+        from controller.workers_backups import DriveConnectWorker
+
+        self.btn_drive_conectar.setEnabled(False)
+        self.lbl_drive_estado.setText("Drive: conectando (puede abrir el navegador)...")
+
+        worker = DriveConnectWorker()
+        worker.setParent(self)
+        self._drive_connect_worker = worker
+        worker.terminado.connect(self._on_connect_ok)
+        worker.fallido.connect(self._on_connect_fail)
+        worker.finished.connect(self._on_connect_finished)
+        worker.start()
+
+    def _on_connect_finished(self):
+        self._drive_connect_worker = None
+        try:
+            self.btn_drive_conectar.setEnabled(True)
+        except Exception:
+            pass
+
+    def _on_connect_ok(self, email):
+        try:
+            self.gestor.set_drive_cuenta(email)
+        except Exception:
+            pass
+        self._actualizar_drive_estado()
+        self.lbl_drive_error.setText("")
+
+    def _on_connect_fail(self, mensaje):
+        self.lbl_drive_estado.setText("Drive: no conectado")
+        self.lbl_drive_error.setText(f"No se pudo conectar: {mensaje}")
+
+    def _desconectar_drive(self):
+        try:
+            from controller.drive_backups import DriveBackupService
+            DriveBackupService().desconectar()
+        except Exception:
+            pass
+        try:
+            self.gestor.set_drive_cuenta(None)
+        except Exception:
+            pass
+        self._actualizar_drive_estado()
+        self.lbl_drive_error.setText("Cuenta desvinculada en este equipo.")
+
+    def _subir_drive_ahora(self):
+        self.lbl_drive_error.setText("")
+        if not self.gestor.subir_ultimo_a_drive_async(manual=True):
+            if getattr(self.gestor, "_subida_drive_en_curso", False):
+                self.lbl_drive_error.setText("Ya hay una subida a Drive en curso...")
+            else:
+                self.lbl_drive_error.setText(
+                    "No hay respaldo local para subir. Realice un respaldo primero."
+                )
+
+    def _on_drive_iniciado(self):
+        try:
+            self.btn_drive_subir.setEnabled(False)
+            self.bar_drive.setRange(0, 0)
+            self.bar_drive.setVisible(True)
+            self.lbl_drive_error.setText("Subiendo a Drive...")
+        except Exception:
+            pass
+
+    def _on_drive_ok(self, resultado):
+        try:
+            self.btn_drive_subir.setEnabled(True)
+            self.bar_drive.setRange(0, 1)
+            self.bar_drive.setValue(1)
+            self.bar_drive.setVisible(False)
+            self._actualizar_drive_estado()
+            self.lbl_drive_error.setText(
+                f"Subida completa: {resultado.get('nombre')} "
+                f"({len(resultado.get('archivos', []))} base(s))."
+            )
+        except Exception:
+            pass
+
+    def _on_drive_fail(self, mensaje):
+        try:
+            self.btn_drive_subir.setEnabled(True)
+            self.bar_drive.setRange(0, 1)
+            self.bar_drive.setValue(0)
+            self.bar_drive.setVisible(False)
+            self.lbl_drive_error.setText(f"Subida a Drive fallida: {mensaje}")
+        except Exception:
+            pass
+
+    def _cambiar_drive_auto(self, activo):
+        try:
+            self.gestor.set_drive_activo(activo)
+        except Exception:
+            pass
+        self._actualizar_drive_estado()
+        if activo:
+            self.lbl_drive_error.setText(
+                f"Subida automática a Drive cada {self.spin_drive_periodo.value()} día(s)."
+            )
+        else:
+            self.lbl_drive_error.setText("Subida automática a Drive desactivada.")
+
+    def _cambiar_drive_periodo(self, dias):
+        if self.chk_drive_auto.isChecked():
+            try:
+                self.gestor.set_periodo_drive(dias)
+            except Exception:
+                pass
+            self._actualizar_drive_estado()
+
+    def _actualizar_drive_estado(self):
+        try:
+            cuenta = self.gestor.drive_cuenta()
+        except Exception:
+            cuenta = None
+        if cuenta:
+            self.lbl_drive_estado.setText("Drive: conectado")
+            self.lbl_drive_cuenta.setText(f"Cuenta: {cuenta}")
+        else:
+            self.lbl_drive_estado.setText("Drive: no conectado")
+            self.lbl_drive_cuenta.setText("Cuenta: ---")
+
+        try:
+            ultimo = (self.gestor.config.get("drive") or {}).get("ultimo_backup_drive")
+        except Exception:
+            ultimo = None
+        if ultimo:
+            self.lbl_drive_ultimo.setText(
+                f"Último envío: {ultimo.get('fecha')} ({ultimo.get('nombre')})"
+            )
+        else:
+            self.lbl_drive_ultimo.setText("Último envío: ---")
+
+        try:
+            proxima = self.gestor.proxima_fecha_drive()
+        except Exception:
+            proxima = None
+        if proxima is None:
+            self.lbl_drive_proximo.setText("Próximo envío: ---")
+        else:
+            self.lbl_drive_proximo.setText(
+                f"Próximo envío: {proxima.strftime('%d/%m/%Y %H:%M')}"
+            )
