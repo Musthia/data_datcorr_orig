@@ -1,5 +1,4 @@
 import sqlite3
-from database.conexion import get_conn
 import os
 
 class DatcorrDAO:
@@ -8,48 +7,49 @@ class DatcorrDAO:
         self.ruta_db = ruta_db
 
     def insertar(self, parte_num, fecha, paquete, expediente, denominacion, estado):
-        with get_conn(self.ruta_db) as conn:
-            cursor = conn.cursor()
+        conn = sqlite3.connect(self.ruta_db)
+        cursor = conn.cursor()
 
-            cursor.execute("""
+        cursor.execute("""
             INSERT INTO Datcorr_database (
                 "parte_num", "fecha", "paquete", "expediente", "denominacion", "estado", "registro"
             )
             VALUES (?, ?, ?, ?, ?, ?, datetime('now','localtime'))
-            """, (
+        """, (
             parte_num,             fecha,             paquete,             expediente,             denominacion,             estado
-            ))
+        ))
 
-            conn.commit()
-            id_insertado = cursor.lastrowid
+        conn.commit()
+        id_insertado = cursor.lastrowid
+        conn.close()
         return id_insertado
 
     def actualizar(self, id_registro, columna, valor):
-        # whitelist anti-SQL injection
-        if columna not in {"denominacion", "estado", "expediente", "fecha", "id_Datcorr_database", "id_datcorr_database", "paquete", "parte_num", "registro"}:
-            raise ValueError(f"Columna no permitida: {columna}")
-        with get_conn(self.ruta_db) as conn:
-            cursor = conn.cursor()
-            # columna entre comillas para soportar ñ/acentos
-            cursor.execute(
+        conn = sqlite3.connect(self.ruta_db)
+        cursor = conn.cursor()
+        # columna entre comillas para soportar ñ/acentos
+        cursor.execute(
             f'UPDATE Datcorr_database SET "{columna}" = ? WHERE "id_Datcorr_database" = ?',
             (valor, id_registro)
-            )
-            conn.commit()
+        )
+        conn.commit()
+        conn.close()
 
     def eliminar(self, id_registro):
-        with get_conn(self.ruta_db) as conn:
-            cursor = conn.cursor()
-            cursor.execute(
+        conn = sqlite3.connect(self.ruta_db)
+        cursor = conn.cursor()
+        cursor.execute(
             "DELETE FROM Datcorr_database WHERE id_datcorr_database = ?",
             (id_registro,)
-            )
-            conn.commit()
+        )
+        conn.commit()
+        conn.close()
 
     def obtener_todos(self):
-        with get_conn(self.ruta_db) as conn:
-            cursor = conn.cursor()
-            cursor.execute("SELECT * FROM Datcorr_database ORDER BY id_Datcorr_database")
-            columnas = [desc[0] for desc in cursor.description]
-            resultados = [dict(zip(columnas, row)) for row in cursor.fetchall()]
+        conn = sqlite3.connect(self.ruta_db)
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM Datcorr_database ORDER BY id_Datcorr_database")
+        columnas = [desc[0] for desc in cursor.description]
+        resultados = [dict(zip(columnas, row)) for row in cursor.fetchall()]
+        conn.close()
         return resultados

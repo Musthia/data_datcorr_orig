@@ -43,8 +43,9 @@ for %%f in (model\datcorr_dao_*.py) do (
 
 REM 4. Compilar - MODO ONEDIR: todos los archivos al lado del exe (no en temp)
 echo [4/4] Ejecutando PyInstaller (modo onedir - archivos junto al exe) ...
-echo NOTA: Modo onedir mantiene ui/, model/, img/ junto al exe en dist/base_datcorr/.
-echo       No se usa _MEIPASS temporal. Solo bases_g/*.db se agregan manualmente.
+echo NOTA: Modo onedir mantiene ui/ y model/ junto al exe en dist/base_datcorr/.
+echo       img/ y bases_g/*.db NO se empaquetan: se agregan manualmente al lado del exe.
+echo       Las plantillas NUEVAS se guardan en exe_dir/ui y exe_dir/model
 echo       Las plantillas NUEVAS se guardan en exe_dir/ui y exe_dir/model
 echo       y son detectadas automaticamente sin recompilar.
 echo.
@@ -53,7 +54,6 @@ set PYI_MODE=--onedir
 
 pyinstaller --noconfirm --clean %PYI_MODE% --windowed ^
   --icon "img\Musthia.ico" ^
-  --add-data "img;img" ^
   --add-data "ui;ui" ^
   --add-data "model;model" ^
   --hidden-import ui.labels_png_rc ^
@@ -96,6 +96,11 @@ if "%PYI_MODE%"=="--onedir" (
     if not exist "dist\base_datcorr\guia_anexion" mkdir "dist\base_datcorr\guia_anexion"
     if not exist "dist\base_datcorr\copias" mkdir "dist\base_datcorr\copias"
     echo   Carpetas guia creadas: bases_g, ui, model, archivados_bd, backups_bases, database, img, anexion, guia_anexion, copias
+    echo Sincronizando ui/*.ui, ui/plantilla_*.py y model/datcorr_dao_*.py al lado del exe ...
+    copy /Y "ui\*.ui" "dist\base_datcorr\ui\" >nul
+    copy /Y "ui\plantilla_*.py" "dist\base_datcorr\ui\" >nul
+    copy /Y "model\datcorr_dao_*.py" "dist\base_datcorr\model\" >nul
+    echo   ui/ y model/ sincronizados junto al exe (img/ y bases_g/*.db se agregan a mano)
 ) else (
     echo Creando carpetas externas en dist\ ...
     if not exist "dist\bases_g" mkdir "dist\bases_g"
@@ -124,8 +129,8 @@ echo.
 echo ======================================================
 if "%PYI_MODE%"=="--onedir" (
     echo  Compilacion terminada. Ejecute dist\base_datcorr\base_datcorr.exe
-    echo  Todos los archivos necesarios estan en dist\base_datcorr\ junto al exe
-    echo  Solo bases_g\*.db se agregan manualmente.
+    echo  ui/ y model/ estan sincronizados en dist\base_datcorr\ junto al exe
+    echo  Solo img/ y bases_g\*.db se agregan manualmente.
 ) else (
     echo  Compilacion terminada. Ejecute dist\base_datcorr.exe
 )

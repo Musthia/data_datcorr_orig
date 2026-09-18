@@ -254,3 +254,277 @@ def es_campo_habilitado(plantilla, db_col):
     if habilitados is None:
         return True
     return db_col in habilitados
+
+
+# ======================================================================
+# Checks "mantener valor" por input (limpieza selectiva tras guardar)
+# ======================================================================
+# Semántica pedida:
+#   - Check ACTIVADO (defecto)  -> NO se limpia el campo tras guardar.
+#   - Check DESACTIVADO (sin check) -> SÍ se limpia el campo tras guardar.
+# El usuario puede activar/desactivar cada check en cualquier momento
+# de la carga; el próximo guardado respeta el estado actual.
+
+def instalar_checks_mantener(plantilla, pares):
+    """
+    Crea un QCheckBox junto a cada input de carga, en una columna propia
+    ENTRE el label y el input.
+
+    Layout resultante (grillas label col 0 / input col 1 / tree col 2):
+        col 0 = label | col 1 = check (angosta, centrada) |
+        col 2 = input | col 3 = treeview de la sesión.
+
+    Args:
+        plantilla: instancia de la plantilla (con atributo .ui cargado).
+        pares: iterable de (db_col, widget QLineEdit).
+
+    - Cada check nace ACTIVADO (conservar valor tras guardar).
+    - Los checks de campos deshabilitados quedan deshabilitados.
+    - Todos los checks comparten la misma columna -> quedan alineados,
+      sin escalonado; la columna es angosta y no quita espacio al resto.
+    - Guarda el dict {db_col: QCheckBox} en plantilla._checks_mantener.
+
+    Returns:
+        dict {db_col: QCheckBox} instalado.
+    """
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QCheckBox, QGridLayout
+
+    checks = dict(getattr(plantilla, '_checks_mantener', None) or {})
+    root = getattr(plantilla, 'ui', plantilla)
+
+    # Quitar checks de una instalación anterior (quedan fuera de la grilla).
+    for anterior in checks.values():
+        try:
+            grid_vieja = _grid_que_contiene(root, anterior)
+            if grid_vieja is not None:
+                grid_vieja.removeWidget(anterior)
+            anterior.deleteLater()
+        except Exception:
+            pass
+    checks = {}
+
+    # Filas de cada input dentro de su grilla.
+    ubicaciones = []  # (db_col, widget, grid, fila)
+    for db_col, widget in pares:
+        if widget is None:
+            continue
+        grid = _grid_que_contiene(root, widget)
+        if grid is None:
+            continue
+        try:
+            idx = grid.indexOf(widget)
+            if idx < 0:
+                continue
+            fila, _col, _rs, _cs = grid.getItemPosition(idx)
+            ubicaciones.append((db_col, widget, grid, fila))
+        except Exception:
+            continue
+    if not ubicaciones:
+        plantilla._checks_mantener = checks
+        return checks
+
+    # Reestructurar cada grilla una sola vez: abrir la columna del check
+    # (desplaza inputs y treeview a la derecha) y fijar stretches.
+    grillas_vistas = set()
+    for _db, _w, grid, _fila in ubicaciones:
+        if id(grid) in grillas_vistas:
+            continue
+        grillas_vistas.add(id(grid))
+        try:
+            _abrir_columna_check(grid, _columna_inputs(grid, ubicaciones, grid))
+        except Exception:
+            continue
+
+    for db_col, widget, grid, fila in ubicaciones:
+        try:
+            cb = QCheckBox()
+            # Sin texto para no ensanchar la grilla; la semántica va en el tooltip.
+            cb.setText("")
+            cb.setChecked(True)
+            cb.setCursor(Qt.CursorShape.PointingHandCursor)
+            try:
+                cb.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+            except Exception:
+                pass
+            # Ancho fijo: columna angosta, uniforme y alineada.
+            try:
+                cb.setFixedWidth(22)
+            except Exception:
+                pass
+            cb.setToolTip(
+                "Mantener valor tras guardar — activado: conserva el valor; "
+                "desactivado: limpia el campo al guardar."
+            )
+            try:
+                cb.setAccessibleName(f"Mantener {db_col}")
+                cb.setAccessibleDescription(cb.toolTip())
+            except Exception:
+                pass
+
+            try:
+                grid.addWidget(
+                    cb, fila, _COL_CHECK,
+                    Qt.AlignmentFlag.AlignCenter,
+                )
+            except Exception:
+                continue
+
+            if not es_campo_habilitado(plantilla, db_col):
+                try:
+                    cb.setEnabled(False)
+                except Exception:
+                    pass
+
+            checks[db_col] = cb
+        except Exception:
+            continue
+
+    plantilla._checks_mantener = checks
+    return checks
+
+
+# Columna destinada a los checks (entre labels col 0 e inputs desplazados a col 2).
+_COL_CHECK = 1
+
+
+def _columna_inputs(grid, ubicaciones, grid_objetivo):
+    """Columna más común de los inputs dentro de la grilla (normalmente 1)."""
+    cols = []
+    for _db, widget, grid, _fila in ubicaciones:
+        if grid is not grid_objetivo:
+            continue
+        try:
+            idx = grid.indexOf(widget)
+            if idx >= 0:
+                cols.append(grid.getItemPosition(idx)[1])
+        except Exception:
+            continue
+    if not cols:
+        return 1
+    return max(set(cols), key=cols.count)
+
+
+def _abrir_columna_check(grid, col_check=_COL_CHECK):
+    """
+    Inserta la columna de checks en `col_check` desplazando +1 todo item
+    con columna >= col_check (inputs, treeview, botón) y ensanchando +1
+    el colspan de los items que la atraviesan (ej. botón Guardar).
+    Luego fija stretches y ancho mínimo para que la columna del check
+    sea angosta y no reste espacio a inputs ni al treeview.
+    """
+    from PySide6.QtWidgets import QGridLayout
+
+    if not isinstance(grid, QGridLayout):
+        return
+    # Ya abierta (los inputs ya no están en col_check): no tocar.
+    if getattr(grid, '_col_check_abierta', False):
+        return
+
+    # Foto de todos los items antes de mover.
+    infos = []
+    try:
+        total = grid.count()
+    except Exception:
+        return
+    for i in range(total):
+        try:
+            item = grid.itemAt(i)
+            r, c, rs, cs = grid.getItemPosition(i)
+            infos.append((item, item.widget(), r, c, rs, cs))
+        except Exception:
+            continue
+
+    for item, widget, _r, _c, _rs, _cs in infos:
+        try:
+            if widget is not None:
+                grid.removeWidget(widget)
+            else:
+                grid.removeItem(item)
+        except Exception:
+            continue
+
+    for item, widget, r, c, rs, cs in infos:
+        nc, ncs = c, cs
+        if c >= col_check:
+            nc = c + 1
+        elif c + cs > col_check:
+            ncs = cs + 1
+        try:
+            if widget is not None:
+                grid.addWidget(widget, r, nc, rs, ncs)
+            else:
+                grid.addItem(item, r, nc, rs, ncs)
+        except Exception:
+            continue
+
+    # La columna del check no se expande; inputs y treeview sí.
+    try:
+        grid.setColumnStretch(0, 0)
+        grid.setColumnStretch(col_check, 0)
+        grid.setColumnStretch(col_check + 1, 1)
+        grid.setColumnStretch(col_check + 2, 2)
+        grid.setColumnMinimumWidth(col_check, 26)
+    except Exception:
+        pass
+
+    try:
+        grid._col_check_abierta = True
+    except Exception:
+        pass
+
+
+def _grid_que_contiene(root, widget):
+    """Devuelve el QGridLayout (hijo de root) que contiene a widget, o None."""
+    try:
+        from PySide6.QtWidgets import QGridLayout
+        directo = root.layout() if hasattr(root, 'layout') else None
+        candidatos = []
+        if directo is not None:
+            candidatos.append(directo)
+        try:
+            for lay in root.findChildren(QGridLayout):
+                if lay not in candidatos:
+                    candidatos.append(lay)
+        except Exception:
+            pass
+        for grid in candidatos:
+            try:
+                if isinstance(grid, QGridLayout) and grid.indexOf(widget) >= 0:
+                    return grid
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return None
+
+
+def debe_limpiar_campo(plantilla, db_col):
+    """
+    True si el campo debe limpiarse tras guardar.
+
+    - Con check existente y SIN check (desactivado) -> True (limpiar).
+    - Con check existente y ACTIVADO -> False (conservar).
+    - Sin check instalado -> True (comportamiento clásico: limpiar).
+    """
+    try:
+        checks = getattr(plantilla, '_checks_mantener', None) or {}
+        cb = checks.get(db_col)
+        if cb is None:
+            return True
+        return not bool(cb.isChecked())
+    except Exception:
+        return True
+
+
+def sincronizar_checks_habilitados(plantilla):
+    """Deshabilita los checks de campos no habilitados (y habilita el resto)."""
+    try:
+        checks = getattr(plantilla, '_checks_mantener', None) or {}
+        for db_col, cb in checks.items():
+            try:
+                cb.setEnabled(bool(es_campo_habilitado(plantilla, db_col)))
+            except Exception:
+                continue
+    except Exception:
+        pass

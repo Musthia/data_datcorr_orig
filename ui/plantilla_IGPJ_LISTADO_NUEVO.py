@@ -58,7 +58,7 @@ from ui.styles import (
     style_lineedit_validation,
 )
 
-from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado
+from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado, instalar_checks_mantener, debe_limpiar_campo
 from controller.delegates_carga import EditorAlturaCompletaDelegate
 from ui.fondo_manager import aplicar_fondo_efecto_actual
 
@@ -150,6 +150,27 @@ class Plantilla(QWidget):
         # Aplicar campos habilitados (los deshabilitados quedan en "-")
         try:
             aplicar_campos_habilitados(self, campos_habilitados)
+        except Exception:
+            pass
+
+        # Checks "mantener valor" por input (activado = conserva, sin check = limpia).
+        # Dinámicos: pueden activarse/desactivarse en cualquier momento de la carga.
+        try:
+            instalar_checks_mantener(self, [
+                ("carpetas", getattr(self.ui, "line_carpetas_listado_nuevo", None)),
+                ("caja", getattr(self.ui, "line_caja_listado_nuevo", None)),
+                ("observacion", getattr(self.ui, "line_observaciones_listado_nuevo", None)),
+                ("prefijo", getattr(self.ui, "line_prefijo_listado_nuevo", None)),
+                ("legajo", getattr(self.ui, "line_legajo_listado_nuevo", None)),
+                ("localidad", getattr(self.ui, "line_localidad_listado_nuevo", None)),
+                ("entidad", getattr(self.ui, "line_entidad_listado_nuevo", None)),
+                ("anio", getattr(self.ui, "line_anio_listado_nuevo", None)),
+                ("expediente", getattr(self.ui, "line_expediente_listado_nuevo", None)),
+                ("documento", getattr(self.ui, "line_documento_listado_nuevo", None)),
+                ("estado", getattr(self.ui, "line_estado_listado_nuevo", None)),
+                ("ingreso", getattr(self.ui, "line_ingreso_listado_nuevo", None)),
+                ("egreso", getattr(self.ui, "line_egreso_listado_nuevo", None)),
+            ])
         except Exception:
             pass
         try:
@@ -710,22 +731,28 @@ class Plantilla(QWidget):
             self._label_aviso = None
 
     def limpiar_campos(self):
-        #self.ui.line_carpetas_listado_nuevo.clear()
-        #self.ui.line_caja_listado_nuevo.clear()
-        #self.ui.line_observaciones_listado_nuevo.clear()
-        #self.ui.line_prefijo_listado_nuevo.clear()
-        if es_campo_habilitado(self, "legajo"):
-            self.ui.line_legajo_listado_nuevo.clear()
-        if es_campo_habilitado(self, "localidad"):
-            self.ui.line_localidad_listado_nuevo.clear()
-        if es_campo_habilitado(self, "entidad"):
-            self.ui.line_entidad_listado_nuevo.clear()
-        #self.ui.line_anio_listado_nuevo.clear()
-        #self.ui.line_expediente_listado_nuevo.clear()        
-        #self.ui.line_documento_listado_nuevo.clear()
-        #self.ui.line_estado_listado_nuevo.clear()
-        #self.ui.line_ingreso_listado_nuevo.clear()
-        #self.ui.line_egreso_listado_nuevo.clear()
+        # Limpieza selectiva: solo se limpia el campo cuyo check está SIN check.
+        # Check activado (defecto) = conserva el valor tras guardar.
+        for db_col, widget in [
+            ("carpetas", self.ui.line_carpetas_listado_nuevo),
+            ("caja", self.ui.line_caja_listado_nuevo),
+            ("observacion", self.ui.line_observaciones_listado_nuevo),
+            ("prefijo", self.ui.line_prefijo_listado_nuevo),
+            ("legajo", self.ui.line_legajo_listado_nuevo),
+            ("localidad", self.ui.line_localidad_listado_nuevo),
+            ("entidad", self.ui.line_entidad_listado_nuevo),
+            ("anio", self.ui.line_anio_listado_nuevo),
+            ("expediente", self.ui.line_expediente_listado_nuevo),
+            ("documento", self.ui.line_documento_listado_nuevo),
+            ("estado", self.ui.line_estado_listado_nuevo),
+            ("ingreso", self.ui.line_ingreso_listado_nuevo),
+            ("egreso", self.ui.line_egreso_listado_nuevo),
+        ]:
+            if es_campo_habilitado(self, db_col) and debe_limpiar_campo(self, db_col):
+                try:
+                    widget.clear()
+                except Exception:
+                    pass
 
         self.ui.line_entidad_listado_nuevo.setFocus()
 

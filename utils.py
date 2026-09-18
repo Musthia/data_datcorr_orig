@@ -12,12 +12,25 @@ def ruta_recurso(relativa):
     """
     Devuelve la ruta absoluta de un recurso empaquetado (imágenes, etc.).
 
-    Cuando la app está compilada con PyInstaller (--onefile), los recursos
-    quedan dentro de sys._MEIPASS; en desarrollo se resuelven desde la
+    En producción (--onedir) busca primero AL LADO del exe (exe_dir),
+    donde el usuario coloca manualmente img/ y otros recursos, y luego
+    en sys._MEIPASS (_internal). En desarrollo se resuelve desde la
     carpeta del proyecto.
     """
     if getattr(sys, 'frozen', False):
-        base = getattr(sys, '_MEIPASS', os.path.dirname(sys.executable))
+        exe_dir = os.path.dirname(sys.executable)
+        # 1. Al lado del exe (recursos manuales: img/, etc.)
+        cand_exe = os.path.join(exe_dir, relativa)
+        if os.path.exists(cand_exe):
+            return cand_exe
+        # 2. Bundled (_internal)
+        meipass = getattr(sys, '_MEIPASS', None)
+        if meipass:
+            cand_bundle = os.path.join(meipass, relativa)
+            if os.path.exists(cand_bundle):
+                return cand_bundle
+            return cand_bundle
+        return cand_exe
     else:
         base = os.path.abspath(".")
 

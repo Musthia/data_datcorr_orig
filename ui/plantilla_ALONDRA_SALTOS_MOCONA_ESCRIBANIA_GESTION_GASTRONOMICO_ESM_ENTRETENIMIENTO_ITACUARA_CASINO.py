@@ -62,7 +62,7 @@ from ui.styles import (
     style_lineedit_validation,
 )
 
-from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado
+from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado, instalar_checks_mantener, debe_limpiar_campo
 from controller.delegates_carga import EditorAlturaCompletaDelegate
 
 try:
@@ -162,6 +162,13 @@ class Plantilla(QWidget):
         except Exception:
             pass
 
+        # Checks "mantener valor" por input (activado = conserva, sin check = limpia).
+        # Dinámicos: pueden activarse/desactivarse en cualquier momento de la carga.
+        try:
+            instalar_checks_mantener(self, [(c, self._widget_for_campo(c)) for c in ["ubicacion", "n_caja_cliente", "cliente", "observaciones", "estado", "egreso"]])
+        except Exception:
+            pass
+
         self.ui.pushButton_guardar_carga_alondra_saltos_mocona_escribania_gestion_gastronomico_esm_entretenimiento_itacuara_casino.clicked.connect(
             self.guardar_registro
         )
@@ -222,7 +229,7 @@ self._widget_for_campo("ubicacion"), self._widget_for_campo("n_caja_cliente"), s
                 if not es_campo_habilitado(self, campo):
                     continue
                 le = self._widget_for_campo(campo)
-                if le:
+                if le and debe_limpiar_campo(self, campo):
                     le.clear()
 
             first_le = self._widget_for_campo("ubicacion")

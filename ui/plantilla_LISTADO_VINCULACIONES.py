@@ -62,7 +62,7 @@ from ui.styles import (
     style_lineedit_validation,
 )
 
-from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado
+from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado, instalar_checks_mantener, debe_limpiar_campo
 from controller.delegates_carga import EditorAlturaCompletaDelegate
 
 try:
@@ -104,25 +104,25 @@ def _ruta_base():
 
 class Plantilla(QWidget):
     CAMPOS_CARGA_POR_ORIGEN = {
-        "caja": [
-            "caja",
-            "estado",
+        "n_cuenta": [
             "n_cuenta",
             "denominaciones",
             "cuil_cuit",
             "n_lote",
             "id_cliente",
+            "estado",
+            "caja",
         ],
     }
 
     MAPEO_COLUMNAS_DB = {
-        "Caja": "caja",
-        "Estado": "estado",
         "N Cuenta": "n_cuenta",
         "Denominaciones": "denominaciones",
         "Cuil Cuit": "cuil_cuit",
         "N Lote": "n_lote",
         "Id Cliente": "id_cliente",
+        "Estado": "estado",
+        "Caja": "caja",
 
     }
 
@@ -151,7 +151,7 @@ class Plantilla(QWidget):
 
         self._configurar_navegacion_enter()
 
-        w_first = self._widget_for_campo("caja")
+        w_first = self._widget_for_campo("n_cuenta")
         if w_first:
             QTimer.singleShot(0, w_first.setFocus)
 
@@ -164,6 +164,13 @@ class Plantilla(QWidget):
         except Exception:
             pass
 
+        # Checks "mantener valor" por input (activado = conserva, sin check = limpia).
+        # Dinámicos: pueden activarse/desactivarse en cualquier momento de la carga.
+        try:
+            instalar_checks_mantener(self, [(c, self._widget_for_campo(c)) for c in ["n_cuenta", "denominaciones", "cuil_cuit", "n_lote", "id_cliente", "estado", "caja"]])
+        except Exception:
+            pass
+
         self.ui.pushButton_guardar_carga_listado_vinculaciones.clicked.connect(
             self.guardar_registro
         )
@@ -171,7 +178,7 @@ class Plantilla(QWidget):
         self.modelo_sesion = QStandardItemModel(self)
         self.modelo_sesion.itemChanged.connect(self._item_editado)
         self.modelo_sesion.setHorizontalHeaderLabels([
-"Caja", "Estado", "N Cuenta", "Denominaciones", "Cuil Cuit", "N Lote", "Id Cliente"
+"N Cuenta", "Denominaciones", "Cuil Cuit", "N Lote", "Id Cliente", "Estado", "Caja"
         ])
 
         self.ui.treeView_carga_listado_vinculaciones.setModel(self.modelo_sesion)
@@ -185,7 +192,7 @@ class Plantilla(QWidget):
 
     def _configurar_navegacion_enter(self):
         campos_orden = [
-self._widget_for_campo("caja"), self._widget_for_campo("estado"), self._widget_for_campo("n_cuenta"), self._widget_for_campo("denominaciones"), self._widget_for_campo("cuil_cuit"), self._widget_for_campo("n_lote"), self._widget_for_campo("id_cliente")
+self._widget_for_campo("n_cuenta"), self._widget_for_campo("denominaciones"), self._widget_for_campo("cuil_cuit"), self._widget_for_campo("n_lote"), self._widget_for_campo("id_cliente"), self._widget_for_campo("estado"), self._widget_for_campo("caja")
         ]
         campos_orden = [c for c in campos_orden if c is not None]
         for i, campo in enumerate(campos_orden):
@@ -195,7 +202,7 @@ self._widget_for_campo("caja"), self._widget_for_campo("estado"), self._widget_f
 
     def guardar_registro(self):
         campos_vals = {}
-        for campo in ["caja", "estado", "n_cuenta", "denominaciones", "cuil_cuit", "n_lote", "id_cliente"]:
+        for campo in ["n_cuenta", "denominaciones", "cuil_cuit", "n_lote", "id_cliente", "estado", "caja"]:
             le = self._widget_for_campo(campo)
             if es_campo_habilitado(self, campo):
                 val = le.text().strip() if le else ""
@@ -217,17 +224,17 @@ self._widget_for_campo("caja"), self._widget_for_campo("estado"), self._widget_f
 
             self.modelo_sesion.appendRow([
                 QStandardItem(str(campos_vals[c]))
-                for c in ["caja", "estado", "n_cuenta", "denominaciones", "cuil_cuit", "n_lote", "id_cliente"]
+                for c in ["n_cuenta", "denominaciones", "cuil_cuit", "n_lote", "id_cliente", "estado", "caja"]
             ])
 
-            for campo in ["caja", "estado", "n_cuenta", "denominaciones", "cuil_cuit", "n_lote", "id_cliente"]:
+            for campo in ["n_cuenta", "denominaciones", "cuil_cuit", "n_lote", "id_cliente", "estado", "caja"]:
                 if not es_campo_habilitado(self, campo):
                     continue
                 le = self._widget_for_campo(campo)
-                if le:
+                if le and debe_limpiar_campo(self, campo):
                     le.clear()
 
-            first_le = self._widget_for_campo("caja")
+            first_le = self._widget_for_campo("n_cuenta")
             if first_le:
                 first_le.setFocus()
 
@@ -305,12 +312,12 @@ self._widget_for_campo("caja"), self._widget_for_campo("estado"), self._widget_f
             registros = self.dao.obtener_todos()
             self.modelo_sesion.clear()
             self.modelo_sesion.setHorizontalHeaderLabels([
-"Caja", "Estado", "N Cuenta", "Denominaciones", "Cuil Cuit", "N Lote", "Id Cliente"
+"N Cuenta", "Denominaciones", "Cuil Cuit", "N Lote", "Id Cliente", "Estado", "Caja"
             ])
             for reg in registros:
                 self.modelo_sesion.appendRow([
                     QStandardItem(str(reg.get(c, "")))
-                    for c in ["caja", "estado", "n_cuenta", "denominaciones", "cuil_cuit", "n_lote", "id_cliente"]
+                    for c in ["n_cuenta", "denominaciones", "cuil_cuit", "n_lote", "id_cliente", "estado", "caja"]
                 ])
         except Exception:
             pass

@@ -83,7 +83,7 @@ def _generar_ui_xml(nombre, campos):
      <widget class="QLineEdit" name="{line_name}">
       <property name="minimumSize">
        <size>
-        <width>300</width>
+        <width>220</width>
         <height>0</height>
        </size>
       </property>
@@ -101,7 +101,7 @@ def _generar_ui_xml(nombre, campos):
 '''
         row += 1
 
-    # Fila del botón guardar
+    # Fila del botón guardar (solo sobre las columnas de campos, col 0-1)
     btn_name = f"pushButton_guardar_carga_{nombre_lower}"
     items_lines += f'''    <item row="{row}" column="0" colspan="2">
      <widget class="QPushButton" name="{btn_name}">
@@ -121,10 +121,23 @@ def _generar_ui_xml(nombre, campos):
 '''
     row += 1
 
-    # Fila del treeview
+    # Treeview AL LADO de los campos (columna 2, abarcando todas las filas
+    # de campos + botón) para mostrar la lista de la sesión activa a la derecha.
     tree_name = f"treeView_carga_{nombre_lower}"
-    items_lines += f'''    <item row="{row}" column="0" colspan="2">
+    items_lines += f'''    <item row="0" column="2" rowspan="{row}">
      <widget class="QTreeView" name="{tree_name}">
+      <property name="sizePolicy">
+       <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+        <horstretch>1</horstretch>
+        <verstretch>0</verstretch>
+       </sizepolicy>
+      </property>
+      <property name="minimumSize">
+       <size>
+        <width>450</width>
+        <height>300</height>
+       </size>
+      </property>
       <property name="alternatingRowColors">
        <bool>true</bool>
       </property>
@@ -136,21 +149,24 @@ def _generar_ui_xml(nombre, campos):
 <ui version="4.0">
  <class>{form_name}</class>
  <widget class="QWidget" name="{form_name}">
-  <property name="geometry">
-   <rect>
-    <x>0</x>
-    <y>0</y>
-    <width>980</width>
-    <height>683</height>
-   </rect>
-  </property>
-  <property name="windowTitle">
-   <string>Form</string>
-  </property>
-  <property name="styleSheet">
-   <string notr="true">background-color: rgb(246, 255, 255);</string>
-  </property>
-  <layout class="QGridLayout" name="gridLayout">
+   <property name="geometry">
+    <rect>
+     <x>0</x>
+     <y>0</y>
+     <width>1150</width>
+     <height>683</height>
+    </rect>
+   </property>
+   <property name="windowTitle">
+    <string>Form</string>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">background-color: rgb(246, 255, 255);</string>
+   </property>
+   <layout class="QGridLayout" name="gridLayout">
+    <property name="horizontalSpacing">
+     <number>12</number>
+    </property>
 {items_labels}{items_lines}  </layout>
  </widget>
  <resources/>
@@ -285,7 +301,7 @@ from ui.styles import (
     style_lineedit_validation,
 )
 
-from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado
+from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado, instalar_checks_mantener, debe_limpiar_campo
 from controller.delegates_carga import EditorAlturaCompletaDelegate
 
 try:
@@ -372,6 +388,13 @@ class Plantilla(QWidget):
         except Exception:
             pass
 
+        # Checks "mantener valor" por input (activado = conserva, sin check = limpia).
+        # Dinámicos: pueden activarse/desactivarse en cualquier momento de la carga.
+        try:
+            instalar_checks_mantener(self, [(c, self._widget_for_campo(c)) for c in [{", ".join([f'"{c}"' for c in campos])}]])
+        except Exception:
+            pass
+
         self.ui.pushButton_guardar_carga_{nombre_lower}.clicked.connect(
             self.guardar_registro
         )
@@ -432,7 +455,7 @@ class Plantilla(QWidget):
                 if not es_campo_habilitado(self, campo):
                     continue
                 le = self._widget_for_campo(campo)
-                if le:
+                if le and debe_limpiar_campo(self, campo):
                     le.clear()
 
             first_le = self._widget_for_campo("{campos[0]}")

@@ -58,7 +58,7 @@ from ui.styles import (
     style_lineedit_validation,
 )
 
-from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado
+from controller.helpers_campos import aplicar_campos_habilitados, obtener_valor_campo, es_campo_habilitado, instalar_checks_mantener, debe_limpiar_campo
 from controller.delegates_carga import EditorAlturaCompletaDelegate
 from ui.fondo_manager import aplicar_fondo_efecto_actual
 
@@ -152,6 +152,23 @@ class Plantilla(QWidget):
         # Aplicar campos habilitados (los deshabilitados quedan en "-")
         try:
             aplicar_campos_habilitados(self, campos_habilitados)
+        except Exception:
+            pass
+
+        # Checks "mantener valor" por input (activado = conserva, sin check = limpia).
+        # Dinámicos: pueden activarse/desactivarse en cualquier momento de la carga.
+        try:
+            instalar_checks_mantener(self, [
+                ("denominacion", getattr(self.ui, "line_denominacion", None)),
+                ("departamento", getattr(self.ui, "line_departamento", None)),
+                ("expediente", getattr(self.ui, "line_expediente", None)),
+                ("estado", getattr(self.ui, "line_estado", None)),
+                ("caratula", getattr(self.ui, "line_caratula", None)),
+                ("ingreso", getattr(self.ui, "line_ingreso", None)),
+                ("egreso", getattr(self.ui, "line_egreso", None)),
+                ("observaciones", getattr(self.ui, "line_observaciones", None)),
+                ("caja", getattr(self.ui, "line_caja", None)),
+            ])
         except Exception:
             pass
         try:
@@ -681,18 +698,24 @@ class Plantilla(QWidget):
             self._label_aviso = None
 
     def limpiar_campos(self):
-        if es_campo_habilitado(self, "denominacion"):
-            self.ui.line_denominacion.clear()
-        if es_campo_habilitado(self, "departamento"):
-            self.ui.line_departamento.clear()
-        if es_campo_habilitado(self, "expediente"):
-            self.ui.line_expediente.clear()
-        #self.ui.line_estado.clear()
-        #self.ui.line_caratula.clear()
-        #self.ui.line_ingreso.clear()
-        #self.ui.line_egreso.clear()
-        #self.ui.line_observaciones.clear()
-        #self.ui.line_caja.clear()
+        # Limpieza selectiva: solo se limpia el campo cuyo check está SIN check.
+        # Check activado (defecto) = conserva el valor tras guardar.
+        for db_col, widget in [
+            ("denominacion", self.ui.line_denominacion),
+            ("departamento", self.ui.line_departamento),
+            ("expediente", self.ui.line_expediente),
+            ("estado", self.ui.line_estado),
+            ("caratula", self.ui.line_caratula),
+            ("ingreso", self.ui.line_ingreso),
+            ("egreso", self.ui.line_egreso),
+            ("observaciones", self.ui.line_observaciones),
+            ("caja", self.ui.line_caja),
+        ]:
+            if es_campo_habilitado(self, db_col) and debe_limpiar_campo(self, db_col):
+                try:
+                    widget.clear()
+                except Exception:
+                    pass
 
         self.ui.line_denominacion.setFocus()
 
