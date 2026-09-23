@@ -60,12 +60,51 @@ def ruta_base_appdata() -> Path:
     """
     return _base_dir()
 
+def asegurar_permisos_bases():
+    """Quita atributo solo-lectura de bases_g/*.db y verifica escritura (fix disk I/O en prod)."""
+    try:
+        bases = _base_dir() / "bases_g"
+        if not bases.exists():
+            return
+        import stat
+        for db in bases.glob("*.db"):
+            try:
+                # Quitar solo lectura si lo tiene
+                mode = db.stat().st_mode
+                if not (mode & stat.S_IWRITE):
+                    db.chmod(mode | stat.S_IWRITE)
+                    logger.info(f"Permiso escritura restaurado: {db.name}")
+                # Verificar que wal/shm también si existen
+                for suffix in ["-wal", "-shm", "-journal"]:
+                    extra = Path(str(db) + suffix)
+                    if extra.exists():
+                        try:
+                            emode = extra.stat().st_mode
+                            if not (emode & stat.S_IWRITE):
+                                extra.chmod(emode | stat.S_IWRITE)
+                        except Exception:
+                            pass
+            except Exception as e:
+                logger.warning(f"No se pudo corregir permiso {db}: {e}")
+        # Verificar carpeta escribible
+        try:
+            if not os.access(str(bases), os.W_OK):
+                logger.warning(f"Carpeta bases_g no escribible: {bases}")
+        except Exception:
+            pass
+    except Exception as e:
+        logger.warning(f"asegurar_permisos_bases fallo: {e}")
+
 def obtener_ruta_bases() -> str:
     """
     Ruta portable para bases de datos externas: base_dir/bases_g
-    Crea la carpeta si no existe.
+    Crea la carpeta si no existe y corrige permisos (disk I/O fix).
     """
     p = _asegurar_carpeta("bases_g")
+    try:
+        asegurar_permisos_bases()
+    except Exception:
+        pass
     return str(p)
 
 def obtener_ruta_db(base: str) -> str:

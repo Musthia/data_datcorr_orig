@@ -543,6 +543,7 @@ def _generar_dao_py(nombre, campos):
 
     dao = f'''import sqlite3
 import os
+from database.conexion import get_conn
 
 class DatcorrDAO:
 

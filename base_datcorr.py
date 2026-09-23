@@ -48,6 +48,13 @@ try:
 except Exception as e:
     logging.warning(f"Migración APPDATA falló: {e}")
 
+# FASE 2b: corregir permisos de bases_g (disk I/O en prod: archivos copiados por red quedan solo-lectura)
+try:
+    from utils import asegurar_permisos_bases as _fix_perm
+    _fix_perm()
+except Exception as e:
+    logging.warning(f"Corrección permisos bases_g falló: {e}")
+
 def iniciar_aplicacion_principal(*args, **kwargs):
     ventana = VentanaPrincipal(*args, **kwargs)
     ventana.show()
