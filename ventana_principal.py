@@ -69,6 +69,7 @@ from ui.styles import (
 )
 
 from ui.theme import aplicar_tema_dark, aplicar_tema_light
+from ui.estilos_principal import aplicar_estilos_principal
 from ui.fondo_manager import aplicar_fondo_efecto_actual
 
 def _es_claro():
@@ -224,6 +225,11 @@ class VentanaPrincipal(QMainWindow):
 
         # Tema claro por defecto
         aplicar_tema_light(self)
+        # Estilos de la plantilla AplicacionPrincipal.ui (definidos en
+        # codigo, no en la .ui): van DESPUES del tema porque los del
+        # .ui tienen prioridad y hoy el tema los tapaba. No tocan botones
+        # (esos usan _push_style()).
+        aplicar_estilos_principal(self.ui, self, claro=_es_claro())
         # Efecto Matrix por defecto (on/off)
         try:
             from ui.fondo_manager import aplicar_fondo_efecto_actual
@@ -334,6 +340,15 @@ class VentanaPrincipal(QMainWindow):
         self.ui.pushButton_consulta_bases.setToolTip("Consultar base de datos completa")
         self.seccion_basica.agregar_widget(self.ui.pushButton_consulta_bases)
 
+        # Botón Lectura Email (mbox de recursos/, plantilla lectura_email.ui)
+        self.ui.pushButton_lectura_email = QPushButton("Lectura Email", self.ui.centralwidget)
+        self.ui.pushButton_lectura_email.setObjectName("pushButton_lectura_email")
+        self.ui.pushButton_lectura_email.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.ui.pushButton_lectura_email.setStyleSheet(_push_style())
+        self.ui.pushButton_lectura_email.setToolTip("Leer email_datcorr.galpon.mbox (carpeta recursos)")
+        self.ui.pushButton_lectura_email.clicked.connect(self.abrir_lector_email)
+        self.seccion_basica.agregar_widget(self.ui.pushButton_lectura_email)
+
         # 4. Grupo colapsable: Herramientas Avanzadas
         self.seccion_periodica = WidgetColapsable(titulo="Herramientas Avanzadas", parent=self)
         self.seccion_periodica.toggle_button.setStyleSheet(_push_style())
@@ -409,8 +424,8 @@ class VentanaPrincipal(QMainWindow):
         self.frame_izquierdo.setObjectName("frame_izquierdo_fijo")
         self.frame_izquierdo.setFrameShape(QFrame.Shape.NoFrame)
         self.frame_izquierdo.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
-        self.frame_izquierdo.setMinimumWidth(260)
-        self.frame_izquierdo.setMaximumWidth(340)
+        self.frame_izquierdo.setMinimumWidth(560)
+        self.frame_izquierdo.setMaximumWidth(900)
         layout_izq = QVBoxLayout(self.frame_izquierdo)
         layout_izq.setContentsMargins(5, 5, 5, 5)
         layout_izq.setSpacing(8)
@@ -424,23 +439,62 @@ class VentanaPrincipal(QMainWindow):
         fila_combo.addWidget(self.ui.combo_bases)
         layout_izq.addLayout(fila_combo)
 
-        # Label + campo (alineados a la izquierda)
+        # Fila de buscadores: Dato | Rango | OCR, lado a lado para
+        # dejar más espacio vertical libre debajo para el tab.
+        fila_buscadores = QHBoxLayout()
+        fila_buscadores.setSpacing(10)
+
+        # Columna: Dato de Consulta
+        col_dato = QVBoxLayout()
+        col_dato.setSpacing(2)
         self.ui.mi_data_cons.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        layout_izq.addWidget(self.ui.mi_data_cons, alignment=Qt.AlignmentFlag.AlignLeft)
-        layout_izq.addWidget(self.ui.entry_consultar)
+        col_dato.addWidget(self.ui.mi_data_cons, alignment=Qt.AlignmentFlag.AlignLeft)
+        col_dato.addWidget(self.ui.entry_consultar)
+        fila_buscadores.addLayout(col_dato, 3)
 
-        # Buscar por Rango
-        lbl_rango = QLabel("Buscar por Rango:")
-        lbl_rango.setStyleSheet("color: #2d2d2d; font-weight: bold; background: transparent;" if _es_claro() else "color: #f0f0f0; font-weight: bold; background: transparent;")
-        layout_izq.addWidget(lbl_rango, alignment=Qt.AlignmentFlag.AlignLeft)
-
+        # Columna: Buscar por Rango
+        col_rango = QVBoxLayout()
+        col_rango.setSpacing(2)
+        self._lbl_rango = QLabel("Buscar por Rango:")
+        self._lbl_rango.setObjectName("lbl_buscar_rango")
+        self._lbl_rango.setStyleSheet("color: #2d2d2d; font-weight: bold; background: transparent;" if _es_claro() else "color: #f0f0f0; font-weight: bold; background: transparent;")
+        col_rango.addWidget(self._lbl_rango, alignment=Qt.AlignmentFlag.AlignLeft)
         self._entry_buscar_rango = QLineEdit()
         self._entry_buscar_rango.setPlaceholderText("Ej: 1500")
         self._entry_buscar_rango.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._entry_buscar_rango.returnPressed.connect(self._buscar_por_rango)
-        layout_izq.addWidget(self._entry_buscar_rango)
+        col_rango.addWidget(self._entry_buscar_rango)
+        fila_buscadores.addLayout(col_rango, 2)
 
-        # Switch alineado a la izquierda (tema + efecto matrix)
+        # Columna: Buscar texto OCR (pdf_email)
+        col_ocr = QVBoxLayout()
+        col_ocr.setSpacing(2)
+        self._lbl_ocr = QLabel("Buscar texto OCR (PDF):")
+        self._lbl_ocr.setObjectName("lbl_buscar_ocr")
+        self._lbl_ocr.setStyleSheet("color: #2d2d2d; font-weight: bold; background: transparent;" if _es_claro() else "color: #f0f0f0; font-weight: bold; background: transparent;")
+        col_ocr.addWidget(self._lbl_ocr, alignment=Qt.AlignmentFlag.AlignLeft)
+        fila_ocr_campo = QHBoxLayout()
+        fila_ocr_campo.setSpacing(4)
+        self._entry_buscar_ocr = QLineEdit()
+        self._entry_buscar_ocr.setObjectName("entry_buscar_ocr")
+        self._entry_buscar_ocr.setPlaceholderText("Ej: limpieza… (Enter)")
+        self._entry_buscar_ocr.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._entry_buscar_ocr.setToolTip("Busca texto dentro de los PDF de pdf_email (texto nativo + OCR)")
+        self._entry_buscar_ocr.returnPressed.connect(self._buscar_por_ocr)
+        fila_ocr_campo.addWidget(self._entry_buscar_ocr, 1)
+        self._btn_buscar_ocr = QPushButton("Buscar OCR")
+        self._btn_buscar_ocr.setObjectName("pushButton_buscar_ocr")
+        self._btn_buscar_ocr.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self._btn_buscar_ocr.setStyleSheet(_push_style())
+        self._btn_buscar_ocr.setToolTip("Busca dentro del texto por OCR en pdf_email y abre el visor")
+        self._btn_buscar_ocr.clicked.connect(self._buscar_por_ocr)
+        fila_ocr_campo.addWidget(self._btn_buscar_ocr, 0)
+        col_ocr.addLayout(fila_ocr_campo)
+        fila_buscadores.addLayout(col_ocr, 4)
+
+        layout_izq.addLayout(fila_buscadores)
+
+        # Switches + exportar en una sola fila compacta
         fila_switch = QHBoxLayout()
         fila_switch.setAlignment(Qt.AlignmentFlag.AlignLeft)
         from ui.theme import SwitchTema
@@ -454,13 +508,9 @@ class VentanaPrincipal(QMainWindow):
         # El SwitchEfecto usa QMatrixToggle interno con señal toggled
         self._switch_efecto._toggle.toggled.connect(self._on_switch_efecto_toggled)
         fila_switch.addWidget(self._switch_efecto)
+        fila_switch.addSpacing(12)
+        fila_switch.addWidget(self.ui.pushButton_exportar_a_excel, alignment=Qt.AlignmentFlag.AlignLeft)
         layout_izq.addLayout(fila_switch)
-
-        # Exportar alineado a la izquierda debajo
-        fila_export = QHBoxLayout()
-        fila_export.setAlignment(Qt.AlignmentFlag.AlignLeft)
-        fila_export.addWidget(self.ui.pushButton_exportar_a_excel, alignment=Qt.AlignmentFlag.AlignLeft)
-        layout_izq.addLayout(fila_export)
         layout_izq.addStretch(1)
 
         # Frame derecho para desplegables (se expande verticalmente pero no empuja al izquierdo)
@@ -615,11 +665,189 @@ class VentanaPrincipal(QMainWindow):
             logging.exception("[BUSCAR RANGO] Error")
             QMessageBox.critical(self, "Error", str(e))
 
+    def _buscar_por_ocr(self):
+        """Busca texto dentro de pdf_email (texto nativo + OCR) y abre el visor."""
+        texto = ""
+        try:
+            texto = self._entry_buscar_ocr.text().strip()
+        except Exception:
+            texto = ""
+        if not texto:
+            QMessageBox.warning(self, "Campo vacío",
+                                "Ingrese el texto a buscar dentro de los PDF (OCR).")
+            return
+
+        try:
+            from controller.buscador_ocr import (
+                buscar_texto_en_pdfs, listar_pdfs, obtener_carpeta_pdf,
+            )
+        except Exception as e:
+            QMessageBox.critical(self, "Error", f"No se pudo cargar el buscador OCR:\n{e}")
+            return
+
+        carpeta = obtener_carpeta_pdf()
+        pdfs = listar_pdfs(carpeta)
+        if not pdfs:
+            QMessageBox.information(
+                self, "Sin PDFs",
+                f"No hay archivos .pdf en la carpeta:\n{carpeta}")
+            return
+
+        # Diálogo de progreso cancelable (el OCR puede tardar la 1ª vez;
+        # las siguientes usan caché y son instantáneas).
+        from PySide6.QtWidgets import QProgressDialog
+        dlg = QProgressDialog(
+            f"Buscando '{texto}' en {len(pdfs)} PDF(s)…\n"
+            f"La primera vez aplica OCR (lento); luego usa caché.",
+            "Cancelar", 0, 100, self)
+        dlg.setWindowTitle("Búsqueda OCR")
+        dlg.setMinimumDuration(0)
+        dlg.setModal(True)
+        dlg.setValue(0)
+        QApplication.processEvents()
+
+        def _progreso(actual, total, detalle=""):
+            try:
+                if total and total > 0:
+                    dlg.setMaximum(total)
+                    dlg.setValue(actual)
+                    if detalle:
+                        dlg.setLabelText(f"OCR {detalle}\n'{texto}'")
+                QApplication.processEvents()
+            except Exception:
+                pass
+
+        def _debe_cancelar():
+            try:
+                return dlg.wasCanceled()
+            except Exception:
+                return False
+
+        resultados = []
+        try:
+            resultados = buscar_texto_en_pdfs(
+                texto, carpeta=carpeta, progress_callback=_progreso,
+                debe_cancelar=_debe_cancelar)
+        except Exception as e:
+            logging.exception("[BUSCAR OCR] Error")
+            QMessageBox.critical(self, "Error OCR", str(e))
+        finally:
+            try:
+                dlg.close()
+            except Exception:
+                pass
+
+        if _debe_cancelar() and not resultados:
+            logging.debug("[BUSCAR OCR] cancelado por usuario")
+            return
+
+        logging.debug(f"[BUSCAR OCR] texto='{texto}' resultados={len(resultados)}")
+
+        if not resultados:
+            QMessageBox.information(
+                self, "Sin resultados",
+                f"No se encontró '{texto}' dentro de los PDF de pdf_email.")
+            return
+
+        self._mostrar_resultados_ocr(texto, resultados)
+
+    def _mostrar_resultados_ocr(self, texto, resultados):
+        """Abre (o reutiliza) la pestaña visor OCR con treeView + frame_visor."""
+        try:
+            from controller.visor_ocr import VisorOCR
+        except Exception as e:
+            QMessageBox.critical(self, "Error", f"No se pudo abrir el visor OCR:\n{e}")
+            return
+
+        # Reutilizar pestaña OCR existente si ya hay una
+        visor = getattr(self, "_visor_ocr", None)
+        try:
+            from shiboken6 import isValid as _isValid
+            valido = visor is not None and _isValid(visor)
+        except Exception:
+            valido = visor is not None
+        if valido:
+            try:
+                idx = self.ui.tabwidget_resultados_consulta.indexOf(visor)
+                if idx == -1:
+                    valido = False
+            except Exception:
+                valido = False
+
+        if not valido:
+            visor = VisorOCR(parent=self)
+            self._visor_ocr = visor
+            titulo = f"OCR pdf_email ({len(resultados)})"
+            self.ui.tabwidget_resultados_consulta.addTab(visor, titulo)
+        else:
+            idx = self.ui.tabwidget_resultados_consulta.indexOf(visor)
+            if idx != -1:
+                self.ui.tabwidget_resultados_consulta.setTabText(
+                    idx, f"OCR '{texto}' ({len(resultados)})")
+
+        try:
+            visor.cargar_resultados(resultados, criterio=texto)
+            # Volcar criterio en los campos internos de la plantilla
+            if getattr(visor, "lineEdit", None) is not None:
+                visor.lineEdit.setText(texto)
+        except Exception as e:
+            logging.exception("[VISOR OCR] cargar")
+            QMessageBox.critical(self, "Error", f"No se pudieron cargar resultados:\n{e}")
+            return
+
+        self.ui.tabwidget_resultados_consulta.setCurrentWidget(visor)
+
+    def abrir_lector_email(self):
+        """Abre la pestaña de lectura del mbox (plantilla lectura_email.ui)."""
+        try:
+            from controller.visor_email import VisorEmail, ruta_mbox_galpon
+        except Exception as e:
+            QMessageBox.critical(self, "Error", f"No se pudo cargar el lector:\n{e}")
+            return
+
+        if not os.path.exists(ruta_mbox_galpon()):
+            QMessageBox.warning(
+                self, "Mbox no encontrado",
+                f"No existe el archivo:\n{ruta_mbox_galpon()}\n\n"
+                f"Coloque email_datcorr.galpon.mbox en la carpeta recursos/.")
+            return
+
+        visor = getattr(self, "_visor_email", None)
+        try:
+            from shiboken6 import isValid as _isValid
+            valido = visor is not None and _isValid(visor)
+        except Exception:
+            valido = visor is not None
+        if valido:
+            try:
+                if self.ui.tabwidget_resultados_consulta.indexOf(visor) == -1:
+                    valido = False
+            except Exception:
+                valido = False
+
+        if not valido:
+            try:
+                visor = VisorEmail(parent=self)
+            except Exception as e:
+                QMessageBox.critical(self, "Error", f"No se pudo abrir el lector:\n{e}")
+                return
+            self._visor_email = visor
+            self.ui.tabwidget_resultados_consulta.addTab(visor, "EMAIL galpón")
+
+        self.ui.tabwidget_resultados_consulta.setCurrentWidget(visor)
+        try:
+            visor.cargar_mbox()
+        except Exception as e:
+            logging.exception("[EMAIL] cargar")
+            QMessageBox.critical(self, "Error", str(e))
+
     def _cambiar_tema(self):
         from ui.theme import cambiar_tema_app, _obtener_tema
         app = QApplication.instance()
         tema_nuevo = "light" if _obtener_tema() == "dark" else "dark"
         cambiar_tema_app(app, tema_nuevo, self)
+        # Reponer estilos de la plantilla (el cambio de tema los borra).
+        aplicar_estilos_principal(self.ui, self, claro=(tema_nuevo == "light"))
         # Actualizar fondo animado al nuevo tema (según efecto actual)
         try:
             from ui.fondo_manager import actualizar_fondo_tema
@@ -652,6 +880,8 @@ class VentanaPrincipal(QMainWindow):
             self.ui.pushButton_restaurar_bases,
             self.ui.pushButton_estadisticas,
             getattr(self.ui, "pushButton_crea_plantilla", None),
+            getattr(self.ui, "pushButton_lectura_email", None),
+            getattr(self, "_btn_buscar_ocr", None),
             getattr(self, "seccion_basica", None) and self.seccion_basica.toggle_button,
             getattr(self, "seccion_periodica", None) and self.seccion_periodica.toggle_button,
         ]:
@@ -673,6 +903,17 @@ class VentanaPrincipal(QMainWindow):
         # Combo de bases
         try:
             self.ui.combo_bases.setStyleSheet(_combo_style())
+        except Exception:
+            pass
+        # Labels de buscadores (rango / OCR)
+        try:
+            estilo_lbl = ("color: #2d2d2d; font-weight: bold; background: transparent;"
+                          if _es_claro() else
+                          "color: #f0f0f0; font-weight: bold; background: transparent;")
+            for _lbl in (getattr(self, "_lbl_rango", None),
+                         getattr(self, "_lbl_ocr", None)):
+                if _lbl is not None:
+                    _lbl.setStyleSheet(estilo_lbl)
         except Exception:
             pass
         # Actualizar también el diálogo selector si está abierto

@@ -19,7 +19,9 @@ from PySide6.QtGui import (QAction, QBrush, QColor, QConicalGradient,
 from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QGridLayout,
     QLabel, QLineEdit, QMainWindow, QPushButton,
     QSizePolicy, QTabWidget, QWidget)
+
 from utils import ruta_recurso
+
 
 class Ui_MainWindow(object):
     def setupUi(self, MainWindow):
@@ -33,30 +35,10 @@ class Ui_MainWindow(object):
         MainWindow.setSizePolicy(sizePolicy)
         MainWindow.setSizeIncrement(QSize(1, 1))
         MainWindow.setBaseSize(QSize(0, 0))
-        palette = QPalette()
-        brush = QBrush(QColor(255, 255, 255, 255))
-        brush.setStyle(Qt.BrushStyle.SolidPattern)
-        palette.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.WindowText, brush)
-        brush1 = QBrush(QColor(226, 255, 244, 255))
-        brush1.setStyle(Qt.BrushStyle.SolidPattern)
-        palette.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Button, brush1)
-        palette.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Base, brush1)
-        palette.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Window, brush1)
-        palette.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.WindowText, brush)
-        palette.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Button, brush1)
-        palette.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Base, brush1)
-        palette.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window, brush1)
-        palette.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button, brush1)
-        palette.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Base, brush1)
-        palette.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Window, brush1)
-        palette.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ToolTipText, brush)
-        MainWindow.setPalette(palette)
         icon = QIcon()
         icon.addFile(ruta_recurso("img/Escudo.ico"), QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         MainWindow.setWindowIcon(icon)
         MainWindow.setWindowOpacity(99.000000000000000)
-        MainWindow.setStyleSheet(u"\n"
-"background-color: rgb(226, 255, 244);")
         self.menu_ayuda = QAction(MainWindow)
         self.menu_ayuda.setObjectName(u"menu_ayuda")
         icon1 = QIcon()
@@ -80,23 +62,6 @@ class Ui_MainWindow(object):
         self.centralwidget = QWidget(MainWindow)
         self.centralwidget.setObjectName(u"centralwidget")
         self.centralwidget.setEnabled(True)
-        palette1 = QPalette()
-        brush2 = QBrush(QColor(0, 0, 0, 255))
-        brush2.setStyle(Qt.BrushStyle.SolidPattern)
-        palette1.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.WindowText, brush2)
-        palette1.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Button, brush1)
-        palette1.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Text, brush2)
-        palette1.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Base, brush1)
-        palette1.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Window, brush1)
-        palette1.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.WindowText, brush2)
-        palette1.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Button, brush1)
-        palette1.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Text, brush2)
-        palette1.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Base, brush1)
-        palette1.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window, brush1)
-        palette1.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button, brush1)
-        palette1.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Base, brush1)
-        palette1.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Window, brush1)
-        self.centralwidget.setPalette(palette1)
         font = QFont()
         font.setBold(True)
         self.centralwidget.setFont(font)
@@ -107,27 +72,6 @@ class Ui_MainWindow(object):
         self.pushButton_consulta_bases = QPushButton(self.centralwidget)
         self.pushButton_consulta_bases.setObjectName(u"pushButton_consulta_bases")
         self.pushButton_consulta_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.pushButton_consulta_bases.setStyleSheet(u"QPushButton {\n"
-"    background-color:#9b759e;\n"
-"    color: #ecf0f1;\n"
-"    border: 1px solid #1a252f;\n"
-" \n"
-"    padding: 6px 12px;\n"
-"    font-weight: bold;\n"
-"    font-size: 11px;\n"
-"}\n"
-"QPushButton:hover {\n"
-"    background-color: #948d76;     /* tono m\u00e1s claro al pasar el mouse */\n"
-"}\n"
-"QPushButton:pressed {\n"
-"    background-color: #bab9b5;     /* m\u00e1s oscuro al presionar */\n"
-"    border: 2px solid #1a252f;\n"
-"}\n"
-"QPushButton:disabled {\n"
-"    background-color: #a7b0b5;\n"
-"    color: #dfe4e8;\n"
-"    border: 1px solid #95a5a6;\n"
-"}")
 
         self.gridLayout_2.addWidget(self.pushButton_consulta_bases, 19, 3, 1, 1)
 
@@ -139,35 +83,11 @@ class Ui_MainWindow(object):
         sizePolicy1.setHeightForWidth(self.mi_data_cons.sizePolicy().hasHeightForWidth())
         self.mi_data_cons.setSizePolicy(sizePolicy1)
         self.mi_data_cons.setMaximumSize(QSize(303, 20))
-        palette2 = QPalette()
-        palette2.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.WindowText, brush2)
-        palette2.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Button, brush1)
-        palette2.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Text, brush2)
-        palette2.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Base, brush1)
-        palette2.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Window, brush1)
-        palette2.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.WindowText, brush2)
-        palette2.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Button, brush1)
-        palette2.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Text, brush2)
-        palette2.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Base, brush1)
-        palette2.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window, brush1)
-        palette2.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText, brush2)
-        palette2.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button, brush1)
-        palette2.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, brush2)
-        palette2.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Base, brush1)
-        palette2.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Window, brush1)
-        self.mi_data_cons.setPalette(palette2)
         font1 = QFont()
         font1.setPointSize(12)
         font1.setBold(False)
         self.mi_data_cons.setFont(font1)
         self.mi_data_cons.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
-        self.mi_data_cons.setStyleSheet(u"QLabel[subtitulo=\"true\"] {\n"
-"background-color: transparent;\n"
-"  \n"
-"    border-bottom: 1px solid #b0bec5;\n"
-"    padding-bottom: 2px;\n"
-"}\n"
-"")
         self.mi_data_cons.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.gridLayout_2.addWidget(self.mi_data_cons, 17, 3, 1, 1)
@@ -180,27 +100,6 @@ class Ui_MainWindow(object):
         sizePolicy2.setHeightForWidth(self.pushButton_estadisticas.sizePolicy().hasHeightForWidth())
         self.pushButton_estadisticas.setSizePolicy(sizePolicy2)
         self.pushButton_estadisticas.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.pushButton_estadisticas.setStyleSheet(u"QPushButton {\n"
-"    background-color: #455a50;\n"
-"    color: #ecf0f1;\n"
-"    border: 1px solid #1a252f;\n"
-" \n"
-"    padding: 6px 12px;\n"
-"    font-weight: bold;\n"
-"    font-size: 11px;\n"
-"}\n"
-"QPushButton:hover {\n"
-"    background-color: #546e7a;     /* tono m\u00e1s claro al pasar el mouse */\n"
-"}\n"
-"QPushButton:pressed {\n"
-"    background-color: #2e4053;     /* m\u00e1s oscuro al presionar */\n"
-"    border: 2px solid #1a252f;\n"
-"}\n"
-"QPushButton:disabled {\n"
-"    background-color: #a7b0b5;\n"
-"    color: #dfe4e8;\n"
-"    border: 1px solid #95a5a6;\n"
-"}")
 
         self.gridLayout_2.addWidget(self.pushButton_estadisticas, 19, 4, 1, 1)
 
@@ -216,27 +115,6 @@ class Ui_MainWindow(object):
         self.pushButton_carga_datos = QPushButton(self.centralwidget)
         self.pushButton_carga_datos.setObjectName(u"pushButton_carga_datos")
         self.pushButton_carga_datos.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.pushButton_carga_datos.setStyleSheet(u"QPushButton {\n"
-"    background-color: #455a50;\n"
-"    color: #ecf0f1;\n"
-"    border: 1px solid #1a252f;\n"
-" \n"
-"    padding: 6px 12px;\n"
-"    font-weight: bold;\n"
-"    font-size: 11px;\n"
-"}\n"
-"QPushButton:hover {\n"
-"    background-color: #546e7a;     /* tono m\u00e1s claro al pasar el mouse */\n"
-"}\n"
-"QPushButton:pressed {\n"
-"    background-color: #2e4053;     /* m\u00e1s oscuro al presionar */\n"
-"    border: 2px solid #1a252f;\n"
-"}\n"
-"QPushButton:disabled {\n"
-"    background-color: #a7b0b5;\n"
-"    color: #dfe4e8;\n"
-"    border: 1px solid #95a5a6;\n"
-"}")
 
         self.gridLayout_2.addWidget(self.pushButton_carga_datos, 19, 1, 1, 1)
 
@@ -270,26 +148,6 @@ class Ui_MainWindow(object):
         font2.setPointSize(11)
         font2.setBold(True)
         self.tabwidget_resultados_consulta.setFont(font2)
-        self.tabwidget_resultados_consulta.setStyleSheet(u"QTabBar::tab {\n"
-"    background-color:#dfe6cf;\n"
-"    color: black;\n"
-"    font-weight: bold;\n"
-"    padding: 9px 14px;\n"
-"    margin-top: 2px;\n"
-"    border-top-left-radius: 38px;\n"
-"    border-top-right-radius: 38px;\n"
-"    border: 2px solid #1a252f;\n"
-"    border-bottom: none;\n"
-"}\n"
-"\n"
-"QTabBar::tab:selected {\n"
-"    background-color:#605b78;\n"
-"    color: white;\n"
-"    margin-top: 0px;\n"
-"    border-bottom: 2px solid #34495e;\n"
-"}\n"
-"background-color: rgb(182, 182, 182);\n"
-"")
         self.tabwidget_resultados_consulta.setTabPosition(QTabWidget.TabPosition.North)
         self.tabwidget_resultados_consulta.setTabShape(QTabWidget.TabShape.Triangular)
         self.tabwidget_resultados_consulta.setElideMode(Qt.TextElideMode.ElideLeft)
@@ -306,27 +164,6 @@ class Ui_MainWindow(object):
         self.pushButton_restaurar_bases = QPushButton(self.centralwidget)
         self.pushButton_restaurar_bases.setObjectName(u"pushButton_restaurar_bases")
         self.pushButton_restaurar_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.pushButton_restaurar_bases.setStyleSheet(u"QPushButton {\n"
-"    background-color:#9b759e;\n"
-"    color: #ecf0f1;\n"
-"    border: 1px solid #1a252f;\n"
-" \n"
-"    padding: 6px 12px;\n"
-"    font-weight: bold;\n"
-"    font-size: 11px;\n"
-"}\n"
-"QPushButton:hover {\n"
-"    background-color: #948d76;     /* tono m\u00e1s claro al pasar el mouse */\n"
-"}\n"
-"QPushButton:pressed {\n"
-"    background-color: #bab9b5;     /* m\u00e1s oscuro al presionar */\n"
-"    border: 2px solid #1a252f;\n"
-"}\n"
-"QPushButton:disabled {\n"
-"    background-color: #a7b0b5;\n"
-"    color: #dfe4e8;\n"
-"    border: 1px solid #95a5a6;\n"
-"}")
 
         self.gridLayout_2.addWidget(self.pushButton_restaurar_bases, 19, 6, 1, 1)
 
@@ -334,45 +171,12 @@ class Ui_MainWindow(object):
         self.combo_bases.setObjectName(u"combo_bases")
         sizePolicy2.setHeightForWidth(self.combo_bases.sizePolicy().hasHeightForWidth())
         self.combo_bases.setSizePolicy(sizePolicy2)
-        palette3 = QPalette()
-        palette3.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Button, brush1)
-        palette3.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Base, brush1)
-        palette3.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Window, brush1)
-        palette3.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Button, brush1)
-        palette3.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Base, brush1)
-        palette3.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window, brush1)
-        palette3.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button, brush1)
-        palette3.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Base, brush1)
-        palette3.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Window, brush1)
-        self.combo_bases.setPalette(palette3)
-        self.combo_bases.setStyleSheet(u"")
 
         self.gridLayout_2.addWidget(self.combo_bases, 17, 1, 1, 2)
 
         self.pushButton_respaldar_bases = QPushButton(self.centralwidget)
         self.pushButton_respaldar_bases.setObjectName(u"pushButton_respaldar_bases")
         self.pushButton_respaldar_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.pushButton_respaldar_bases.setStyleSheet(u"QPushButton {\n"
-"    background-color: #455a50;\n"
-"    color: #ecf0f1;\n"
-"    border: 1px solid #1a252f;\n"
-" \n"
-"    padding: 6px 12px;\n"
-"    font-weight: bold;\n"
-"    font-size: 11px;\n"
-"}\n"
-"QPushButton:hover {\n"
-"    background-color: #546e7a;     /* tono m\u00e1s claro al pasar el mouse */\n"
-"}\n"
-"QPushButton:pressed {\n"
-"    background-color: #2e4053;     /* m\u00e1s oscuro al presionar */\n"
-"    border: 2px solid #1a252f;\n"
-"}\n"
-"QPushButton:disabled {\n"
-"    background-color: #a7b0b5;\n"
-"    color: #dfe4e8;\n"
-"    border: 1px solid #95a5a6;\n"
-"}")
 
         self.gridLayout_2.addWidget(self.pushButton_respaldar_bases, 19, 5, 1, 1)
 
@@ -380,42 +184,6 @@ class Ui_MainWindow(object):
         self.entry_consultar.setObjectName(u"entry_consultar")
         sizePolicy2.setHeightForWidth(self.entry_consultar.sizePolicy().hasHeightForWidth())
         self.entry_consultar.setSizePolicy(sizePolicy2)
-        palette4 = QPalette()
-        brush3 = QBrush(QColor(26, 37, 47, 255))
-        brush3.setStyle(Qt.BrushStyle.SolidPattern)
-        palette4.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.WindowText, brush3)
-        brush4 = QBrush(QColor(207, 216, 220, 255))
-        brush4.setStyle(Qt.BrushStyle.SolidPattern)
-        palette4.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Button, brush4)
-        palette4.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Text, brush3)
-        palette4.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.ButtonText, brush3)
-        palette4.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Base, brush4)
-        palette4.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Window, brush4)
-        palette4.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.Shadow, brush)
-        brush5 = QBrush(QColor(26, 37, 47, 128))
-        brush5.setStyle(Qt.BrushStyle.SolidPattern)
-#if QT_VERSION >= QT_VERSION_CHECK(5, 12, 0)
-        palette4.setBrush(QPalette.ColorGroup.Active, QPalette.ColorRole.PlaceholderText, brush5)
-#endif
-        palette4.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.WindowText, brush3)
-        palette4.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Button, brush4)
-        palette4.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Text, brush3)
-        palette4.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.ButtonText, brush3)
-        palette4.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Base, brush4)
-        palette4.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window, brush4)
-#if QT_VERSION >= QT_VERSION_CHECK(5, 12, 0)
-        palette4.setBrush(QPalette.ColorGroup.Inactive, QPalette.ColorRole.PlaceholderText, brush5)
-#endif
-        palette4.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText, brush3)
-        palette4.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button, brush4)
-        palette4.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, brush3)
-        palette4.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText, brush3)
-        palette4.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Base, brush4)
-        palette4.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Window, brush4)
-#if QT_VERSION >= QT_VERSION_CHECK(5, 12, 0)
-        palette4.setBrush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.PlaceholderText, brush5)
-#endif
-        self.entry_consultar.setPalette(palette4)
         font3 = QFont()
         font3.setFamilies([u"Calibri"])
         font3.setPointSize(15)
@@ -426,26 +194,6 @@ class Ui_MainWindow(object):
         self.entry_consultar.setAcceptDrops(False)
         self.entry_consultar.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         self.entry_consultar.setAutoFillBackground(False)
-        self.entry_consultar.setStyleSheet(u"QLineEdit {\n"
-"    background-color: #cfd8dc;\n"
-"    border: 1px solid #455a64;\n"
-"\n"
-"\n"
-"    color: #1a252f;\n"
-"\n"
-"    /* relieve simulado */\n"
-"    border-top-color: #a7b1b7;   /* borde superior m\u00e1s claro */\n"
-"    border-left-color: #a7b1b7;  /* borde izquierdo m\u00e1s claro */\n"
-"    border-right-color: #2e3d45; /* borde derecho m\u00e1s oscuro */\n"
-"    border-bottom-color: #2e3d45;\n"
-"}\n"
-"\n"
-"QLineEdit:focus {\n"
-"    background-color: #b0bec5;\n"
-"    border: 2px solid #2e4053;\n"
-"    color: #0f1419;\n"
-"    outline: none;\n"
-"}")
         self.entry_consultar.setInputMethodHints(Qt.InputMethodHint.ImhNone)
         self.entry_consultar.setMaxLength(32768)
         self.entry_consultar.setFrame(True)
@@ -459,27 +207,6 @@ class Ui_MainWindow(object):
         self.pushButton_exportar_a_excel = QPushButton(self.centralwidget)
         self.pushButton_exportar_a_excel.setObjectName(u"pushButton_exportar_a_excel")
         self.pushButton_exportar_a_excel.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.pushButton_exportar_a_excel.setStyleSheet(u"QPushButton {\n"
-"    background-color:#9b759e;\n"
-"    color: #ecf0f1;\n"
-"    border: 1px solid #1a252f;\n"
-" \n"
-"    padding: 6px 12px;\n"
-"    font-weight: bold;\n"
-"    font-size: 11px;\n"
-"}\n"
-"QPushButton:hover {\n"
-"    background-color: #948d76;     /* tono m\u00e1s claro al pasar el mouse */\n"
-"}\n"
-"QPushButton:pressed {\n"
-"    background-color: #bab9b5;     /* m\u00e1s oscuro al presionar */\n"
-"    border: 2px solid #1a252f;\n"
-"}\n"
-"QPushButton:disabled {\n"
-"    background-color: #a7b0b5;\n"
-"    color: #dfe4e8;\n"
-"    border: 1px solid #95a5a6;\n"
-"}")
 
         self.gridLayout_2.addWidget(self.pushButton_exportar_a_excel, 17, 5, 1, 1)
 

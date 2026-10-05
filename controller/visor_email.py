@@ -1,0 +1,1183 @@
+# controller/visor_email.py
+"""
+Visor de correo basado en la plantilla ui/lectura_email.ui.
+
+Lee recursos/email_datcorr.galpon.mbox con la estrategia de
+lector_mbox.LectorMbox (indexado por offsets + lectura perezosa),
+apta para archivos de varios GB sin cargarlos en RAM.
+
+- treeView_origen: etiquetas (X-Gmail-Labels) para filtrar.
+- treeView_listado_email: lista de correos (fecha/de/asunto).
+- treeView_lectura: cabeceras + cuerpo + adjuntos del seleccionado.
+- lineEdit_3 + pushButton: búsqueda; pushButton_2: guardar adjunto.
+"""
+import html as _html
+import logging
+import os
+import re
+import sys
+import unicodedata
+
+from PySide6.QtCore import Qt, QFile, QSortFilterProxyModel, QThread, Signal
+from PySide6.QtGui import QStandardItem, QStandardItemModel
+from PySide6.QtUiTools import QUiLoader
+from PySide6.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QFrame,
+    QLabel,
+    QMessageBox,
+    QProgressDialog,
+    QPushButton,
+    QTreeView,
+    QVBoxLayout,
+    QWidget,
+)
+
+from lector_mbox import LectorMbox
+
+logger = logging.getLogger(__name__)
+
+NOMBRE_MBOX = "email_datcorr.galpon.mbox"
+LOTE_RESUMENES = 200
+MAX_LINEAS_CUERPO = 400
+
+
+def _norm(texto: str) -> str:
+    """Minúsculas sin tildes para comparar (búsqueda insensible)."""
+    try:
+        t = unicodedata.normalize("NFKD", str(texto or ""))
+        return "".join(c for c in t if not unicodedata.combining(c)).lower()
+    except Exception:
+        return str(texto or "").lower()
+
+
+def ruta_mbox_galpon() -> str:
+    """Ruta de recursos/email_datcorr.galpon.mbox (dev o junto al exe).
+
+    El .mbox pesa varios GB: NO se empaqueta en el exe, se lee desde
+    disco en el lugar indicado.
+    """
+    if getattr(sys, 'frozen', False):
+        exe_dir = os.path.dirname(sys.executable)
+        cand = os.path.join(exe_dir, "recursos", NOMBRE_MBOX)
+        if os.path.exists(cand):
+            return cand
+        meipass = getattr(sys, '_MEIPASS', None)
+        if meipass:
+            cand2 = os.path.join(meipass, "recursos", NOMBRE_MBOX)
+            if os.path.exists(cand2):
+                return cand2
+        return cand
+    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, "recursos", NOMBRE_MBOX)
+
+
+def _ruta_ui_lectura() -> str:
+    if getattr(sys, 'frozen', False):
+        exe_dir = os.path.dirname(sys.executable)
+        cand = os.path.join(exe_dir, "ui", "lectura_email.ui")
+        if os.path.exists(cand):
+            return cand
+        meipass = getattr(sys, '_MEIPASS', None)
+        if meipass:
+            cand2 = os.path.join(meipass, "ui", "lectura_email.ui")
+            if os.path.exists(cand2):
+                return cand2
+        return cand
+    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, "ui", "lectura_email.ui")
+
+
+class _FiltroEmailProxy(QSortFilterProxyModel):
+    """Filtra por texto libre (todas las columnas), etiqueta y set de IDs."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.texto = ""
+        self.etiqueta = ""
+        self.solo_ids = None  # set[int] | None (resultado búsqueda profunda)
+
+    def filterAcceptsRow(self, source_row, source_parent):
+        try:
+            m = self.sourceModel()
+            item0 = m.item(source_row, 0)
+            if self.solo_ids is not None:
+                if item0 is None or item0.data(Qt.UserRole) not in self.solo_ids:
+                    return False
+            if self.etiqueta:
+                item = m.item(source_row, 4)
+                eti = item.text() if item is not None else ""
+                etiquetas = [e.strip() for e in eti.split(",") if e.strip()]
+                if self.etiqueta not in etiquetas:
+                    return False
+            if self.texto:
+                t = self.texto.lower()
+                for c in range(m.columnCount()):
+                    it = m.item(source_row, c)
+                    if it is not None and t in it.text().lower():
+                        break
+                else:
+                    return False
+            return True
+        except Exception:
+            return True
+
+
+class _CargaEmailWorker(QThread):
+    """Indexa el mbox y emite resúmenes por lotes (no congela la UI)."""
+
+    progreso = Signal(str, int, int)  # fase, actual, total
+    lote = Signal(list)               # list[ResumenCorreo]
+    terminado = Signal(bool, str)     # ok, mensaje
+
+    def __init__(self, lector: LectorMbox, parent=None):
+        super().__init__(parent)
+        self.lector = lector
+        self._cancel = False
+
+    def cancelar(self):
+        self._cancel = True
+
+    def run(self):
+        try:
+            # NOTA: el progreso va en MB, no en bytes: el mbox supera
+            # los 2 GB y el int de 32 bits de Qt desborda (OverflowError).
+            _MB = 1024 * 1024
+            self.lector.indexar(
+                callback_progreso=lambda l, t: self.progreso.emit(
+                    "Indexando mbox (MB)", int(l // _MB),
+                    max(1, int(t // _MB))),
+                cancelar=lambda: self._cancel)
+            if self._cancel:
+                self.terminado.emit(False, "Carga cancelada.")
+                return
+            n = len(self.lector)
+            buf = []
+            for i in range(n):
+                if self._cancel:
+                    break
+                try:
+                    buf.append(self.lector.resumen(i))
+                except Exception as e:
+                    logger.warning(f"[EMAIL] resumen {i}: {e}")
+                    continue
+                if len(buf) >= LOTE_RESUMENES or i == n - 1:
+                    try:
+                        self.lote.emit(list(buf))
+                    except Exception:
+                        pass
+                    buf = []
+                    try:
+                        self.progreso.emit("Leyendo cabeceras", i + 1, n)
+                    except Exception:
+                        pass
+            if self._cancel:
+                self.terminado.emit(False, "Carga cancelada.")
+            else:
+                self.terminado.emit(True, f"{n} correos indexados.")
+        except Exception as e:
+            logger.exception("[EMAIL] worker")
+            try:
+                self.terminado.emit(False, str(e))
+            except Exception:
+                pass
+
+
+class _BusquedaProfundaWorker(QThread):
+    """Busca el texto también DENTRO del cuerpo de cada correo.
+
+    Revisa cabeceras (cacheadas, rápido) y solo parsea el mensaje
+    completo si la cabecera no coincidió. Emite coincidencias por
+    lotes para mostrar progreso; cancelable.
+    """
+
+    progreso = Signal(int, int)  # actual, total
+    lote = Signal(list)          # list[int] índices coincidentes
+    terminado = Signal(bool, str)
+
+    def __init__(self, lector: LectorMbox, resumenes, query: str,
+                 parent=None, omitir=None):
+        super().__init__(parent)
+        self.lector = lector
+        self.resumenes = list(resumenes)
+        self.query = _norm(query)
+        self.omitir = set(omitir or [])
+        self._cancel = False
+
+    def cancelar(self):
+        self._cancel = True
+
+    def run(self):
+        total = 0
+        try:
+            n = len(self.resumenes)
+            buf = []
+            for k, r in enumerate(self.resumenes):
+                if self._cancel:
+                    break
+                if r.index in self.omitir:
+                    # Ya hallado en cabeceras: solo faltaría el cuerpo,
+                    # que no aporta nada nuevo al resultado.
+                    if k % 10 == 0 or k == n - 1:
+                        try:
+                            self.progreso.emit(k + 1, n)
+                        except Exception:
+                            pass
+                    continue
+                hit = self.query in _norm(r.asunto) \
+                    or self.query in _norm(r.de) \
+                    or self.query in _norm(r.para)
+                if not hit:
+                    try:
+                        msg = self.lector.mensaje(r.index)
+                        plano, html_texto, _av = LectorMbox.cuerpo(msg)
+                        texto = plano or ""
+                        if not texto and html_texto:
+                            texto = re.sub(r"<[^>]+>", " ", html_texto)
+                        if self.query in _norm(texto):
+                            hit = True
+                        else:
+                            for adj in LectorMbox.adjuntos(msg):
+                                if self.query in _norm(adj.get("nombre", "")):
+                                    hit = True
+                                    break
+                    except Exception as e:
+                        logger.warning(f"[EMAIL] profunda {r.index}: {e}")
+                if hit:
+                    buf.append(r.index)
+                    total += 1
+                    if len(buf) >= 100:
+                        try:
+                            self.lote.emit(list(buf))
+                        except Exception:
+                            pass
+                        buf = []
+                if k % 10 == 0 or k == n - 1:
+                    try:
+                        self.progreso.emit(k + 1, n)
+                    except Exception:
+                        pass
+            if buf and not self._cancel:
+                try:
+                    self.lote.emit(list(buf))
+                except Exception:
+                    pass
+            if self._cancel:
+                self.terminado.emit(False, "Búsqueda cancelada.")
+            else:
+                self.terminado.emit(True, f"{total} coincidencia(s).")
+        except Exception as e:
+            logger.exception("[EMAIL] profunda worker")
+            try:
+                self.terminado.emit(False, str(e))
+            except Exception:
+                pass
+
+
+class _CompactWorker(QThread):
+    """Reescribe el mbox sin los mensajes excluidos (con backup)."""
+
+    progreso = Signal(int, int)  # bytes, total
+    terminado = Signal(bool, str, dict)
+
+    def __init__(self, ruta: str, excluir, parent=None):
+        super().__init__(parent)
+        self.ruta = ruta
+        self.excluir = set(excluir)
+        self._cancel = False
+
+    def cancelar(self):
+        self._cancel = True
+
+    def run(self):
+        try:
+            from lector_mbox import CanceladoError, compactar_mbox
+            # Progreso en MB (bytes desbordan el int de 32 bits de Qt).
+            _MB = 1024 * 1024
+            info = compactar_mbox(
+                self.ruta, self.excluir,
+                callback_progreso=lambda a, t: self.progreso.emit(
+                    int(a // _MB), max(1, int(t // _MB))),
+                cancelar=lambda: self._cancel)
+            self.terminado.emit(True, f"{info['eliminados']} eliminado(s).",
+                                info)
+        except CanceladoError:
+            try:
+                self.terminado.emit(False, "Eliminación cancelada.", {})
+            except Exception:
+                pass
+        except Exception as e:
+            logger.exception("[EMAIL] compact worker")
+            try:
+                self.terminado.emit(False, str(e), {})
+            except Exception:
+                pass
+
+
+class VisorEmail(QWidget):
+    """Pestaña de lectura del mbox con la plantilla lectura_email.ui."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._lector = None
+        self._ruta = None
+        self._resumenes = []
+        self._etiquetas = {}  # etiqueta -> cantidad
+        self._adjuntos_actuales = []  # parts del mensaje seleccionado
+        self._worker = None
+        self._dlg_progreso = None
+        self._ui_window = None
+        self._worker_busqueda = None
+        self._worker_compact = None
+        self._coincidencias_profunda = None  # set[int] | None
+        self._query_profunda = ""
+
+        self.treeView_origen = None
+        self.treeView_listado_email = None
+        self.treeView_lectura = None
+        self.lineEdit_3 = None
+        self.pushButton = None
+        self.pushButton_2 = None
+        self.label = None
+        self.label_2 = None
+
+        self.model_origen = QStandardItemModel(self)
+        self.model_lista = QStandardItemModel(self)
+        self.proxy = _FiltroEmailProxy(self)
+        self.model_lectura = QStandardItemModel(self)
+
+        self._cargar_plantilla()
+        self._preparar()
+        self._conectar()
+
+    # ------------------------------------------------------------------
+    def _cargar_plantilla(self):
+        from PySide6.QtWidgets import QLineEdit, QPushButton, QLabel
+        from PySide6.QtGui import QAction
+
+        ruta_ui = _ruta_ui_lectura()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        if not os.path.exists(ruta_ui):
+            raise RuntimeError(f"No existe la plantilla:\n{ruta_ui}")
+
+        f = QFile(ruta_ui)
+        f.open(QFile.ReadOnly)
+        loader = QUiLoader()
+        self._ui_window = loader.load(f, self)
+        f.close()
+        if self._ui_window is None:
+            raise RuntimeError("QUiLoader devolvió None (lectura_email.ui)")
+        central = None
+        try:
+            central = self._ui_window.centralWidget()
+        except Exception:
+            central = None
+        if central is not None:
+            layout.addWidget(central)
+            central.setParent(self)
+        else:
+            layout.addWidget(self._ui_window)
+
+        self.treeView_origen = self.findChild(QTreeView, "treeView_origen")
+        self.treeView_listado_email = self.findChild(
+            QTreeView, "treeView_listado_email")
+        self.treeView_lectura = self.findChild(QTreeView, "treeView_lectura")
+        self.lineEdit_3 = self.findChild(QLineEdit, "lineEdit_3")
+        self.pushButton = self.findChild(QPushButton, "pushButton")
+        self.pushButton_2 = self.findChild(QPushButton, "pushButton_2")
+        self.btn_eliminar = None
+        self.btn_spam = None
+        self.chk_cuerpo = None
+        self.label = self.findChild(QLabel, "label")
+        self.label_2 = self.findChild(QLabel, "label_2")
+        if self.treeView_origen is None or self.treeView_listado_email is None \
+                or self.treeView_lectura is None:
+            raise RuntimeError("La plantilla no trae los treeView esperados.")
+
+        # Textos de la plantilla
+        try:
+            if self.pushButton is not None:
+                self.pushButton.setText("Buscar")
+                self.pushButton.setToolTip(
+                    "Busca en remitente/asunto al instante y después "
+                    "dentro del cuerpo (progresivo, cancelable)")
+            if self.pushButton_2 is not None:
+                self.pushButton_2.setText("Guardar adjunto")
+                self.pushButton_2.setToolTip(
+                    "Guarda el adjunto seleccionado del mensaje")
+            if self.label_2 is not None:
+                self.label_2.setText("Buscar:")
+            if self.lineEdit_3 is not None:
+                self.lineEdit_3.setPlaceholderText(
+                    "Remitente, asunto o texto del mensaje… (Enter)")
+                self.lineEdit_3.setToolTip(
+                    "Un solo sistema: Enter o Buscar rastrea cabeceras "
+                    "al instante y luego el cuerpo. Se limita a la "
+                    "carpeta seleccionada en el árbol (Todos = todo).")
+        except Exception:
+            pass
+
+        # Menú Archivo de la plantilla
+        try:
+            act_abrir = self._ui_window.findChild(QAction, "actionAbrir")
+            act_salir = self._ui_window.findChild(QAction, "actionSalir")
+            if act_abrir is not None:
+                act_abrir.setText("Recargar")
+                act_abrir.triggered.connect(
+                    lambda: self.cargar_mbox(forzar=True))
+            if act_salir is not None:
+                act_salir.triggered.connect(self.limpiar_lectura)
+        except Exception as e:
+            logger.warning(f"[EMAIL] menú plantilla: {e}")
+
+        # Fila inferior propia: borrado + búsqueda profunda (la .ui no la trae)
+        try:
+            from PySide6.QtWidgets import QGridLayout
+            grid = self.findChild(QGridLayout, "gridLayout")
+            if grid is not None:
+                self.btn_eliminar = QPushButton("🗑 Eliminar sel.", self)
+                self.btn_eliminar.setToolTip(
+                    "Elimina físicamente los correos seleccionados del mbox "
+                    "(con backup .bak). También puede seleccionar resultados "
+                    "de búsqueda y eliminarlos.")
+                self.btn_spam = QPushButton("Vaciar Spam/Papelera", self)
+                self.btn_spam.setToolTip(
+                    "Elimina los correos con etiqueta Spam/Papelera "
+                    "(con backup .bak).")
+                grid.addWidget(self.btn_eliminar, 4, 0)
+                grid.addWidget(self.btn_spam, 4, 1)
+                # (4, 2): libre a propósito — la búsqueda es un solo
+                # sistema (campo + Enter/Buscar) sin opciones divididas.
+        except Exception as e:
+            logger.warning(f"[EMAIL] fila inferior: {e}")
+
+    def _preparar(self):
+        # Origen / etiquetas
+        self.model_origen.setHorizontalHeaderLabels(["Origen / Etiqueta"])
+        self.treeView_origen.setModel(self.model_origen)
+        self.treeView_origen.setEditTriggers(QTreeView.NoEditTriggers)
+        try:
+            self.treeView_origen.setRootIsDecorated(False)
+        except Exception:
+            pass
+
+        # Listado
+        self.model_lista.setHorizontalHeaderLabels(
+            ["Nº", "Fecha", "De", "Asunto", "Etiquetas"])
+        self.proxy.setSourceModel(self.model_lista)
+        self.treeView_listado_email.setModel(self.proxy)
+        self.treeView_listado_email.setAlternatingRowColors(True)
+        self.treeView_listado_email.setSortingEnabled(True)
+        self.treeView_listado_email.setSelectionBehavior(
+            QTreeView.SelectRows)
+        self.treeView_listado_email.setSelectionMode(
+            QTreeView.ExtendedSelection)
+        self.treeView_listado_email.setEditTriggers(QTreeView.NoEditTriggers)
+        self.treeView_listado_email.setColumnHidden(4, True)
+        try:
+            self.treeView_listado_email.setRootIsDecorated(False)
+        except Exception:
+            pass
+
+        # Lectura
+        self.model_lectura.setHorizontalHeaderLabels(["Campo", "Detalle"])
+        self.treeView_lectura.setModel(self.model_lectura)
+        self.treeView_lectura.setEditTriggers(QTreeView.NoEditTriggers)
+
+    def _conectar(self):
+        try:
+            sel = self.treeView_listado_email.selectionModel()
+            if sel is not None:
+                sel.currentChanged.connect(self._on_seleccion)
+            self.treeView_listado_email.clicked.connect(self._on_click)
+            sel_o = self.treeView_origen.selectionModel()
+            if sel_o is not None:
+                sel_o.currentChanged.connect(self._on_origen)
+        except Exception as e:
+            logger.warning(f"[EMAIL] selección: {e}")
+        try:
+            if self.pushButton is not None:
+                self.pushButton.clicked.connect(self._aplicar_busqueda)
+            if self.pushButton_2 is not None:
+                self.pushButton_2.clicked.connect(self._guardar_adjunto)
+            if self.lineEdit_3 is not None:
+                self.lineEdit_3.returnPressed.connect(self._aplicar_busqueda)
+            if self.btn_eliminar is not None:
+                self.btn_eliminar.clicked.connect(
+                    self._eliminar_seleccionados)
+            if self.btn_spam is not None:
+                self.btn_spam.clicked.connect(self._vaciar_spam)
+            self.treeView_lectura.doubleClicked.connect(
+                self._on_doble_click_lectura)
+        except Exception as e:
+            logger.warning(f"[EMAIL] botones: {e}")
+
+    # ------------------------------------------------------------------
+    def cargar_mbox(self, forzar=False):
+        """Indexa y lista el mbox en 2º plano con progreso cancelable."""
+        ruta = ruta_mbox_galpon()
+        if not os.path.exists(ruta):
+            QMessageBox.warning(
+                self, "Mbox no encontrado",
+                f"No existe el archivo:\n{ruta}\n\n"
+                f"Coloque {NOMBRE_MBOX} en la carpeta recursos/ "
+                f"junto a la aplicación.")
+            return
+        if self._worker is not None and self._worker.isRunning():
+            QMessageBox.information(
+                self, "Cargando", "Ya hay una carga en curso.")
+            return
+        if not forzar and self._ruta == ruta and self._resumenes:
+            return  # ya cargado
+
+        try:
+            if self._worker_busqueda is not None \
+                    and self._worker_busqueda.isRunning():
+                self._worker_busqueda.cancelar()
+                self._worker_busqueda = None
+        except Exception:
+            pass
+        self._limpiar_modelos()
+        self._lector = LectorMbox(ruta)
+        self._ruta = ruta
+        tam_gb = os.path.getsize(ruta) / (1024 ** 3)
+        if self.label is not None:
+            self.label.setText(f"{NOMBRE_MBOX} ({tam_gb:.1f} GB) — indexando…")
+
+        self._dlg_progreso = QProgressDialog(
+            f"Indexando {NOMBRE_MBOX} ({tam_gb:.1f} GB)…",
+            "Cancelar", 0, 100, self)
+        self._dlg_progreso.setWindowTitle("Lectura Email")
+        self._dlg_progreso.setMinimumDuration(0)
+        self._dlg_progreso.setModal(True)
+        self._dlg_progreso.canceled.connect(self._cancelar_carga)
+        self._dlg_progreso.setValue(0)
+
+        self._worker = _CargaEmailWorker(self._lector, self)
+        self._worker.progreso.connect(self._on_progreso)
+        self._worker.lote.connect(self._on_lote)
+        self._worker.terminado.connect(self._on_terminado)
+        self._worker.finished.connect(self._olvidar_worker)
+        self._worker.start()
+
+    def _cancelar_carga(self):
+        try:
+            if self._worker is not None:
+                self._worker.cancelar()
+        except Exception:
+            pass
+
+    def _olvidar_worker(self):
+        try:
+            if self._worker is not None:
+                self._worker.deleteLater()
+        except Exception:
+            pass
+        self._worker = None
+
+    def _on_progreso(self, fase, actual, total):
+        try:
+            if self._dlg_progreso is None:
+                return
+            if total and total > 0:
+                self._dlg_progreso.setMaximum(total)
+                self._dlg_progreso.setValue(actual)
+            self._dlg_progreso.setLabelText(
+                f"{fase}: {actual}/{total}\n"
+                f"({len(self._resumenes)} correos listados)")
+            QApplication.processEvents()
+        except Exception:
+            pass
+
+    def _on_lote(self, lote):
+        try:
+            for r in lote:
+                self._resumenes.append(r)
+                for e in (r.etiquetas or []):
+                    self._etiquetas[e] = self._etiquetas.get(e, 0) + 1
+                it_n = QStandardItem(str(r.index + 1))
+                it_n.setEditable(False)
+                it_n.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                fecha = r.fecha.strftime("%d/%m/%Y %H:%M") \
+                    if r.fecha is not None else (r.fecha_str or "")
+                it_f = QStandardItem(fecha)
+                it_f.setEditable(False)
+                it_d = QStandardItem(r.de)
+                it_d.setEditable(False)
+                it_d.setToolTip(r.de)
+                it_a = QStandardItem(r.asunto)
+                it_a.setEditable(False)
+                it_a.setToolTip(r.asunto)
+                it_e = QStandardItem(", ".join(r.etiquetas or []))
+                it_e.setEditable(False)
+                for it in (it_n, it_f, it_d, it_a, it_e):
+                    it.setData(r.index, Qt.UserRole)
+                self.model_lista.appendRow([it_n, it_f, it_d, it_a, it_e])
+        except Exception as e:
+            logger.warning(f"[EMAIL] lote: {e}")
+
+    def _on_terminado(self, ok, mensaje):
+        try:
+            if self._dlg_progreso is not None:
+                self._dlg_progreso.close()
+                self._dlg_progreso = None
+        except Exception:
+            pass
+        try:
+            self.treeView_listado_email.resizeColumnToContents(0)
+            self.treeView_listado_email.resizeColumnToContents(1)
+        except Exception:
+            pass
+        self._reconstruir_origen()
+        if self.label is not None:
+            try:
+                tam_gb = os.path.getsize(self._ruta) / (1024 ** 3)
+            except Exception:
+                tam_gb = 0
+            self.label.setText(
+                f"{NOMBRE_MBOX} ({tam_gb:.1f} GB) — "
+                f"{len(self._resumenes)} correos"
+                + ("" if ok else f" ({mensaje})"))
+        if not ok and not self._resumenes:
+            QMessageBox.warning(self, "Lectura Email", mensaje)
+        elif self.model_lista.rowCount() > 0:
+            try:
+                idx = self.proxy.index(0, 0)
+                self.treeView_listado_email.setCurrentIndex(idx)
+            except Exception:
+                pass
+
+    # ------------------------------------------------------------------
+    def _reconstruir_origen(self):
+        try:
+            self.model_origen.clear()
+            self.model_origen.setHorizontalHeaderLabels(["Origen / Etiqueta"])
+            it = QStandardItem(f"📧 Todos ({len(self._resumenes)})")
+            it.setEditable(False)
+            it.setData("", Qt.UserRole)
+            self.model_origen.appendRow(it)
+            for eti in sorted(self._etiquetas,
+                              key=lambda e: -self._etiquetas[e])[:100]:
+                jt = QStandardItem(f"🏷️ {eti} ({self._etiquetas[eti]})")
+                jt.setEditable(False)
+                jt.setData(eti, Qt.UserRole)
+                self.model_origen.appendRow(jt)
+        except Exception as e:
+            logger.warning(f"[EMAIL] origen: {e}")
+
+    def _limpiar_modelos(self):
+        self._resumenes = []
+        self._etiquetas = {}
+        self._adjuntos_actuales = []
+        self.proxy.texto = ""
+        self.proxy.etiqueta = ""
+        self.proxy.solo_ids = None
+        self._coincidencias_profunda = None
+        self._query_profunda = ""
+        try:
+            if self.lineEdit_3 is not None:
+                self.lineEdit_3.clear()
+        except Exception:
+            pass
+        self.model_lista.clear()
+        self.model_lista.setHorizontalHeaderLabels(
+            ["Nº", "Fecha", "De", "Asunto", "Etiquetas"])
+        self.model_lectura.clear()
+        self.model_lectura.setHorizontalHeaderLabels(["Campo", "Detalle"])
+        self.model_origen.clear()
+        self.model_origen.setHorizontalHeaderLabels(["Origen / Etiqueta"])
+
+    def _ambito_busqueda(self):
+        """(etiqueta, candidatos): la carpeta seleccionada limita el rastreo."""
+        ambito = ""
+        try:
+            ambito = self.proxy.etiqueta or ""
+        except Exception:
+            pass
+        if ambito:
+            cands = [r for r in self._resumenes
+                     if ambito in (r.etiquetas or [])]
+        else:
+            cands = list(self._resumenes)
+        return ambito, cands
+
+    def _aplicar_busqueda(self):
+        """Un solo sistema: Enter o Buscar rastrea todo.
+
+        Fase 1 (instantánea): coincidencias en cabeceras.
+        Fase 2 (fondo, cancelable): suma las que solo están en el cuerpo.
+        El rastreo se limita a la carpeta seleccionada en el árbol
+        de origen (o todo si está en "Todos"). Vacío = mostrar todo.
+        """
+        txt = ""
+        try:
+            if self.lineEdit_3 is not None:
+                txt = self.lineEdit_3.text().strip()
+        except Exception:
+            pass
+        # Cancelar rastreo de cuerpo anterior si lo hubiera
+        try:
+            if self._worker_busqueda is not None \
+                    and self._worker_busqueda.isRunning():
+                self._worker_busqueda.cancelar()
+        except Exception:
+            pass
+        if not txt:
+            self.proxy.texto = ""
+            self.proxy.solo_ids = None
+            self._coincidencias_profunda = None
+            try:
+                self.proxy.invalidate()
+            except Exception:
+                pass
+            return
+        if self._lector is None or not self._resumenes:
+            QMessageBox.information(self, "Buscar",
+                                    "Primero cargue el mbox.")
+            return
+        ambito, candidatos = self._ambito_busqueda()
+        if not candidatos:
+            QMessageBox.information(
+                self, "Buscar",
+                f"La carpeta '{ambito}' no tiene correos cargados.")
+            return
+        alcance = f" en '{ambito}' ({len(candidatos)})" if ambito \
+            else f" en todo ({len(candidatos)})"
+        # Fase 1: cabeceras al instante (insensible a tildes)
+        q = _norm(txt)
+        cabeceras = {r.index for r in candidatos
+                     if q in _norm(r.asunto) or q in _norm(r.de)
+                     or q in _norm(r.para)
+                     or any(q in _norm(e) for e in (r.etiquetas or []))}
+        self._query_profunda = txt
+        self._coincidencias_profunda = set(cabeceras)
+        self.proxy.texto = ""
+        self.proxy.solo_ids = set(cabeceras)
+        try:
+            self.proxy.invalidate()
+        except Exception:
+            pass
+        # Fase 2: cuerpo en fondo (omite los ya hallados)
+        dlg = QProgressDialog(
+            f"'{txt}': {len(cabeceras)} en cabeceras{alcance}, "
+            f"rastreando cuerpo…",
+            "Cancelar", 0, len(candidatos), self)
+        dlg.setWindowTitle("Buscar en correos")
+        dlg.setMinimumDuration(0)
+        dlg.setModal(True)
+        dlg.setValue(0)
+        self._dlg_progreso = dlg
+
+        worker = _BusquedaProfundaWorker(
+            self._lector, candidatos, txt, self,
+            omitir=set(cabeceras))
+        worker.progreso.connect(self._on_busqueda_progreso)
+        worker.lote.connect(self._on_busqueda_lote)
+        worker.terminado.connect(self._on_busqueda_terminado)
+        worker.finished.connect(
+            lambda: self._olvidar_worker_extra("_worker_busqueda", worker))
+        dlg.canceled.connect(worker.cancelar)
+        self._worker_busqueda = worker
+        worker.start()
+
+    # ------------------------------------------------------------------
+    # Rastreo en cuerpo (fase 2 de la búsqueda única)
+    # ------------------------------------------------------------------
+    def _on_busqueda_progreso(self, actual, total):
+        try:
+            if self._dlg_progreso is not None:
+                ambito = self.proxy.etiqueta or "todo"
+                self._dlg_progreso.setMaximum(total)
+                self._dlg_progreso.setValue(actual)
+                self._dlg_progreso.setLabelText(
+                    f"'{self._query_profunda}' en cuerpo [{ambito}] "
+                    f"{actual}/{total} "
+                    f"({len(self._coincidencias_profunda or [])} en total)")
+        except Exception:
+            pass
+
+    def _on_busqueda_lote(self, lote):
+        try:
+            if self.sender() is not self._worker_busqueda:
+                return  # búsqueda vieja (ej. recarga mediante)
+            self._coincidencias_profunda.update(lote)
+            self.proxy.solo_ids = set(self._coincidencias_profunda)
+            self.proxy.invalidate()
+        except Exception:
+            pass
+
+    def _on_busqueda_terminado(self, ok, mensaje):
+        try:
+            if self.sender() is not self._worker_busqueda:
+                return
+            if self._dlg_progreso is not None:
+                self._dlg_progreso.close()
+                self._dlg_progreso = None
+        except Exception:
+            pass
+        hallados = set(self._coincidencias_profunda or [])
+        self.proxy.texto = ""
+        self.proxy.solo_ids = hallados
+        try:
+            self.proxy.invalidate()
+        except Exception:
+            pass
+        if self.label is not None:
+            ambito = self.proxy.etiqueta or ""
+            alcance = f" en '{ambito}'" if ambito else ""
+            self.label.setText(
+                f"{NOMBRE_MBOX} — '{self._query_profunda}'{alcance}: "
+                f"{len(hallados)} coincidencia(s) en cabeceras y cuerpo"
+                + ("" if ok else " (cuerpo parcial: cancelado)"))
+        if not hallados and ok:
+            QMessageBox.information(
+                self, "Buscar",
+                f"Sin coincidencias para '{self._query_profunda}' "
+                f"ni en cabeceras ni en el cuerpo.")
+
+    def _olvidar_worker_extra(self, attr, worker):
+        try:
+            if getattr(self, attr, None) is worker:
+                setattr(self, attr, None)
+            worker.deleteLater()
+        except Exception:
+            pass
+
+    # ------------------------------------------------------------------
+    # Eliminación de basura (física, con backup .bak)
+    # ------------------------------------------------------------------
+    def _ids_seleccionados(self) -> list:
+        idxs = []
+        try:
+            for px in self.treeView_listado_email.selectedIndexes():
+                if px.column() != 0:
+                    continue
+                src = self.proxy.mapToSource(px)
+                it = self.model_lista.item(src.row(), 0)
+                if it is not None:
+                    v = it.data(Qt.UserRole)
+                    if v not in idxs:
+                        idxs.append(v)
+        except Exception as e:
+            logger.warning(f"[EMAIL] selección ids: {e}")
+        return sorted(idxs)
+
+    def _hay_trabajo(self) -> bool:
+        for w in (self._worker, self._worker_busqueda, self._worker_compact):
+            try:
+                if w is not None and w.isRunning():
+                    return True
+            except Exception:
+                pass
+        return False
+
+    def _eliminar_seleccionados(self):
+        if self._hay_trabajo():
+            QMessageBox.information(self, "Eliminar",
+                                    "Espere a que termine la tarea en curso.")
+            return
+        idxs = self._ids_seleccionados()
+        if not idxs:
+            QMessageBox.information(
+                self, "Eliminar",
+                "Seleccione correos del listado (Ctrl+clic / Mayús+clic).\n"
+                "Tip: busque, seleccione todo con Ctrl+A y elimine el set.")
+            return
+        r = QMessageBox.question(
+            self, "Eliminar correos",
+            f"¿Eliminar físicamente {len(idxs)} correo(s) del mbox?\n\n"
+            f"Se crea backup automático (.bak por renombre, instantáneo) "
+            f"y se reindexa.",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if r != QMessageBox.Yes:
+            return
+        self._compactar_indices(set(idxs))
+
+    def _vaciar_spam(self):
+        if self._hay_trabajo():
+            QMessageBox.information(self, "Vaciar Spam/Papelera",
+                                    "Espere a que termine la tarea en curso.")
+            return
+        if not self._resumenes:
+            QMessageBox.information(self, "Vaciar Spam/Papelera",
+                                    "Primero cargue el mbox.")
+            return
+        try:
+            from lector_mbox import es_basura
+        except Exception as e:
+            QMessageBox.critical(self, "Error", str(e))
+            return
+        idxs = [r.index for r in self._resumenes
+                if es_basura(r.etiquetas)]
+        if not idxs:
+            QMessageBox.information(
+                self, "Vaciar Spam/Papelera",
+                "No hay correos con etiqueta Spam/Papelera entre los "
+                "cargados.")
+            return
+        r = QMessageBox.question(
+            self, "Vaciar Spam/Papelera",
+            f"Se encontraron {len(idxs)} correo(s) basura.\n\n"
+            f"¿Eliminarlos físicamente del mbox?\n"
+            f"Se crea backup automático (.bak) y se reindexa.",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if r != QMessageBox.Yes:
+            return
+        self._compactar_indices(set(idxs))
+
+    def _compactar_indices(self, excluir: set):
+        dlg = QProgressDialog(
+            f"Eliminando {len(excluir)} correo(s)… (con backup .bak)",
+            "Cancelar", 0, 100, self)
+        dlg.setWindowTitle("Eliminar correos")
+        dlg.setMinimumDuration(0)
+        dlg.setModal(True)
+        dlg.setValue(0)
+        self._dlg_progreso = dlg
+
+        worker = _CompactWorker(self._ruta, excluir, self)
+        worker.progreso.connect(self._on_compact_progreso)
+        worker.terminado.connect(self._on_compact_terminado)
+        worker.finished.connect(
+            lambda: self._olvidar_worker_extra("_worker_compact", worker))
+        dlg.canceled.connect(worker.cancelar)
+        self._worker_compact = worker
+        worker.start()
+
+    def _on_compact_progreso(self, actual, total):
+        try:
+            if self._dlg_progreso is not None:
+                if total and total > 0:
+                    self._dlg_progreso.setMaximum(total)
+                    self._dlg_progreso.setValue(actual)
+        except Exception:
+            pass
+
+    def _on_compact_terminado(self, ok, mensaje, info):
+        try:
+            if self._dlg_progreso is not None:
+                self._dlg_progreso.close()
+                self._dlg_progreso = None
+        except Exception:
+            pass
+        if not ok:
+            QMessageBox.warning(self, "Eliminar correos", mensaje)
+            return
+        backup = (info or {}).get("backup")
+        QMessageBox.information(
+            self, "Eliminar correos",
+            f"{mensaje}\nRestantes: {(info or {}).get('restantes', '?')}\n"
+            f"Backup: {backup or '(sin backup)'}")
+        self.limpiar_lectura()
+        self.cargar_mbox(forzar=True)
+
+    def _on_origen(self, current, _previous):
+        if not current.isValid():
+            return
+        try:
+            etiqueta = current.data(Qt.UserRole) or ""
+            self.proxy.etiqueta = etiqueta
+            self.proxy.invalidate()
+            # Reflejar el ámbito en el buscador (un solo sistema)
+            if self.lineEdit_3 is not None:
+                if etiqueta:
+                    n = sum(1 for r in self._resumenes
+                            if etiqueta in (r.etiquetas or []))
+                    self.lineEdit_3.setPlaceholderText(
+                        f"Buscar en '{etiqueta}' ({n})… (Enter)")
+                else:
+                    self.lineEdit_3.setPlaceholderText(
+                        "Remitente, asunto o texto del mensaje… (Enter)")
+        except Exception as e:
+            logger.warning(f"[EMAIL] origen sel: {e}")
+
+    def _indice_correo(self, proxy_index):
+        if not proxy_index.isValid() or self._lector is None:
+            return None
+        try:
+            src = self.proxy.mapToSource(proxy_index)
+            it = self.model_lista.item(src.row(), 0)
+            return it.data(Qt.UserRole) if it is not None else None
+        except Exception:
+            return None
+
+    def _on_click(self, proxy_index):
+        self._mostrar_correo(proxy_index)
+
+    def _on_seleccion(self, current, _previous):
+        self._mostrar_correo(current)
+
+    def _mostrar_correo(self, proxy_index):
+        idx = self._indice_correo(proxy_index)
+        if idx is None or self._lector is None:
+            return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            msg = self._lector.mensaje(idx)
+            plano, html, aviso = LectorMbox.cuerpo(msg)
+            adjuntos = LectorMbox.adjuntos(msg)
+            self._adjuntos_actuales = adjuntos
+            self._volcar_lectura(msg, plano, html, aviso, adjuntos)
+        except Exception as e:
+            logger.exception(f"[EMAIL] mostrar {idx}")
+            QMessageBox.warning(self, "Lectura Email",
+                                f"No se pudo leer el correo:\n{e}")
+        finally:
+            try:
+                QApplication.restoreOverrideCursor()
+            except Exception:
+                pass
+
+    @staticmethod
+    def _html_a_texto(html_texto: str) -> str:
+        try:
+            txt = re.sub(r"(?i)<(script|style)[^>]*>.*?</\1>", " ", html_texto,
+                         flags=re.DOTALL)
+            txt = re.sub(r"(?i)<br\s*/?>", "\n", txt)
+            txt = re.sub(r"(?i)</p\s*>", "\n\n", txt)
+            txt = re.sub(r"<[^>]+>", "", txt)
+            return _html.unescape(txt)
+        except Exception:
+            return html_texto[:2000]
+
+    def _volcar_lectura(self, msg, plano, html_texto, aviso, adjuntos):
+        self.model_lectura.clear()
+        self.model_lectura.setHorizontalHeaderLabels(["Campo", "Detalle"])
+
+        def _fila(campo, valor, tooltip=None):
+            a = QStandardItem(str(campo))
+            a.setEditable(False)
+            b = QStandardItem(str(valor))
+            b.setEditable(False)
+            if tooltip:
+                b.setToolTip(tooltip)
+            self.model_lectura.appendRow([a, b])
+            return b
+
+        try:
+            _fila("De", str(msg.get("From") or ""))
+            _fila("Para", str(msg.get("To") or ""))
+            _fila("Fecha", str(msg.get("Date") or ""))
+            _fila("Asunto", str(msg.get("Subject") or "(sin asunto)"))
+        except Exception:
+            pass
+
+        if aviso:
+            _fila("Aviso", aviso)
+
+        # Adjuntos
+        if adjuntos:
+            padre_a = QStandardItem(f"Adjuntos ({len(adjuntos)})")
+            padre_a.setEditable(False)
+            padre_v = QStandardItem("doble clic para guardar")
+            padre_v.setEditable(False)
+            self.model_lectura.appendRow([padre_a, padre_v])
+            for i, adj in enumerate(adjuntos):
+                na = QStandardItem(f"  📎 {adj['nombre']}")
+                na.setEditable(False)
+                na.setData(("adjunto", i), Qt.UserRole)
+                va = QStandardItem(f"{adj['tipo']} — {adj['tamano']} bytes")
+                va.setEditable(False)
+                va.setData(("adjunto", i), Qt.UserRole)
+                padre_a.appendRow([na, va])
+        else:
+            _fila("Adjuntos", "(ninguno)")
+
+        # Cuerpo
+        texto = plano or (self._html_a_texto(html_texto)
+                          if html_texto else "(sin cuerpo de texto)")
+        lineas = texto.splitlines() or [texto]
+        padre_c = QStandardItem(
+            f"Cuerpo ({len(lineas)} líneas)")
+        padre_c.setEditable(False)
+        padre_v = QStandardItem("")
+        padre_v.setEditable(False)
+        self.model_lectura.appendRow([padre_c, padre_v])
+        for ln in lineas[:MAX_LINEAS_CUERPO]:
+            a = QStandardItem("")
+            a.setEditable(False)
+            b = QStandardItem(ln[:500])
+            b.setEditable(False)
+            b.setToolTip(ln[:1000])
+            padre_c.appendRow([a, b])
+        if len(lineas) > MAX_LINEAS_CUERPO:
+            a = QStandardItem("")
+            a.setEditable(False)
+            b = QStandardItem(
+                f"… ({len(lineas) - MAX_LINEAS_CUERPO} líneas más, "
+                f"ver adjunto/correo original)")
+            b.setEditable(False)
+            padre_c.appendRow([a, b])
+
+        try:
+            self.treeView_lectura.expandAll()
+            self.treeView_lectura.resizeColumnToContents(0)
+        except Exception:
+            pass
+
+    def _on_doble_click_lectura(self, index):
+        try:
+            dato = index.data(Qt.UserRole)
+            if isinstance(dato, (list, tuple)) and dato and dato[0] == "adjunto":
+                self._guardar_adjunto(indice=index)
+        except Exception:
+            pass
+
+    @staticmethod
+    def _dato_adjunto(index):
+        try:
+            dato = index.data(Qt.UserRole)
+            if isinstance(dato, (list, tuple)) and dato \
+                    and dato[0] == "adjunto":
+                return int(dato[1])
+        except Exception:
+            pass
+        return None
+
+    def _guardar_adjunto(self, indice=None):
+        sel = []
+        if indice is not None and indice.isValid():
+            i = self._dato_adjunto(indice)
+            if i is not None:
+                sel.append(i)
+        if not sel:
+            try:
+                for idx in self.treeView_lectura.selectedIndexes():
+                    i = self._dato_adjunto(idx)
+                    if i is not None and i not in sel:
+                        sel.append(i)
+            except Exception:
+                pass
+        if not sel:
+            QMessageBox.information(
+                self, "Guardar adjunto",
+                "Seleccione un adjunto del mensaje (doble clic también sirve).")
+            return
+        from PySide6.QtCore import QStandardPaths
+        base = QStandardPaths.writableLocation(
+            QStandardPaths.DownloadLocation) or os.path.expanduser("~")
+        carpeta = QFileDialog.getExistingDirectory(
+            self, "Carpeta para guardar adjunto(s)", base)
+        if not carpeta:
+            return
+        guardados = []
+        for i in sel:
+            try:
+                part = self._adjuntos_actuales[i]["part"]
+                guardados.append(LectorMbox.guardar_adjunto(part, carpeta))
+            except Exception as e:
+                logger.warning(f"[EMAIL] guardar adjunto {i}: {e}")
+        if guardados:
+            QMessageBox.information(
+                self, "Guardar adjunto",
+                "Guardados:\n" + "\n".join(guardados))
+        else:
+            QMessageBox.warning(self, "Guardar adjunto",
+                                "No se pudo guardar el adjunto.")
+
+    def limpiar_lectura(self):
+        self.model_lectura.clear()
+        self.model_lectura.setHorizontalHeaderLabels(["Campo", "Detalle"])
+        self._adjuntos_actuales = []

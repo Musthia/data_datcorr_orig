@@ -8,6 +8,8 @@ __pycache__/
 *.pyd
 *.rar
 *.bat
+*.mbox
+*.pdf
                                     
 
 # Entornos virtuales
@@ -18,6 +20,8 @@ lib/
 bin/
 scripts/
 include/
+recursos/
+pdf_email/
 pyvenv.cfg
 
 # =========================
