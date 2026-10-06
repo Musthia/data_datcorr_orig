@@ -13,6 +13,7 @@ Compatible con exports de Gmail / Google Takeout (cabecera X-Gmail-Labels).
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 from dataclasses import dataclass, field
@@ -24,6 +25,16 @@ from email.utils import getaddresses, parsedate_to_datetime
 
 CHUNK_SIZE = 8 * 1024 * 1024  # 8 MB por lectura durante el indexado
 HEADER_PARSER = BytesParser(policy=policy.default)
+
+# Tipos/extensiones que se previsualizan como imagen.
+TIPOS_IMAGEN = {
+    "image/jpeg", "image/png", "image/gif", "image/bmp", "image/x-ms-bmp",
+    "image/webp", "image/tiff", "image/x-tiff",
+}
+EXTENSIONES_IMAGEN = (
+    ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".tif", ".tiff",
+)
+MAX_PAGINAS_PDF_VISTA = 5
 
 
 def _decode_labels(raw: str | None) -> list[str]:
@@ -102,12 +113,16 @@ class LectorMbox:
         leidos = 0
         resto = b""  # cola del chunk anterior para detectar '\nFrom ' partido
         offset_base = 0  # offset en archivo del inicio del chunk actual
+        # Estrictamente crecientes: un '\nFrom ' dentro de los últimos
+        # 512 bytes de un chunk se vería en dos iteraciones seguidas.
+        ultimo = -1
 
         with open(self.ruta, "rb") as f:
             # El primer mensaje empieza en 0 si el archivo arranca con 'From '
             inicio = f.read(5)
             if inicio.startswith(b"From "):
                 offsets.append(0)
+                ultimo = 0
             f.seek(0)
 
             while True:
@@ -125,9 +140,10 @@ class LectorMbox:
                     if idx == -1:
                         break
                     real = offset_base - len(resto) + idx + 1  # +1 salta el '\n'
-                    # Evitar duplicar el offset 0
-                    if real != 0:
+                    # Evitar duplicar el offset 0 y solapados entre chunks
+                    if real != 0 and real > ultimo:
                         offsets.append(real)
+                        ultimo = real
                     pos = idx + 6
                 leidos += len(chunk)
                 if callback_progreso:
@@ -264,6 +280,115 @@ class LectorMbox:
                 tam = 0
             info.append({"nombre": nombre, "tipo": ctype, "tamano": tam, "part": part})
         return info
+
+    @staticmethod
+    def _es_imagen(nombre: str, ctype: str) -> bool:
+        return (ctype or "").lower() in TIPOS_IMAGEN or \
+            (nombre or "").lower().endswith(EXTENSIONES_IMAGEN)
+
+    @staticmethod
+    def paginas_pdf_como_imagen(payload: bytes, max_paginas: int = MAX_PAGINAS_PDF_VISTA,
+                                dpi: int = 100) -> list:
+        """Renderiza páginas de un PDF a PNG (bytes). [(nro, png, w, h)]."""
+        try:
+            import pymupdf
+        except ImportError:
+            return []
+        out = []
+        try:
+            doc = pymupdf.open(stream=bytes(payload), filetype="pdf")
+            try:
+                for i, page in enumerate(doc):
+                    if i >= max_paginas:
+                        break
+                    zoom = dpi / 72.0
+                    pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom))
+                    out.append((i + 1, pix.tobytes("png"),
+                                pix.width, pix.height))
+            finally:
+                doc.close()
+        except Exception:
+            pass
+        return out
+
+    @staticmethod
+    def imagenes(msg, max_paginas_pdf: int = MAX_PAGINAS_PDF_VISTA) -> list:
+        """Imágenes del correo para previsualizar (sin descargar).
+
+        Incluye: adjuntos de imagen, imágenes inline del cuerpo (cid:)
+        y páginas de PDF adjuntos (renderizadas). Deduplica por hash.
+        Cada dict: {nombre, tipo, datos, origen, pagina, paginas_total}.
+        origen: 'adjunto' | 'cuerpo' | 'pdf'.
+        """
+        out: list = []
+        vistos: set = set()
+
+        def _agregar(nombre, tipo, datos, origen, pagina=None,
+                     paginas_total=None):
+            if not isinstance(datos, (bytes, bytearray)) or not datos:
+                return
+            datos = bytes(datos)
+            h = hashlib.sha256(datos).hexdigest()
+            if h in vistos:
+                return
+            vistos.add(h)
+            out.append({
+                "nombre": nombre or "imagen",
+                "tipo": tipo or "",
+                "datos": datos,
+                "origen": origen,
+                "pagina": pagina,
+                "paginas_total": paginas_total,
+            })
+
+        try:
+            partes = list(msg.walk()) if msg.is_multipart() else [msg]
+        except Exception:
+            return out
+        for part in partes:
+            try:
+                if part.is_multipart():
+                    continue
+                ctype = (part.get_content_type() or "").lower()
+                nombre = part.get_filename() or ""
+                try:
+                    disp = (part.get_content_disposition() or "").lower()
+                except Exception:
+                    disp = ""
+                if LectorMbox._es_imagen(nombre, ctype):
+                    try:
+                        data = part.get_content()
+                    except Exception:
+                        continue
+                    if isinstance(data, str):
+                        continue  # imagen corrupta/como texto: omitir
+                    _agregar(nombre or f"imagen.{ctype.split('/')[-1]}",
+                             ctype, data,
+                             "adjunto" if disp == "attachment" else "cuerpo")
+                elif ctype == "application/pdf" or \
+                        nombre.lower().endswith(".pdf"):
+                    try:
+                        data = part.get_content()
+                    except Exception:
+                        continue
+                    if not isinstance(data, (bytes, bytearray)):
+                        continue
+                    pags = LectorMbox.paginas_pdf_como_imagen(bytes(data),
+                                                             max_paginas_pdf)
+                    total = None
+                    try:
+                        import pymupdf
+                        d = pymupdf.open(stream=bytes(data), filetype="pdf")
+                        total = len(d)
+                        d.close()
+                    except Exception:
+                        total = None
+                    for nro, png, _w, _h in pags:
+                        _agregar(f"{nombre or 'documento.pdf'} p{nro}",
+                                 "image/png", png, "pdf", nro, total)
+            except Exception:
+                continue
+        return out
 
     @staticmethod
     def guardar_adjunto(part, carpeta_destino: str) -> str:

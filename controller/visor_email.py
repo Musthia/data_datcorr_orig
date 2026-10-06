@@ -23,12 +23,17 @@ from PySide6.QtGui import QStandardItem, QStandardItemModel
 from PySide6.QtUiTools import QUiLoader
 from PySide6.QtWidgets import (
     QApplication,
+    QDialog,
     QFileDialog,
     QFrame,
+    QHBoxLayout,
     QLabel,
+    QListWidget,
+    QListWidgetItem,
     QMessageBox,
     QProgressDialog,
     QPushButton,
+    QScrollArea,
     QTreeView,
     QVBoxLayout,
     QWidget,
@@ -41,6 +46,121 @@ logger = logging.getLogger(__name__)
 NOMBRE_MBOX = "email_datcorr.galpon.mbox"
 LOTE_RESUMENES = 200
 MAX_LINEAS_CUERPO = 400
+TAM_MINIATURA = 96
+
+
+class _DialogoImagen(QDialog):
+    """Vista ampliada de una imagen del correo (zoom + guardar)."""
+
+    def __init__(self, imagen: dict, parent=None):
+        super().__init__(parent)
+        self.imagen = imagen
+        self._zoom = 1.0
+        self._movie = None
+        nombre = imagen.get("nombre", "imagen")
+        self.setWindowTitle(f"Imagen — {nombre}")
+        self.resize(800, 600)
+
+        lay = QVBoxLayout(self)
+        self.scroll = QScrollArea(self)
+        self.scroll.setWidgetResizable(False)
+        self.scroll.setAlignment(Qt.AlignCenter)
+        self.lbl = QLabel(self)
+        self.lbl.setAlignment(Qt.AlignCenter)
+        self.scroll.setWidget(self.lbl)
+        lay.addWidget(self.scroll, 1)
+
+        fila = QHBoxLayout()
+        self.lbl_zoom = QLabel("100%")
+        btn_menos = QPushButton("−", self)
+        btn_mas = QPushButton("+", self)
+        btn_guardar = QPushButton("Guardar imagen…", self)
+        btn_cerrar = QPushButton("Cerrar", self)
+        btn_menos.clicked.connect(lambda: self._zoom_por(1 / 1.25))
+        btn_mas.clicked.connect(lambda: self._zoom_por(1.25))
+        btn_guardar.clicked.connect(self._guardar)
+        btn_cerrar.clicked.connect(self.accept)
+        for b in (btn_menos, btn_mas):
+            b.setMaximumWidth(40)
+        fila.addWidget(self.lbl_zoom)
+        fila.addWidget(btn_menos)
+        fila.addWidget(btn_mas)
+        fila.addStretch(1)
+        fila.addWidget(btn_guardar)
+        fila.addWidget(btn_cerrar)
+        lay.addLayout(fila)
+
+        datos = imagen.get("datos", b"")
+        if (imagen.get("tipo") or "").lower() == "image/gif":
+            from PySide6.QtGui import QMovie
+            from PySide6.QtCore import QBuffer, QByteArray
+            self._buf = QBuffer()
+            self._buf.setData(QByteArray(datos))
+            self._buf.open(QBuffer.ReadOnly)
+            self._movie = QMovie(self._buf, b"gif", self)
+            self.lbl.setMovie(self._movie)
+            self._movie.start()
+            self._pixmap_base = None
+        else:
+            from PySide6.QtGui import QPixmap
+            pm = QPixmap()
+            pm.loadFromData(datos)
+            self._pixmap_base = pm if not pm.isNull() else None
+            self._refrescar()
+        try:
+            self.scroll.viewport().installEventFilter(self)
+        except Exception:
+            pass
+        self.lbl.setToolTip(
+            "Rueda: zoom | Doble clic: cerrar | Guardar imagen… la descarga")
+
+    def _refrescar(self):
+        if not getattr(self, "_pixmap_base", None):
+            return
+        pm = self._pixmap_base
+        if abs(self._zoom - 1.0) > 0.01:
+            pm = pm.scaledToWidth(max(1, int(pm.width() * self._zoom)))
+        self.lbl.setPixmap(pm)
+        try:
+            self.lbl.resize(pm.size())
+        except Exception:
+            pass
+        self.lbl_zoom.setText(f"{int(self._zoom * 100)}%")
+
+    def _zoom_por(self, factor):
+        self._zoom = max(0.2, min(8.0, self._zoom * factor))
+        self._refrescar()
+
+    def _guardar(self):
+        ruta, _f = QFileDialog.getSaveFileName(
+            self, "Guardar imagen",
+            str(self.imagen.get("nombre") or "imagen"))
+        if not ruta:
+            return
+        try:
+            with open(ruta, "wb") as fh:
+                fh.write(self.imagen.get("datos", b""))
+            QMessageBox.information(self, "Guardar imagen",
+                                    f"Guardada:\n{ruta}")
+        except Exception as e:
+            QMessageBox.warning(self, "Guardar imagen",
+                                f"No se pudo guardar:\n{e}")
+
+    def eventFilter(self, watched, event):
+        try:
+            from PySide6.QtCore import QEvent
+            if watched is self.scroll.viewport():
+                if event.type() == QEvent.Type.Wheel:
+                    delta = event.angleDelta().y()
+                    if delta:
+                        self._zoom_por(1.25 if delta > 0 else 1 / 1.25)
+                        return True
+                if event.type() == QEvent.Type.MouseButtonDblClick:
+                    self.accept()
+                    return True
+        except Exception:
+            pass
+        return super().eventFilter(watched, event)
 
 
 def _norm(texto: str) -> str:
@@ -90,13 +210,14 @@ def _ruta_ui_lectura() -> str:
 
 
 class _FiltroEmailProxy(QSortFilterProxyModel):
-    """Filtra por texto libre (todas las columnas), etiqueta y set de IDs."""
+    """Filtra por texto libre, etiqueta/carpeta y set de IDs."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.texto = ""
         self.etiqueta = ""
-        self.solo_ids = None  # set[int] | None (resultado búsqueda profunda)
+        self.carpeta = ""  # modo particionado: prefijo 'YYYY/MM' o 'sin_fecha'
+        self.solo_ids = None  # set[int] | None (resultado búsqueda)
 
     def filterAcceptsRow(self, source_row, source_parent):
         try:
@@ -110,6 +231,11 @@ class _FiltroEmailProxy(QSortFilterProxyModel):
                 eti = item.text() if item is not None else ""
                 etiquetas = [e.strip() for e in eti.split(",") if e.strip()]
                 if self.etiqueta not in etiquetas:
+                    return False
+            if self.carpeta:
+                item = m.item(source_row, 5)
+                carp = item.text() if item is not None else ""
+                if not carp.startswith(self.carpeta):
                     return False
             if self.texto:
                 t = self.texto.lower()
@@ -315,6 +441,43 @@ class _CompactWorker(QThread):
                 pass
 
 
+class _IndiceWorker(QThread):
+    """Construye indice.db desde manifest.jsonl sin congelar la UI."""
+
+    progreso = Signal(int, int)
+    terminado = Signal(bool, str, dict)
+
+    def __init__(self, manifest: str, db: str, parent=None):
+        super().__init__(parent)
+        self.manifest = manifest
+        self.db = db
+        self._cancel = False
+
+    def cancelar(self):
+        self._cancel = True
+
+    def run(self):
+        try:
+            from indice_email import construir_indice, CanceladoError
+            info = construir_indice(
+                self.manifest, self.db,
+                callback_progreso=lambda a, t: self.progreso.emit(a, t),
+                cancelar=lambda: self._cancel)
+            self.terminado.emit(True, f"{info['mensajes']:,} indexados.",
+                                info)
+        except CanceladoError:
+            try:
+                self.terminado.emit(False, "Índice cancelado.", {})
+            except Exception:
+                pass
+        except Exception as e:
+            logger.exception("[EMAIL] indice worker")
+            try:
+                self.terminado.emit(False, str(e), {})
+            except Exception:
+                pass
+
+
 class VisorEmail(QWidget):
     """Pestaña de lectura del mbox con la plantilla lectura_email.ui."""
 
@@ -330,8 +493,15 @@ class VisorEmail(QWidget):
         self._ui_window = None
         self._worker_busqueda = None
         self._worker_compact = None
+        self._worker_indice = None
         self._coincidencias_profunda = None  # set[int] | None
         self._query_profunda = ""
+        # Modo particionado (paso 3): lectura desde indice.db + partes.
+        self._modo = "mbox"
+        self._base_part = None
+        self._db_part = None
+        self._lectores_part = {}
+        self._id_a_fila = {}  # modo part: manifest id -> fila del modelo
 
         self.treeView_origen = None
         self.treeView_listado_email = None
@@ -389,7 +559,13 @@ class VisorEmail(QWidget):
         self.pushButton_2 = self.findChild(QPushButton, "pushButton_2")
         self.btn_eliminar = None
         self.btn_spam = None
+        self.btn_particionado = None
         self.chk_cuerpo = None
+        # Tira de imágenes del correo seleccionado
+        self._imagenes_actuales = []
+        self.contenedor_imagenes = None
+        self.lbl_imagenes = None
+        self.lista_imagenes = None
         self.label = self.findChild(QLabel, "label")
         self.label_2 = self.findChild(QLabel, "label_2")
         if self.treeView_origen is None or self.treeView_listado_email is None \
@@ -432,7 +608,37 @@ class VisorEmail(QWidget):
         except Exception as e:
             logger.warning(f"[EMAIL] menú plantilla: {e}")
 
-        # Fila inferior propia: borrado + búsqueda profunda (la .ui no la trae)
+        # Tira de imágenes (debajo del frame; la .ui no la trae)
+        try:
+            from PySide6.QtWidgets import QGridLayout, QListView
+            grid3 = self.findChild(QGridLayout, "gridLayout_3")
+            if grid3 is not None:
+                self.contenedor_imagenes = QWidget(self)
+                fila_img = QHBoxLayout(self.contenedor_imagenes)
+                fila_img.setContentsMargins(0, 2, 0, 2)
+                self.lbl_imagenes = QLabel("Imágenes:", self.contenedor_imagenes)
+                fila_img.addWidget(self.lbl_imagenes)
+                self.lista_imagenes = QListWidget(self.contenedor_imagenes)
+                self.lista_imagenes.setViewMode(QListWidget.IconMode)
+                self.lista_imagenes.setFlow(QListWidget.LeftToRight)
+                self.lista_imagenes.setWrapping(False)
+                self.lista_imagenes.setMovement(QListWidget.Static)
+                self.lista_imagenes.setResizeMode(QListWidget.Adjust)
+                from PySide6.QtCore import QSize
+                self.lista_imagenes.setIconSize(
+                    QSize(TAM_MINIATURA, TAM_MINIATURA))
+                try:
+                    self.lista_imagenes.setMaximumHeight(TAM_MINIATURA + 48)
+                except Exception:
+                    pass
+                self.lista_imagenes.setToolTip(
+                    "Clic: ver grande (zoom con rueda, doble clic cierra)")
+                self.lista_imagenes.itemClicked.connect(self._on_miniatura)
+                fila_img.addWidget(self.lista_imagenes, 1)
+                grid3.addWidget(self.contenedor_imagenes, 3, 0)
+                self.contenedor_imagenes.setVisible(False)
+        except Exception as e:
+            logger.warning(f"[EMAIL] tira imágenes: {e}")
         try:
             from PySide6.QtWidgets import QGridLayout
             grid = self.findChild(QGridLayout, "gridLayout")
@@ -448,8 +654,12 @@ class VisorEmail(QWidget):
                     "(con backup .bak).")
                 grid.addWidget(self.btn_eliminar, 4, 0)
                 grid.addWidget(self.btn_spam, 4, 1)
-                # (4, 2): libre a propósito — la búsqueda es un solo
-                # sistema (campo + Enter/Buscar) sin opciones divididas.
+                self.btn_particionado = QPushButton(
+                    "📂 Particionado…", self)
+                self.btn_particionado.setToolTip(
+                    "Abrir set particionado (manifest.jsonl o indice.db): "
+                    "lista y busca en SQLite y abre solo la parte necesaria.")
+                grid.addWidget(self.btn_particionado, 4, 2)
         except Exception as e:
             logger.warning(f"[EMAIL] fila inferior: {e}")
 
@@ -465,7 +675,7 @@ class VisorEmail(QWidget):
 
         # Listado
         self.model_lista.setHorizontalHeaderLabels(
-            ["Nº", "Fecha", "De", "Asunto", "Etiquetas"])
+            ["Nº", "Fecha", "De", "Asunto", "Etiquetas", "Carpeta"])
         self.proxy.setSourceModel(self.model_lista)
         self.treeView_listado_email.setModel(self.proxy)
         self.treeView_listado_email.setAlternatingRowColors(True)
@@ -476,6 +686,7 @@ class VisorEmail(QWidget):
             QTreeView.ExtendedSelection)
         self.treeView_listado_email.setEditTriggers(QTreeView.NoEditTriggers)
         self.treeView_listado_email.setColumnHidden(4, True)
+        self.treeView_listado_email.setColumnHidden(5, True)
         try:
             self.treeView_listado_email.setRootIsDecorated(False)
         except Exception:
@@ -509,6 +720,9 @@ class VisorEmail(QWidget):
                     self._eliminar_seleccionados)
             if self.btn_spam is not None:
                 self.btn_spam.clicked.connect(self._vaciar_spam)
+            if self.btn_particionado is not None:
+                self.btn_particionado.clicked.connect(
+                    self._abrir_particionado)
             self.treeView_lectura.doubleClicked.connect(
                 self._on_doble_click_lectura)
         except Exception as e:
@@ -540,6 +754,10 @@ class VisorEmail(QWidget):
         except Exception:
             pass
         self._limpiar_modelos()
+        self._fijar_modo("mbox")
+        self._base_part = None
+        self._db_part = None
+        self._lectores_part = {}
         self._lector = LectorMbox(ruta)
         self._ruta = ruta
         tam_gb = os.path.getsize(ruta) / (1024 ** 3)
@@ -612,9 +830,12 @@ class VisorEmail(QWidget):
                 it_a.setToolTip(r.asunto)
                 it_e = QStandardItem(", ".join(r.etiquetas or []))
                 it_e.setEditable(False)
-                for it in (it_n, it_f, it_d, it_a, it_e):
+                it_c = QStandardItem("")
+                it_c.setEditable(False)
+                for it in (it_n, it_f, it_d, it_a, it_e, it_c):
                     it.setData(r.index, Qt.UserRole)
-                self.model_lista.appendRow([it_n, it_f, it_d, it_a, it_e])
+                self.model_lista.appendRow(
+                    [it_n, it_f, it_d, it_a, it_e, it_c])
         except Exception as e:
             logger.warning(f"[EMAIL] lote: {e}")
 
@@ -656,13 +877,13 @@ class VisorEmail(QWidget):
             self.model_origen.setHorizontalHeaderLabels(["Origen / Etiqueta"])
             it = QStandardItem(f"📧 Todos ({len(self._resumenes)})")
             it.setEditable(False)
-            it.setData("", Qt.UserRole)
+            it.setData(("todas", ""), Qt.UserRole)
             self.model_origen.appendRow(it)
             for eti in sorted(self._etiquetas,
                               key=lambda e: -self._etiquetas[e])[:100]:
                 jt = QStandardItem(f"🏷️ {eti} ({self._etiquetas[eti]})")
                 jt.setEditable(False)
-                jt.setData(eti, Qt.UserRole)
+                jt.setData(("etiqueta", eti), Qt.UserRole)
                 self.model_origen.appendRow(jt)
         except Exception as e:
             logger.warning(f"[EMAIL] origen: {e}")
@@ -671,8 +892,10 @@ class VisorEmail(QWidget):
         self._resumenes = []
         self._etiquetas = {}
         self._adjuntos_actuales = []
+        self._limpiar_imagenes()
         self.proxy.texto = ""
         self.proxy.etiqueta = ""
+        self.proxy.carpeta = ""
         self.proxy.solo_ids = None
         self._coincidencias_profunda = None
         self._query_profunda = ""
@@ -683,7 +906,7 @@ class VisorEmail(QWidget):
             pass
         self.model_lista.clear()
         self.model_lista.setHorizontalHeaderLabels(
-            ["Nº", "Fecha", "De", "Asunto", "Etiquetas"])
+            ["Nº", "Fecha", "De", "Asunto", "Etiquetas", "Carpeta"])
         self.model_lectura.clear()
         self.model_lectura.setHorizontalHeaderLabels(["Campo", "Detalle"])
         self.model_origen.clear()
@@ -732,6 +955,13 @@ class VisorEmail(QWidget):
                 self.proxy.invalidate()
             except Exception:
                 pass
+            return
+        if self._modo == "part":
+            if not self._db_part:
+                QMessageBox.information(self, "Buscar",
+                                        "Primero abra un particionado.")
+                return
+            self._buscar_en_indice(txt)
             return
         if self._lector is None or not self._resumenes:
             QMessageBox.information(self, "Buscar",
@@ -977,16 +1207,32 @@ class VisorEmail(QWidget):
         if not current.isValid():
             return
         try:
-            etiqueta = current.data(Qt.UserRole) or ""
-            self.proxy.etiqueta = etiqueta
+            dato = current.data(Qt.UserRole)
+            if isinstance(dato, (list, tuple)) and len(dato) == 2:
+                kind, valor = dato[0], dato[1] or ""
+                if kind == "carpeta":
+                    self.proxy.carpeta = valor
+                    self.proxy.etiqueta = ""
+                else:
+                    self.proxy.carpeta = ""
+                    self.proxy.etiqueta = valor
+            else:
+                self.proxy.carpeta = ""
+                self.proxy.etiqueta = dato or ""
             self.proxy.invalidate()
             # Reflejar el ámbito en el buscador (un solo sistema)
             if self.lineEdit_3 is not None:
-                if etiqueta:
-                    n = sum(1 for r in self._resumenes
-                            if etiqueta in (r.etiquetas or []))
-                    self.lineEdit_3.setPlaceholderText(
-                        f"Buscar en '{etiqueta}' ({n})… (Enter)")
+                ambito = self.proxy.etiqueta or self.proxy.carpeta
+                if ambito:
+                    if self._modo == "part":
+                        n = self.proxy.rowCount()
+                        self.lineEdit_3.setPlaceholderText(
+                            f"Buscar en '{ambito}' ({n})… (Enter)")
+                    else:
+                        n = sum(1 for r in self._resumenes
+                                if ambito in (r.etiquetas or []))
+                        self.lineEdit_3.setPlaceholderText(
+                            f"Buscar en '{ambito}' ({n})… (Enter)")
                 else:
                     self.lineEdit_3.setPlaceholderText(
                         "Remitente, asunto o texto del mensaje… (Enter)")
@@ -994,7 +1240,9 @@ class VisorEmail(QWidget):
             logger.warning(f"[EMAIL] origen sel: {e}")
 
     def _indice_correo(self, proxy_index):
-        if not proxy_index.isValid() or self._lector is None:
+        if not proxy_index.isValid():
+            return None
+        if self._modo != "part" and self._lector is None:
             return None
         try:
             src = self.proxy.mapToSource(proxy_index)
@@ -1011,7 +1259,12 @@ class VisorEmail(QWidget):
 
     def _mostrar_correo(self, proxy_index):
         idx = self._indice_correo(proxy_index)
-        if idx is None or self._lector is None:
+        if idx is None:
+            return
+        if self._modo == "part":
+            self._mostrar_correo_part(idx)
+            return
+        if self._lector is None:
             return
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
@@ -1020,8 +1273,303 @@ class VisorEmail(QWidget):
             adjuntos = LectorMbox.adjuntos(msg)
             self._adjuntos_actuales = adjuntos
             self._volcar_lectura(msg, plano, html, aviso, adjuntos)
+            self._cargar_miniaturas(LectorMbox.imagenes(msg))
         except Exception as e:
             logger.exception(f"[EMAIL] mostrar {idx}")
+            QMessageBox.warning(self, "Lectura Email",
+                                f"No se pudo leer el correo:\n{e}")
+        finally:
+            try:
+                QApplication.restoreOverrideCursor()
+            except Exception:
+                pass
+
+    # ------------------------------------------------------------------
+    # Modo particionado (paso 3): SQLite + partes
+    # ------------------------------------------------------------------
+    def _fijar_modo(self, modo):
+        self._modo = modo
+        es_part = (modo == "part")
+        for btn in (self.btn_eliminar, self.btn_spam):
+            try:
+                if btn is not None:
+                    btn.setEnabled(not es_part)
+                    if es_part:
+                        btn.setToolTip(
+                            "No disponible en modo particionado "
+                            "(requiere etiquetas del mbox único).")
+            except Exception:
+                pass
+
+    def _abrir_particionado(self):
+        """Elige manifest.jsonl o indice.db y lee desde el índice."""
+        if self._hay_trabajo():
+            QMessageBox.information(self, "Particionado",
+                                    "Espere a que termine la tarea en curso.")
+            return
+        ruta, _f = QFileDialog.getOpenFileName(
+            self, "Abrir particionado (manifest.jsonl o indice.db)",
+            "", "Particionado (manifest.jsonl indice.db)")
+        if not ruta:
+            return
+        base = os.path.dirname(os.path.abspath(ruta))
+        nombre = os.path.basename(ruta).lower()
+        if nombre == "manifest.jsonl":
+            manifest = os.path.abspath(ruta)
+            db = os.path.join(base, "indice.db")
+        elif nombre == "indice.db":
+            db = os.path.abspath(ruta)
+            manifest = os.path.join(base, "manifest.jsonl")
+        else:
+            QMessageBox.warning(self, "Particionado",
+                                "Elija manifest.jsonl o indice.db.")
+            return
+        if not os.path.exists(db):
+            if not os.path.exists(manifest):
+                QMessageBox.warning(self, "Particionado",
+                                    f"No hay manifiesto ni índice en:\n{base}")
+                return
+            r = QMessageBox.question(
+                self, "Particionado",
+                "No existe indice.db. ¿Construirlo ahora desde el "
+                "manifiesto?",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+            if r != QMessageBox.Yes:
+                return
+            self._construir_indice(manifest, db)
+            return
+        self._cargar_particionado(base, db)
+
+    def _construir_indice(self, manifest, db):
+        dlg = QProgressDialog("Construyendo indice.db…",
+                              "Cancelar", 0, 100, self)
+        dlg.setWindowTitle("Índice SQLite")
+        dlg.setMinimumDuration(0)
+        dlg.setModal(True)
+        dlg.setValue(0)
+        self._dlg_progreso = dlg
+        worker = _IndiceWorker(manifest, db, self)
+        worker.progreso.connect(self._on_indice_progreso)
+        worker.terminado.connect(self._on_indice_terminado)
+        worker.finished.connect(
+            lambda: self._olvidar_worker_extra("_worker_indice", worker))
+        dlg.canceled.connect(worker.cancelar)
+        self._worker_indice = worker
+        self._pendiente_part = (os.path.dirname(os.path.abspath(manifest)),
+                                db)
+        worker.start()
+
+    def _on_indice_progreso(self, actual, total):
+        try:
+            if self._dlg_progreso is not None:
+                if total and total > 0:
+                    self._dlg_progreso.setMaximum(total)
+                    self._dlg_progreso.setValue(actual)
+                    self._dlg_progreso.setLabelText(
+                        f"Indexando {actual:,}/{total:,}")
+        except Exception:
+            pass
+
+    def _on_indice_terminado(self, ok, mensaje, info):
+        try:
+            if self._dlg_progreso is not None:
+                self._dlg_progreso.close()
+                self._dlg_progreso = None
+        except Exception:
+            pass
+        if not ok:
+            QMessageBox.warning(self, "Índice SQLite", mensaje)
+            return
+        base, db = getattr(self, "_pendiente_part", (None, None))
+        if base and db:
+            self._cargar_particionado(base, db)
+
+    def _cargar_particionado(self, base, db):
+        """Lista desde SQLite y deja origen por carpetas YYYY/MM."""
+        try:
+            from indice_email import carpetas, contar, listar
+        except Exception as e:
+            QMessageBox.critical(self, "Error", f"Falta indice_email:\n{e}")
+            return
+        try:
+            total = contar(db)
+        except Exception as e:
+            QMessageBox.critical(self, "Índice SQLite",
+                                 f"No se pudo leer:\n{e}")
+            return
+        try:
+            if self._worker_busqueda is not None \
+                    and self._worker_busqueda.isRunning():
+                self._worker_busqueda.cancelar()
+                self._worker_busqueda = None
+        except Exception:
+            pass
+        self._limpiar_modelos()
+        self._fijar_modo("part")
+        self._base_part = base
+        self._db_part = db
+        self._lectores_part = {}
+        self._id_a_fila = {}
+
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            filas = listar(db, limite=1000000)
+            self._id_a_fila = {}
+            for n_fila, f in enumerate(filas):
+                self._id_a_fila[f["id"]] = n_fila
+                it_n = QStandardItem(str(f["id"]))
+                it_n.setEditable(False)
+                it_n.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                it_f = QStandardItem((f["fecha"] or "")[:16].replace("T", " "))
+                it_f.setEditable(False)
+                it_d = QStandardItem(f["remitente"] or "")
+                it_d.setEditable(False)
+                it_a = QStandardItem(f["asunto"] or "(sin asunto)")
+                it_a.setEditable(False)
+                it_a.setToolTip(f["asunto"] or "")
+                it_e = QStandardItem(f["etiquetas"] or "")
+                it_e.setEditable(False)
+                carp = os.path.dirname(f["archivo"] or "").replace("\\", "/")
+                it_c = QStandardItem(carp)
+                it_c.setEditable(False)
+                for it in (it_n, it_f, it_d, it_a, it_e, it_c):
+                    it.setData(f["id"], Qt.UserRole)
+                self.model_lista.appendRow(
+                    [it_n, it_f, it_d, it_a, it_e, it_c])
+
+            self.model_origen.clear()
+            self.model_origen.setHorizontalHeaderLabels(["Origen / Etiqueta"])
+            it = QStandardItem(f"📧 Todos ({total:,})")
+            it.setEditable(False)
+            it.setData(("todas", ""), Qt.UserRole)
+            self.model_origen.appendRow(it)
+            for carp, n in carpetas(db):
+                jt = QStandardItem(f"📁 {carp} ({n:,})")
+                jt.setEditable(False)
+                jt.setData(("carpeta", carp), Qt.UserRole)
+                self.model_origen.appendRow(jt)
+        finally:
+            try:
+                QApplication.restoreOverrideCursor()
+            except Exception:
+                pass
+
+        if self.label is not None:
+            self.label.setText(
+                f"PARTICIONADO {os.path.basename(base)} — "
+                f"{total:,} correos (índice SQLite)")
+        if self.model_lista.rowCount() > 0:
+            try:
+                self.treeView_listado_email.setCurrentIndex(
+                    self.proxy.index(0, 0))
+            except Exception:
+                pass
+
+    def _buscar_en_indice(self, txt):
+        """Búsqueda en SQLite: FTS5 (cuerpo/asunto) o LIKE si no hay FTS."""
+        try:
+            from indice_email import (buscar as idx_buscar,
+                                      buscar_fts as idx_fts,
+                                      tiene_fts as idx_tiene_fts)
+        except Exception as e:
+            QMessageBox.critical(self, "Error", f"Falta indice_email:\n{e}")
+            return
+        ambito = ""
+        try:
+            ambito = self.proxy.carpeta or ""
+        except Exception:
+            pass
+        try:
+            if idx_tiene_fts(self._db_part):
+                res = idx_fts(self._db_part, txt, limite=20000,
+                              ambito_archivo=ambito or None)
+                motor = "FTS5"
+            else:
+                res = idx_buscar(self._db_part, txt, limite=20000,
+                                 ambito_archivo=ambito or None)
+                motor = "LIKE (regenere el índice con FTS)"
+        except Exception as e:
+            QMessageBox.critical(self, "Índice SQLite", str(e))
+            return
+        self._query_profunda = txt
+        ids = {r["id"] for r in res}
+        self._coincidencias_profunda = ids
+        self.proxy.texto = ""
+        self.proxy.solo_ids = ids
+        # Snippets como tooltip del asunto (prefiere el fragmento con marca)
+        try:
+            for r in res:
+                frag = (r.get("fragmento") or "")
+                if "«" not in frag:
+                    alt = (r.get("fragmento_adj") or "")
+                    if "«" in alt:
+                        frag = alt
+                frag = frag.replace("«", "").replace("»", "")
+                fila = self._id_a_fila.get(r["id"])
+                if fila is None or not frag:
+                    continue
+                it = self.model_lista.item(fila, 3)
+                if it is not None:
+                    it.setToolTip(f"…{frag[:300]}…")
+        except Exception:
+            pass
+        try:
+            self.proxy.invalidate()
+        except Exception:
+            pass
+        if self.label is not None:
+            alcance = f" en '{ambito}'" if ambito else ""
+            self.label.setText(
+                f"{os.path.basename(self._base_part or '')} — '{txt}'"
+                f"{alcance}: {len(res):,} coincidencia(s) "
+                f"({motor}, instantáneo)")
+        if not res:
+            QMessageBox.information(
+                self, "Buscar",
+                f"Sin coincidencias para '{txt}'{alcance}.")
+
+    def _lector_parte(self, archivo_rel):
+        """LectorMbox cacheado por parte (archivos chicos: rápido)."""
+        if archivo_rel in self._lectores_part:
+            return self._lectores_part[archivo_rel]
+        ruta = os.path.join(self._base_part, archivo_rel)
+        lector = LectorMbox(ruta)
+        lector.indexar()
+        self._lectores_part[archivo_rel] = lector
+        return lector
+
+    def _mostrar_correo_part(self, ident):
+        """Lee SOLO la parte que contiene el correo (offset del índice)."""
+        try:
+            from bisect import bisect_right
+            from indice_email import obtener
+        except Exception as e:
+            QMessageBox.critical(self, "Error", str(e))
+            return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            fila = obtener(self._db_part, ident)
+            if not fila:
+                QMessageBox.warning(self, "Lectura Email",
+                                    f"ID {ident} no está en el índice.")
+                return
+            lector = self._lector_parte(fila["archivo"])
+            offs = lector.offsets
+            j = bisect_right(offs, int(fila["offset_parte"])) - 1
+            if j < 0 or j >= len(offs) or offs[j] != int(fila["offset_parte"]):
+                QMessageBox.warning(
+                    self, "Lectura Email",
+                    f"Offset desalineado en {fila['archivo']} "
+                    f"(regenere el índice).")
+                return
+            msg = lector.mensaje(j)
+            plano, html_texto, aviso = LectorMbox.cuerpo(msg)
+            adjuntos = LectorMbox.adjuntos(msg)
+            self._adjuntos_actuales = adjuntos
+            self._volcar_lectura(msg, plano, html_texto, aviso, adjuntos)
+            self._cargar_miniaturas(LectorMbox.imagenes(msg))
+        except Exception as e:
+            logger.exception(f"[EMAIL] mostrar part {ident}")
             QMessageBox.warning(self, "Lectura Email",
                                 f"No se pudo leer el correo:\n{e}")
         finally:
@@ -1181,3 +1729,70 @@ class VisorEmail(QWidget):
         self.model_lectura.clear()
         self.model_lectura.setHorizontalHeaderLabels(["Campo", "Detalle"])
         self._adjuntos_actuales = []
+        self._limpiar_imagenes()
+
+    # ------------------------------------------------------------------
+    # Imágenes del correo (adjuntas, inline y PDF)
+    # ------------------------------------------------------------------
+    def _limpiar_imagenes(self):
+        self._imagenes_actuales = []
+        try:
+            if self.lista_imagenes is not None:
+                self.lista_imagenes.clear()
+            if self.contenedor_imagenes is not None:
+                self.contenedor_imagenes.setVisible(False)
+        except Exception:
+            pass
+
+    def _cargar_miniaturas(self, imagenes):
+        """Llena la tira con las imágenes del mensaje (sin descargar)."""
+        self._limpiar_imagenes()
+        if not imagenes or self.lista_imagenes is None:
+            return
+        from PySide6.QtGui import QIcon, QPixmap
+        n_ok = 0
+        for i, img in enumerate(imagenes):
+            try:
+                pm = QPixmap()
+                if not pm.loadFromData(img.get("datos", b"")) \
+                        or pm.isNull():
+                    continue
+                thumb = pm.scaled(
+                    TAM_MINIATURA, TAM_MINIATURA,
+                    Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                etiqueta = img.get("nombre", "imagen")
+                if img.get("origen") == "pdf":
+                    etiqueta += f" (p{img.get('pagina') or '?'}"
+                    if img.get("paginas_total"):
+                        etiqueta += f"/{img['paginas_total']}"
+                    etiqueta += ")"
+                item = QListWidgetItem(QIcon(thumb), etiqueta)
+                item.setData(Qt.UserRole, i)
+                item.setToolTip(f"{etiqueta} — clic para ver")
+                self.lista_imagenes.addItem(item)
+                n_ok += 1
+            except Exception as e:
+                logger.warning(f"[EMAIL] miniatura {i}: {e}")
+        self._imagenes_actuales = list(imagenes)
+        try:
+            if self.lbl_imagenes is not None:
+                extra = "" if n_ok == len(imagenes) else \
+                    f" ({len(imagenes) - n_ok} no visibles)"
+                self.lbl_imagenes.setText(f"Imágenes ({n_ok}){extra}:")
+            if self.contenedor_imagenes is not None:
+                self.contenedor_imagenes.setVisible(n_ok > 0)
+        except Exception:
+            pass
+
+    def _on_miniatura(self, item):
+        try:
+            i = item.data(Qt.UserRole)
+            img = self._imagenes_actuales[int(i)]
+        except Exception:
+            return
+        try:
+            dlg = _DialogoImagen(img, self)
+            dlg.exec()
+        except Exception as e:
+            QMessageBox.warning(self, "Imagen",
+                                f"No se pudo mostrar:\n{e}")
