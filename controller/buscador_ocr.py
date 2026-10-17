@@ -84,6 +84,99 @@ def listar_pdfs(carpeta: str | None = None):
     )
 
 
+# Rutas típicas del instalador de Windows (no siempre queda en el PATH).
+RUTAS_TESSERACT_WIN = [
+    r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+    r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+]
+
+_TESSERACT_OK = None  # caché del diagnóstico (ruta o False)
+
+
+def _configurar_tesseract():
+    """Apunta pytesseract al tesseract.exe aunque no esté en el PATH.
+
+    Devuelve la ruta usada o None. También fija TESSDATA_PREFIX si el
+    exe trae su carpeta tessdata al lado y la variable falta.
+    """
+    global _TESSERACT_OK
+    if _TESSERACT_OK is not None:
+        return _TESSERACT_OK or None
+    try:
+        import pytesseract
+        import shutil
+    except ImportError:
+        _TESSERACT_OK = False
+        return None
+    exe = shutil.which("tesseract")
+    if not exe:
+        for cand in RUTAS_TESSERACT_WIN:
+            if os.path.isfile(cand):
+                exe = cand
+                break
+    if exe:
+        try:
+            pytesseract.pytesseract.tesseract_cmd = exe
+        except Exception:
+            pass
+        try:
+            tessdata = os.path.join(os.path.dirname(exe), "tessdata")
+            if os.path.isdir(tessdata) and not os.environ.get("TESSDATA_PREFIX"):
+                # Tesseract abre $TESSDATA_PREFIX/<lang>.traineddata, por lo
+                # que debe apuntar a la carpeta tessdata en sí (no al padre).
+                os.environ["TESSDATA_PREFIX"] = tessdata
+        except Exception:
+            pass
+        _TESSERACT_OK = exe
+        return exe
+    _TESSERACT_OK = False
+    return None
+
+
+def diagnostico_ocr() -> dict:
+    """Comprueba que el OCR puede funcionar en esta PC.
+
+    Devuelve {exe, version, idiomas, test_ok, test_texto, error}.
+    No necesita ningún PDF: genera una imagen de prueba.
+    """
+    info = {"exe": None, "version": "", "idiomas": [],
+            "test_ok": False, "test_texto": "", "error": ""}
+    try:
+        import pytesseract
+    except ImportError as e:
+        info["error"] = f"pytesseract no instalado: {e}"
+        return info
+    exe = _configurar_tesseract()
+    info["exe"] = exe
+    if not exe:
+        info["error"] = (
+            "tesseract.exe no encontrado ni en el PATH ni en:\n"
+            + "\n".join(RUTAS_TESSERACT_WIN)
+            + "\n\nInstale Tesseract-OCR (https://github.com/UB-Mannheim/"
+            "tesseract/wiki) y reabra la aplicación.")
+        return info
+    try:
+        info["version"] = str(pytesseract.get_tesseract_version())
+    except Exception as e:
+        info["error"] = f"tesseract no responde: {e}"
+        return info
+    try:
+        info["idiomas"] = list(pytesseract.get_languages())
+    except Exception:
+        pass
+    try:
+        from PIL import Image, ImageDraw
+        img = Image.new("RGB", (400, 100), "white")
+        d = ImageDraw.Draw(img)
+        d.text((20, 30), "PRUEBA 123", fill="black")
+        txt = pytesseract.image_to_string(img, lang="eng")
+        info["test_texto"] = txt.strip()
+        info["test_ok"] = "PRUEBA" in txt.upper().replace(" ", "")
+    except Exception as e:
+        info["error"] = f"OCR de prueba falló: {e}"
+    return info
+
+
 def _idioma_tesseract() -> str:
     """'spa+eng' si spa está instalado, si no 'eng'."""
     try:
@@ -310,24 +403,34 @@ def _fragmento(texto: str, inicio: int, longitud: int,
 
 def buscar_texto_en_pdfs(texto_busqueda: str, carpeta: str | None = None,
                          dpi: int = DPI_OCR, progress_callback=None,
-                         usar_cache: bool = True, debe_cancelar=None):
+                         usar_cache: bool = True, debe_cancelar=None,
+                         info: dict | None = None):
     """
     Busca texto_busqueda dentro de todos los PDF de pdf_email.
 
     Devuelve lista de dicts:
       {archivo, ruta, pagina (1-index), fragmento, uso_ocr}
 
+    Si se pasa `info` (dict), se rellena con estadísticas:
+      {pdfs, paginas, nativas, ocr, ocr_vacias, tesseract_exe}
+    útiles para diagnosticar por qué no hubo coincidencias.
+
     Optimizado: una sola pasada por PDF (antes hacía OCR dos veces:
     en el loop y otra en el recacheo), documento abierto una sola vez
     y OCR en pool de hilos. La 2ª búsqueda sobre los mismos PDF es
     instantánea gracias a la caché.
     """
+    if info is None:
+        info = {}
+    info.update({"pdfs": 0, "paginas": 0, "nativas": 0, "ocr": 0,
+                 "ocr_vacias": 0, "tesseract_exe": None})
     criterio = (texto_busqueda or "").strip()
     if not criterio:
         return []
     # Fallar rápido con mensaje claro si falta la dependencia (antes
     # devolvía 0 resultados y solo quedaba un WARNING en el log).
     _import_mupdf()
+    info["tesseract_exe"] = _configurar_tesseract()
     carpeta = carpeta or obtener_carpeta_pdf()
     pdfs = listar_pdfs(carpeta)
     if not pdfs:
@@ -375,6 +478,15 @@ def buscar_texto_en_pdfs(texto_busqueda: str, carpeta: str | None = None,
                 base_offset=base, total=total_paginas,
                 debe_cancelar=debe_cancelar)
             procesadas += n
+            info["pdfs"] += 1
+            info["paginas"] += n
+            for _t, _f in zip(textos, flags):
+                if _f:
+                    info["ocr"] += 1
+                    if not (_t or "").strip():
+                        info["ocr_vacias"] += 1
+                elif (_t or "").strip():
+                    info["nativas"] += 1
             if progress_callback:
                 try:
                     progress_callback(procesadas, total_paginas,

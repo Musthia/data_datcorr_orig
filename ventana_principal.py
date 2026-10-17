@@ -679,7 +679,8 @@ class VentanaPrincipal(QMainWindow):
 
         try:
             from controller.buscador_ocr import (
-                buscar_texto_en_pdfs, listar_pdfs, obtener_carpeta_pdf,
+                buscar_texto_en_pdfs, diagnostico_ocr, listar_pdfs,
+                obtener_carpeta_pdf,
             )
         except Exception as e:
             QMessageBox.critical(self, "Error", f"No se pudo cargar el buscador OCR:\n{e}")
@@ -690,8 +691,22 @@ class VentanaPrincipal(QMainWindow):
         if not pdfs:
             QMessageBox.information(
                 self, "Sin PDFs",
-                f"No hay archivos .pdf en la carpeta:\n{carpeta}")
+                f"No hay archivos .pdf en la carpeta:\n{carpeta}\n\n"
+                f"Copie los PDF junto al exe en pdf_email/ "
+                f"y repita la búsqueda.")
             return
+
+        # Pre-chequeo de Tesseract (el instalador no siempre queda en PATH).
+        # Sin él, los PDF escaneados no dan texto y la búsqueda sale vacía.
+        diag = diagnostico_ocr()
+        if not diag.get("exe"):
+            r = QMessageBox.warning(
+                self, "Tesseract no encontrado",
+                f"{diag.get('error')}\n\n"
+                f"¿Continuar de todos modos (solo texto nativo, sin OCR)?",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if r != QMessageBox.Yes:
+                return
 
         # Diálogo de progreso cancelable (el OCR puede tardar la 1ª vez;
         # las siguientes usan caché y son instantáneas).
@@ -724,10 +739,11 @@ class VentanaPrincipal(QMainWindow):
                 return False
 
         resultados = []
+        info_ocr = {}
         try:
             resultados = buscar_texto_en_pdfs(
                 texto, carpeta=carpeta, progress_callback=_progreso,
-                debe_cancelar=_debe_cancelar)
+                debe_cancelar=_debe_cancelar, info=info_ocr)
         except Exception as e:
             logging.exception("[BUSCAR OCR] Error")
             QMessageBox.critical(self, "Error OCR", str(e))
@@ -744,9 +760,20 @@ class VentanaPrincipal(QMainWindow):
         logging.debug(f"[BUSCAR OCR] texto='{texto}' resultados={len(resultados)}")
 
         if not resultados:
+            detalle = (f"PDFs: {info_ocr.get('pdfs', 0)}, "
+                       f"páginas: {info_ocr.get('paginas', 0)} "
+                       f"(nativas: {info_ocr.get('nativas', 0)}, "
+                       f"OCR: {info_ocr.get('ocr', 0)}).")
+            if info_ocr.get("ocr", 0) and info_ocr.get("ocr") == info_ocr.get("ocr_vacias", 0):
+                detalle += ("\n\nEl OCR no extrajo texto de ninguna página: "
+                            "verifique Tesseract-OCR y que los PDF sean "
+                            "legibles (no fotos borrosas).")
+            elif not info_ocr.get("tesseract_exe"):
+                detalle += ("\n\nSin Tesseract no hay OCR: solo se buscó "
+                            "texto nativo.")
             QMessageBox.information(
                 self, "Sin resultados",
-                f"No se encontró '{texto}' dentro de los PDF de pdf_email.")
+                f"No se encontró '{texto}' dentro de los PDF de pdf_email.\n{detalle}")
             return
 
         self._mostrar_resultados_ocr(texto, resultados)
@@ -836,9 +863,10 @@ class VentanaPrincipal(QMainWindow):
 
         self.ui.tabwidget_resultados_consulta.setCurrentWidget(visor)
         try:
-            visor.cargar_mbox()
+            # Si hay set particionado se abre del índice (sin releer mbox)
+            visor.inicializar()
         except Exception as e:
-            logging.exception("[EMAIL] cargar")
+            logging.exception("[EMAIL] inicializar")
             QMessageBox.critical(self, "Error", str(e))
 
     def _cambiar_tema(self):

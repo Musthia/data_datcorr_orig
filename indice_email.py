@@ -813,6 +813,149 @@ def listar(db_path: str | os.PathLike, limite: int = 20000,
         conn.close()
 
 
+# ---------------------------------------------------------------------------
+# Registro de sets (mbox original <-> particionado + índice)
+# ---------------------------------------------------------------------------
+# Permite usar SOLO el particionado/indexado sin releer jamás el .mbox
+# original, dar de alta nuevos mbox y eliminar el original cuando el
+# set está verificado completo.
+
+NOMBRE_REGISTRO = "email_sets.json"
+
+
+def ruta_registro(base_dir: str | os.PathLike | None = None) -> str:
+    """Ruta de email_sets.json (junto a recursos/ del proyecto o exe)."""
+    if base_dir is None:
+        import sys as _sys
+        if getattr(_sys, 'frozen', False):
+            import os as _os
+            base_dir = _os.path.dirname(_sys.executable)
+        else:
+            base_dir = Path(__file__).resolve().parent
+    return str(Path(base_dir) / "recursos" / NOMBRE_REGISTRO)
+
+
+def cargar_sets(base_dir=None) -> list:
+    try:
+        ruta = ruta_registro(base_dir)
+        if not os.path.exists(ruta):
+            return []
+        with open(ruta, "r", encoding="utf-8") as fh:
+            datos = json.load(fh)
+        return datos if isinstance(datos, list) else []
+    except Exception:
+        return []
+
+
+def guardar_sets(sets: list, base_dir=None) -> str:
+    ruta = ruta_registro(base_dir)
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    with open(ruta, "w", encoding="utf-8") as fh:
+        json.dump(sets, fh, ensure_ascii=False, indent=2)
+    return ruta
+
+
+def estado_set(s: dict) -> dict:
+    """Estado calculado: existe original / particionado / índice."""
+    base = s.get("base") or ""
+    mbox = s.get("mbox") or ""
+    db = os.path.join(base, "indice.db") if base else ""
+    manifest = os.path.join(base, "manifest.jsonl") if base else ""
+    return {
+        "nombre": s.get("nombre", ""),
+        "mbox_existe": bool(mbox) and os.path.exists(mbox),
+        "base_existe": bool(base) and os.path.isdir(base),
+        "manifest_existe": bool(manifest) and os.path.exists(manifest),
+        "db_existe": bool(db) and os.path.exists(db),
+        "base": base,
+        "mbox": mbox,
+        "db": db,
+    }
+
+
+def verificar_set_rapida(base: str, db: str) -> dict:
+    """Verifica particionado completo SIN releer los 5 GB.
+
+    Compara: líneas de manifiesto == filas del índice y suma de bytes
+    del manifiesto == suma de tamaños de las partes en disco.
+    """
+    manifest = os.path.join(base, "manifest.jsonl")
+    if not os.path.exists(manifest):
+        return {"ok": False, "motivo": "sin manifest.jsonl"}
+    if not os.path.exists(db):
+        return {"ok": False, "motivo": "sin indice.db"}
+    n_man, suma_bytes = 0, 0
+    archivos = set()
+    with open(manifest, "r", encoding="utf-8") as fh:
+        for linea in fh:
+            linea = linea.strip()
+            if not linea:
+                continue
+            try:
+                reg = json.loads(linea)
+            except Exception:
+                return {"ok": False, "motivo": "manifiesto corrupto"}
+            n_man += 1
+            suma_bytes += int(reg.get("bytes") or 0)
+            archivos.add(reg.get("archivo", ""))
+    try:
+        n_db = contar(db)
+    except Exception as e:
+        return {"ok": False, "motivo": f"índice ilegible: {e}"}
+    if n_man != n_db:
+        return {"ok": False,
+                "motivo": f"manifiesto {n_man} != índice {n_db}"}
+    suma_partes = 0
+    faltan = []
+    for a in archivos:
+        p = os.path.join(base, a)
+        if not os.path.exists(p):
+            faltan.append(a)
+        else:
+            suma_partes += os.path.getsize(p)
+    if faltan:
+        return {"ok": False, "motivo": f"faltan {len(faltan)} partes"}
+    if suma_partes != suma_bytes:
+        return {"ok": False,
+                "motivo": f"bytes partes {suma_partes} != manifiesto "
+                          f"{suma_bytes}"}
+    return {"ok": True, "mensajes": n_man, "bytes": suma_bytes,
+            "partes": len(archivos)}
+
+
+def eliminar_original_verificado(set_entry: dict) -> dict:
+    """Elimina el .mbox original solo si el set está verificado completo.
+
+    Además comprueba que el original actual coincide con el que generó
+    el particionado (manifest_info.json: origen + bytes).
+    Devuelve {eliminado, bytes_liberados, ...}. Lanza RuntimeError si no.
+    """
+    mbox = set_entry.get("mbox") or ""
+    base = set_entry.get("base") or ""
+    if not mbox or not os.path.exists(mbox):
+        raise RuntimeError("El original ya no existe.")
+    ver = verificar_set_rapida(base, os.path.join(base, "indice.db"))
+    if not ver.get("ok"):
+        raise RuntimeError(f"Set no verificado: {ver.get('motivo')}")
+    try:
+        with open(os.path.join(base, "manifest_info.json"),
+                  "r", encoding="utf-8") as fh:
+            info = json.load(fh)
+    except Exception:
+        raise RuntimeError("Sin manifest_info.json: no se puede validar.")
+    origen = os.path.abspath(info.get("origen", ""))
+    if os.path.abspath(mbox) != origen:
+        raise RuntimeError("El original no es el que generó este set.")
+    tam_actual = os.path.getsize(mbox)
+    if tam_actual != int(info.get("bytes_original", -1)):
+        raise RuntimeError(
+            f"El original cambió ({tam_actual} != "
+            f"{info.get('bytes_original')} bytes).")
+    os.remove(mbox)
+    return {"eliminado": mbox, "bytes_liberados": tam_actual,
+            "mensajes": ver["mensajes"]}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Índice SQLite desde manifest.jsonl del particionador.")

@@ -45,7 +45,7 @@ for %%f in (model\datcorr_dao_*.py) do (
 set PYI_MODE=--onedir
 
 REM Definir hidden imports completos (plantillas + core + deps externas)
-set HIDDEN_CORE= --hidden-import ui.labels_png_rc --hidden-import ui.theme --hidden-import ui.styles --hidden-import ui.fondo_manager --hidden-import ui.fondo_matrix --hidden-import ui.fondo_codigo --hidden-import ui.AplicacionPrincipal_ui --hidden-import ui.inicio_sesion_ui --hidden-import database.conexion --hidden-import config.settings --hidden-import controller.dialogo_backups --hidden-import controller.gestionador_backups --hidden-import controller.restore_backups --hidden-import controller.dialogo_restaurar_backups --hidden-import controller.estadisticas --hidden-import controller.dialogo_estadisticas --hidden-import controller.exportador_excel --hidden-import controller.creador_plantillas --hidden-import controller.dialogo_crear_plantilla --hidden-import controller.cargador_plantillas --hidden-import controller.selector_bases --hidden-import controller.dialogo_campos_habilitados --hidden-import controller.helpers_campos --hidden-import controller.delegates_carga --hidden-import controller.eliminador_plantillas --hidden-import controller.drive_backups --hidden-import controller.workers_backups --hidden-import controller.buscador_ocr --hidden-import controller.visor_ocr --hidden-import controller.visor_email --hidden-import lector_mbox --hidden-import indice_email --hidden-import pymupdf --hidden-import pytesseract --hidden-import PIL --hidden-import bcrypt --hidden-import dotenv --hidden-import googleapiclient.discovery --hidden-import googleapiclient.http --hidden-import google.auth.transport.requests --hidden-import google.oauth2.credentials --hidden-import google_auth_oauthlib.flow
+set HIDDEN_CORE= --hidden-import ui.labels_png_rc --hidden-import ui.theme --hidden-import ui.styles --hidden-import ui.fondo_manager --hidden-import ui.fondo_matrix --hidden-import ui.fondo_codigo --hidden-import ui.AplicacionPrincipal_ui --hidden-import ui.inicio_sesion_ui --hidden-import database.conexion --hidden-import config.settings --hidden-import controller.dialogo_backups --hidden-import controller.gestionador_backups --hidden-import controller.restore_backups --hidden-import controller.dialogo_restaurar_backups --hidden-import controller.estadisticas --hidden-import controller.dialogo_estadisticas --hidden-import controller.exportador_excel --hidden-import controller.creador_plantillas --hidden-import controller.dialogo_crear_plantilla --hidden-import controller.cargador_plantillas --hidden-import controller.selector_bases --hidden-import controller.dialogo_campos_habilitados --hidden-import controller.helpers_campos --hidden-import controller.delegates_carga --hidden-import controller.eliminador_plantillas --hidden-import controller.drive_backups --hidden-import controller.workers_backups --hidden-import controller.buscador_ocr --hidden-import controller.visor_ocr --hidden-import controller.visor_email --hidden-import lector_mbox --hidden-import indice_email --hidden-import particionador_mbox --hidden-import pymupdf --hidden-import pytesseract --hidden-import PIL --hidden-import bcrypt --hidden-import dotenv --hidden-import googleapiclient.discovery --hidden-import googleapiclient.http --hidden-import google.auth.transport.requests --hidden-import google.oauth2.credentials --hidden-import google_auth_oauthlib.flow
 
 REM 4a. Compilar SIN CONSOLA (windowed) - produccion
 echo.
@@ -93,6 +93,7 @@ if not exist "dist\base_datcorr\guia_anexion" mkdir "dist\base_datcorr\guia_anex
 if not exist "dist\base_datcorr\copias" mkdir "dist\base_datcorr\copias"
 if not exist "dist\base_datcorr\pdf_email" mkdir "dist\base_datcorr\pdf_email"
 if not exist "dist\base_datcorr\recursos" mkdir "dist\base_datcorr\recursos"
+if not exist "dist\base_datcorr\particionados" mkdir "dist\base_datcorr\particionados"
 
 echo   Carpetas externas creadas.
 echo   Sincronizando plantillas externas ui/*.ui, ui/plantilla_*.py y model/*.py ...
@@ -156,6 +157,7 @@ if not exist "dist\base_datcorr_console\guia_anexion" mkdir "dist\base_datcorr_c
 if not exist "dist\base_datcorr_console\copias" mkdir "dist\base_datcorr_console\copias"
 if not exist "dist\base_datcorr_console\pdf_email" mkdir "dist\base_datcorr_console\pdf_email"
 if not exist "dist\base_datcorr_console\recursos" mkdir "dist\base_datcorr_console\recursos"
+if not exist "dist\base_datcorr_console\particionados" mkdir "dist\base_datcorr_console\particionados"
 
 copy /Y "ui\*.ui" "dist\base_datcorr_console\ui\" >nul 2>&1
 copy /Y "ui\plantilla_*.py" "dist\base_datcorr_console\ui\" >nul 2>&1
@@ -180,13 +182,13 @@ echo     - Muestra consola con logs para debugging.
 echo.
 echo  Estructura externa (manual) junto a cada exe:
 echo    bases_g\  database\  img\  archivados_bd\  backups_bases\  anexion\  guia_anexion\  copias\
-echo    pdf_email\  recursos\  ui\  model\ (sincronizados para plantillas dinamicas)
+echo    pdf_email\  recursos\  particionados\  ui\  model\ (sincronizados para plantillas dinamicas)
 echo.
 echo  Bundled (empaquetado dentro de _internal):
 echo    ui/ (incluye ventana_ocr.ui, lectura_email.ui y plantillas), model/, codigo Python, dependencias
-echo    (incluye controller.buscador_ocr/visor_ocr/visor_email, lector_mbox, pymupdf, pytesseract, PIL).
+echo    (incluye controller.buscador_ocr/visor_ocr/visor_email, lector_mbox, indice_email, particionador_mbox, pymupdf, pytesseract, PIL).
 echo  NO bundled (externo, manual):
-echo    bases_g/*.db, database/*.db, img/*.ico/*.png, pdf_email/*.pdf, recursos/*.mbox, .env
+echo    bases_g/*.db, database/*.db, img/*.ico/*.png, pdf_email/*.pdf, recursos/*.mbox, particionados/*, .env
 echo.
 echo  NOTA Tesseract: la funcion OCR usa el programa Tesseract-OCR instalado en Windows
 echo    (C:\Program Files\Tesseract-OCR). Instalarlo en la PC de produccion; sin el,

@@ -2,8 +2,8 @@
     "automatico": true,
     "periodo_dias": 3,
     "ultimo_backup": {
-        "carpeta": "C:\\data_datcorr_orig\\backups_bases\\backup_20261005_090758_389",
-        "fecha": "2026-10-05 09:07:59",
+        "carpeta": "C:\\data_datcorr_orig\\backups_bases\\backup_20261014_143912_450",
+        "fecha": "2026-10-14 14:39:13",
         "bases": 13,
         "tamano_bytes": 105758720
     },

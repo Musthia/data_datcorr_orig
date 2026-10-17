@@ -478,6 +478,55 @@ class _IndiceWorker(QThread):
                 pass
 
 
+class _ParticionWorker(QThread):
+    """Particiona un mbox en 2º plano (progreso en MB: bytes desbordan)."""
+
+    progreso = Signal(int, int, str)  # mb_leidos, mb_total, detalle
+    terminado = Signal(bool, str, dict)
+
+    def __init__(self, mbox: str, salida: str, max_mb: int = 500,
+                 parent=None):
+        super().__init__(parent)
+        self.mbox = mbox
+        self.salida = salida
+        self.max_mb = max_mb
+        self._cancel = False
+
+    def cancelar(self):
+        self._cancel = True
+
+    def run(self):
+        try:
+            from particionador_mbox import CanceladoError, particionar_mbox
+            _MB = 1024 * 1024
+
+            def _prog(n_msg, n_tot, b_leidos, b_tot, _parte):
+                try:
+                    self.progreso.emit(int(b_leidos // _MB),
+                                       max(1, int(b_tot // _MB)),
+                                       f"{n_msg:,}/{n_tot:,} msgs")
+                except Exception:
+                    pass
+
+            info = particionar_mbox(
+                self.mbox, self.salida, max_mb=self.max_mb,
+                callback_progreso=_prog,
+                cancelar=lambda: self._cancel)
+            self.terminado.emit(True, f"{info['mensajes_escritos']:,} "
+                                      f"particionados.", info)
+        except CanceladoError:
+            try:
+                self.terminado.emit(False, "Particionado cancelado.", {})
+            except Exception:
+                pass
+        except Exception as e:
+            logger.exception("[EMAIL] particion worker")
+            try:
+                self.terminado.emit(False, str(e), {})
+            except Exception:
+                pass
+
+
 class VisorEmail(QWidget):
     """Pestaña de lectura del mbox con la plantilla lectura_email.ui."""
 
@@ -529,6 +578,7 @@ class VisorEmail(QWidget):
         ruta_ui = _ruta_ui_lectura()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        self._layout_raiz = layout
         if not os.path.exists(ruta_ui):
             raise RuntimeError(f"No existe la plantilla:\n{ruta_ui}")
 
@@ -561,6 +611,12 @@ class VisorEmail(QWidget):
         self.btn_spam = None
         self.btn_particionado = None
         self.chk_cuerpo = None
+        self.barra_sets = None
+        self.combo_sets = None
+        self.btn_agregar_mbox = None
+        self.btn_borrar_original = None
+        self._worker_particion = None
+        self._pendiente_registro = None
         # Tira de imágenes del correo seleccionado
         self._imagenes_actuales = []
         self.contenedor_imagenes = None
@@ -568,6 +624,38 @@ class VisorEmail(QWidget):
         self.lista_imagenes = None
         self.label = self.findChild(QLabel, "label")
         self.label_2 = self.findChild(QLabel, "label_2")
+        # Barra superior de sets (fuera de la plantilla): no releer el
+        # mbox si ya hay particionado+índice; alta de nuevos; borrado.
+        try:
+            from PySide6.QtWidgets import QComboBox
+            self.barra_sets = QWidget(self)
+            hb = QHBoxLayout(self.barra_sets)
+            hb.setContentsMargins(0, 0, 0, 4)
+            self.combo_sets = QComboBox(self.barra_sets)
+            self.combo_sets.setToolTip(
+                "Origen de lectura: particionado+índice (rápido, sin "
+                "releer el mbox) o mbox único")
+            self.combo_sets.currentIndexChanged.connect(self._on_set_actual)
+            hb.addWidget(self.combo_sets, 1)
+            self.btn_agregar_mbox = QPushButton("＋ mbox…", self.barra_sets)
+            self.btn_agregar_mbox.setToolTip(
+                "Agregar un nuevo .mbox (leerlo o particionarlo+indexarlo)")
+            self.btn_agregar_mbox.clicked.connect(self._agregar_mbox)
+            hb.addWidget(self.btn_agregar_mbox)
+            self.btn_borrar_original = QPushButton("Eliminar original…",
+                                                   self.barra_sets)
+            self.btn_borrar_original.setToolTip(
+                "Elimina el .mbox original SOLO si su particionado+índice "
+                "está verificado completo (libera espacio).")
+            self.btn_borrar_original.clicked.connect(self._eliminar_original)
+            hb.addWidget(self.btn_borrar_original)
+            layout.insertWidget(0, self.barra_sets)
+        except Exception as e:
+            logger.warning(f"[EMAIL] barra sets: {e}")
+            self.barra_sets = None
+            self.combo_sets = None
+            self.btn_agregar_mbox = None
+            self.btn_borrar_original = None
         if self.treeView_origen is None or self.treeView_listado_email is None \
                 or self.treeView_lectura is None:
             raise RuntimeError("La plantilla no trae los treeView esperados.")
@@ -729,9 +817,10 @@ class VisorEmail(QWidget):
             logger.warning(f"[EMAIL] botones: {e}")
 
     # ------------------------------------------------------------------
-    def cargar_mbox(self, forzar=False):
+    def cargar_mbox(self, forzar=False, ruta=None):
         """Indexa y lista el mbox en 2º plano con progreso cancelable."""
-        ruta = ruta_mbox_galpon()
+        ruta = ruta or ruta_mbox_galpon()
+        nombre = os.path.basename(ruta)
         if not os.path.exists(ruta):
             QMessageBox.warning(
                 self, "Mbox no encontrado",
@@ -762,10 +851,10 @@ class VisorEmail(QWidget):
         self._ruta = ruta
         tam_gb = os.path.getsize(ruta) / (1024 ** 3)
         if self.label is not None:
-            self.label.setText(f"{NOMBRE_MBOX} ({tam_gb:.1f} GB) — indexando…")
+            self.label.setText(f"{nombre} ({tam_gb:.1f} GB) — indexando…")
 
         self._dlg_progreso = QProgressDialog(
-            f"Indexando {NOMBRE_MBOX} ({tam_gb:.1f} GB)…",
+            f"Indexando {nombre} ({tam_gb:.1f} GB)…",
             "Cancelar", 0, 100, self)
         self._dlg_progreso.setWindowTitle("Lectura Email")
         self._dlg_progreso.setMinimumDuration(0)
@@ -858,7 +947,7 @@ class VisorEmail(QWidget):
             except Exception:
                 tam_gb = 0
             self.label.setText(
-                f"{NOMBRE_MBOX} ({tam_gb:.1f} GB) — "
+                f"{nombre} ({tam_gb:.1f} GB) — "
                 f"{len(self._resumenes)} correos"
                 + ("" if ok else f" ({mensaje})"))
         if not ok and not self._resumenes:
@@ -1057,8 +1146,10 @@ class VisorEmail(QWidget):
         if self.label is not None:
             ambito = self.proxy.etiqueta or ""
             alcance = f" en '{ambito}'" if ambito else ""
+            base_nom = os.path.basename(
+                getattr(self, "_ruta", "") or "") or NOMBRE_MBOX
             self.label.setText(
-                f"{NOMBRE_MBOX} — '{self._query_profunda}'{alcance}: "
+                f"{base_nom} — '{self._query_profunda}'{alcance}: "
                 f"{len(hallados)} coincidencia(s) en cabeceras y cuerpo"
                 + ("" if ok else " (cuerpo parcial: cancelado)"))
         if not hallados and ok:
@@ -1095,7 +1186,8 @@ class VisorEmail(QWidget):
         return sorted(idxs)
 
     def _hay_trabajo(self) -> bool:
-        for w in (self._worker, self._worker_busqueda, self._worker_compact):
+        for w in (self._worker, self._worker_busqueda, self._worker_compact,
+                  self._worker_indice, self._worker_particion):
             try:
                 if w is not None and w.isRunning():
                     return True
@@ -1383,6 +1475,303 @@ class VisorEmail(QWidget):
         base, db = getattr(self, "_pendiente_part", (None, None))
         if base and db:
             self._cargar_particionado(base, db)
+            self._registrar_uso_actual(base)
+
+    # ------------------------------------------------------------------
+    # Sets: particionado como opción por defecto (sin releer el mbox)
+    # ------------------------------------------------------------------
+    def inicializar(self):
+        """Entrada del visor: usa el set particionado si existe.
+
+        Si hay un set con índice completo lo abre directo (sin tocar
+        el .mbox). Solo si no hay ninguno lee el mbox clásico.
+        """
+        try:
+            from indice_email import cargar_sets, estado_set
+        except Exception as e:
+            QMessageBox.critical(self, "Error", f"Falta indice_email:\n{e}")
+            return
+        self._refrescar_sets()
+        sets = cargar_sets()
+        sets_ord = sorted(sets, key=lambda s: s.get("ultimo_uso", ""),
+                          reverse=True)
+        for s in sets_ord:
+            st = estado_set(s)
+            if st["db_existe"] and st["manifest_existe"]:
+                self._seleccionar_set_en_combo(s)
+                self._cargar_particionado(st["base"], st["db"])
+                self._marcar_uso(s)
+                return
+        # Sin sets completos: legado (mbox único de recursos/)
+        ruta = ruta_mbox_galpon()
+        if os.path.exists(ruta):
+            self.cargar_mbox()
+        elif self.label is not None:
+            self.label.setText(
+                "Sin orígenes: use ＋ mbox… para agregar uno.")
+
+    def _refrescar_sets(self):
+        if self.combo_sets is None:
+            return
+        try:
+            from indice_email import cargar_sets, estado_set
+        except Exception:
+            return
+        try:
+            self.combo_sets.blockSignals(True)
+            self.combo_sets.clear()
+            self.combo_sets.addItem("— mbox único —", None)
+            for s in cargar_sets():
+                st = estado_set(s)
+                if st["db_existe"] and st["manifest_existe"]:
+                    suf = "✓ índice"
+                elif st["mbox_existe"]:
+                    suf = "mbox sin particionar"
+                else:
+                    suf = "incompleto"
+                self.combo_sets.addItem(
+                    f"{st['nombre'] or '(set)'} [{suf}]", s)
+            self.combo_sets.blockSignals(False)
+        except Exception as e:
+            logger.warning(f"[EMAIL] sets: {e}")
+            try:
+                self.combo_sets.blockSignals(False)
+            except Exception:
+                pass
+
+    def _seleccionar_set_en_combo(self, entry):
+        try:
+            for i in range(self.combo_sets.count()):
+                d = self.combo_sets.itemData(i)
+                if isinstance(d, dict) and d.get("base") == entry.get("base") \
+                        and d.get("mbox") == entry.get("mbox"):
+                    self.combo_sets.blockSignals(True)
+                    self.combo_sets.setCurrentIndex(i)
+                    self.combo_sets.blockSignals(False)
+                    return
+        except Exception:
+            pass
+
+    def _marcar_uso(self, entry):
+        try:
+            from datetime import datetime as _dt
+            from indice_email import cargar_sets, guardar_sets
+            sets = cargar_sets()
+            for s in sets:
+                if s.get("base") == entry.get("base") \
+                        and s.get("mbox") == entry.get("mbox"):
+                    s["ultimo_uso"] = _dt.now().isoformat(timespec="seconds")
+            guardar_sets(sets)
+        except Exception:
+            pass
+
+    def _set_actual_combo(self):
+        try:
+            d = self.combo_sets.currentData()
+            return d if isinstance(d, dict) else None
+        except Exception:
+            return None
+
+    def _on_set_actual(self, _index):
+        if self._hay_trabajo():
+            return
+        entry = self._set_actual_combo()
+        if not entry:
+            return  # mbox único: se abre vía Lectura/cargar clásico
+        try:
+            from indice_email import estado_set
+            st = estado_set(entry)
+        except Exception:
+            return
+        if st["db_existe"] and st["manifest_existe"]:
+            self._cargar_particionado(st["base"], st["db"])
+            self._marcar_uso(entry)
+        elif st["mbox_existe"]:
+            r = QMessageBox.question(
+                self, "Set sin particionar",
+                f"'{st['nombre']}' aún no está particionado.\n\n"
+                f"¿Particionarlo e indexarlo ahora?",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+            if r == QMessageBox.Yes:
+                self._particionar_e_indexar(entry)
+
+    def _agregar_mbox(self):
+        """Da de alta un nuevo .mbox: leerlo o particionarlo+indexarlo."""
+        if self._hay_trabajo():
+            QMessageBox.information(self, "Agregar mbox",
+                                    "Espere a que termine la tarea en curso.")
+            return
+        ruta, _f = QFileDialog.getOpenFileName(
+            self, "Agregar archivo .mbox", "", "Mbox (*.mbox)")
+        if not ruta:
+            return
+        base_def = os.path.join(
+            os.path.dirname(os.path.abspath(ruta)),
+            os.path.splitext(os.path.basename(ruta))[0] + "_part")
+        nombre = os.path.splitext(os.path.basename(ruta))[0]
+        try:
+            from indice_email import cargar_sets, guardar_sets
+            sets = cargar_sets()
+            if any(s.get("mbox") == os.path.abspath(ruta) for s in sets):
+                QMessageBox.information(self, "Agregar mbox",
+                                        "Ese archivo ya está registrado.")
+                return
+            entry = {"nombre": nombre, "mbox": os.path.abspath(ruta),
+                     "base": "", "mensajes": 0, "ultimo_uso": ""}
+            sets.append(entry)
+            guardar_sets(sets)
+        except Exception as e:
+            QMessageBox.critical(self, "Agregar mbox", str(e))
+            return
+        self._refrescar_sets()
+        self._seleccionar_set_en_combo(entry)
+        r = QMessageBox.question(
+            self, "Agregar mbox",
+            f"Registrado '{nombre}'.\n\n¿Particionarlo e indexarlo ahora?\n"
+            f"(No = solo leer el mbox clásico)\nDestino: {base_def}",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+        if r == QMessageBox.Yes:
+            self._particionar_e_indexar(entry, base_def)
+        else:
+            self.cargar_mbox(forzar=True, ruta=os.path.abspath(ruta))
+
+    def _particionar_e_indexar(self, entry, base=None):
+        if self._hay_trabajo():
+            QMessageBox.information(self, "Particionar",
+                                    "Espere a que termine la tarea en curso.")
+            return
+        mbox = entry.get("mbox") or ""
+        if not mbox or not os.path.exists(mbox):
+            QMessageBox.warning(self, "Particionar",
+                                "El .mbox original no existe.")
+            return
+        if not base:
+            base = os.path.join(os.path.dirname(os.path.abspath(mbox)),
+                                (entry.get("nombre") or "part") + "_part")
+        dlg = QProgressDialog(f"Particionando {os.path.basename(mbox)}…",
+                              "Cancelar", 0, 100, self)
+        dlg.setWindowTitle("Particionar mbox")
+        dlg.setMinimumDuration(0)
+        dlg.setModal(True)
+        dlg.setValue(0)
+        self._dlg_progreso = dlg
+        worker = _ParticionWorker(mbox, base, 500, self)
+        worker.progreso.connect(self._on_particion_progreso)
+        worker.terminado.connect(self._on_particion_terminado)
+        worker.finished.connect(
+            lambda: self._olvidar_worker_extra("_worker_particion", worker))
+        dlg.canceled.connect(worker.cancelar)
+        self._worker_particion = worker
+        self._pendiente_registro = dict(entry)
+        self._pendiente_registro["base"] = os.path.abspath(base)
+        worker.start()
+
+    def _on_particion_progreso(self, mb_leidos, mb_total, detalle):
+        try:
+            if self._dlg_progreso is not None:
+                if mb_total and mb_total > 0:
+                    self._dlg_progreso.setMaximum(mb_total)
+                    self._dlg_progreso.setValue(mb_leidos)
+                    self._dlg_progreso.setLabelText(
+                        f"Particionando {mb_leidos:,}/{mb_total:,} MB "
+                        f"({detalle})")
+        except Exception:
+            pass
+
+    def _on_particion_terminado(self, ok, mensaje, info):
+        try:
+            if self._dlg_progreso is not None:
+                self._dlg_progreso.close()
+                self._dlg_progreso = None
+        except Exception:
+            pass
+        if not ok:
+            QMessageBox.warning(self, "Particionar mbox", mensaje)
+            self._pendiente_registro = None
+            return
+        base = (self._pendiente_registro or {}).get("base") or ""
+        manifest = os.path.join(base, "manifest.jsonl")
+        db = os.path.join(base, "indice.db")
+        # Encadenar: construir índice y luego registrar+abrir
+        self._construir_indice(manifest, db)
+
+    def _registrar_uso_actual(self, base):
+        try:
+            from indice_email import cargar_sets, contar, guardar_sets
+            sets = cargar_sets()
+            for s in sets:
+                if s.get("base") and os.path.abspath(s["base"]) == \
+                        os.path.abspath(base):
+                    try:
+                        s["mensajes"] = contar(os.path.join(base, "indice.db"))
+                    except Exception:
+                        pass
+                    from datetime import datetime as _dt
+                    s["ultimo_uso"] = _dt.now().isoformat(timespec="seconds")
+            guardar_sets(sets)
+            self._refrescar_sets()
+            for s in sets:
+                if s.get("base") and os.path.abspath(s["base"]) == \
+                        os.path.abspath(base):
+                    self._seleccionar_set_en_combo(s)
+                    break
+        except Exception as e:
+            logger.warning(f"[EMAIL] registrar: {e}")
+
+    def _eliminar_original(self):
+        """Borra el .mbox original si su set está verificado (libera GB)."""
+        if self._hay_trabajo():
+            QMessageBox.information(self, "Eliminar original",
+                                    "Espere a que termine la tarea en curso.")
+            return
+        entry = self._set_actual_combo()
+        if not entry or not entry.get("mbox"):
+            QMessageBox.information(
+                self, "Eliminar original",
+                "Seleccione en el combo un set con .mbox original.\n"
+                "(El modo particionado ya no usa el original.)")
+            return
+        try:
+            from indice_email import (eliminar_original_verificado,
+                                      estado_set, verificar_set_rapida)
+            st = estado_set(entry)
+            if not (st["db_existe"] and st["manifest_existe"]):
+                QMessageBox.warning(
+                    self, "Eliminar original",
+                    "El set no tiene particionado+índice completo.\n"
+                    "Particiónelo primero.")
+                return
+            ver = verificar_set_rapida(st["base"], st["db"])
+            if not ver.get("ok"):
+                QMessageBox.warning(
+                    self, "Eliminar original",
+                    f"Verificación fallida: {ver.get('motivo')}")
+                return
+            gb = os.path.getsize(st["mbox"]) / (1024 ** 3)
+            r = QMessageBox.question(
+                self, "Eliminar original",
+                f"Set verificado: {ver['mensajes']:,} mensajes en "
+                f"{ver['partes']} partes.\n\n"
+                f"¿ELIMINAR el original?\n{st['mbox']}\n"
+                f"Libera {gb:.2f} GB. IRREVERSIBLE (sin .bak).",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if r != QMessageBox.Yes:
+                return
+            info = eliminar_original_verificado(entry)
+            entry["mbox"] = ""
+            from indice_email import cargar_sets, guardar_sets
+            sets = cargar_sets()
+            for s in sets:
+                if s.get("base") == entry.get("base"):
+                    s["mbox"] = ""
+            guardar_sets(sets)
+            self._refrescar_sets()
+            QMessageBox.information(
+                self, "Eliminar original",
+                f"Eliminado. {info['bytes_liberados'] / (1024 ** 3):.2f} GB "
+                f"liberados.\nEl particionado+índice sigue disponible.")
+        except Exception as e:
+            QMessageBox.critical(self, "Eliminar original", str(e))
 
     def _cargar_particionado(self, base, db):
         """Lista desde SQLite y deja origen por carpetas YYYY/MM."""
