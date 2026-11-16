@@ -1,0 +1,34 @@
+DATCORR - GUÍA DE ANEXIÓN DE RECURSOS EXTERNOS
+================================================
+
+El ejecutable contiene solamente el código base. No crea automáticamente bases
+de datos, imágenes, PDF, Excel ni carpetas de recursos.
+
+Estructura mínima obligatoria junto a base_datcorr.exe:
+
+base_datcorr.exe
+database\
+  User_data.db          Base SQLite válida con tabla Usuarios_database
+bases_g\                Bases de trabajo *.db agregadas manualmente
+
+Recursos opcionales, según las funciones que se utilicen:
+
+img\                    Iconos e imágenes
+pdf_email\              PDF utilizados por búsqueda/OCR
+recursos\                Archivos MBOX y otros recursos de correo
+aplicaciones\            Accesos directos y ejecutables del lanzador
+backups_bases\           Destino de respaldos (crear manualmente antes de usar)
+archivados_bd\           Destino de bases archivadas (crear manualmente)
+drive\                   Credenciales externas, si se habilita Google Drive
+launcher_data.json       Configuración editable del lanzador
+.env                     Credenciales/configuración de producción
+
+Reglas:
+- Copiar estas carpetas y archivos en el mismo directorio que el ejecutable.
+- No colocar bases ni documentos dentro de _internal.
+- Si falta database\User_data.db, bases_g\ o la base está dañada, la aplicación
+  mostrará un aviso y no fabricará un reemplazo.
+- Las bases SQLite pueden generar archivos operativos -wal/-shm/-journal junto a
+  una base existente. Son archivos propios de SQLite, no bases temporales.
+- Antes de distribuir, verificar permisos de lectura/escritura de los recursos
+  que deban modificarse durante el uso.

@@ -63,14 +63,14 @@ MAX_WORKERS_OCR = min(4, (os.cpu_count() or 4))
 
 
 def obtener_carpeta_pdf() -> str:
-    """Devuelve la ruta de pdf_email (la crea si no existe)."""
-    if getattr(sys, 'frozen', False):
-        exe_dir = os.path.dirname(sys.executable)
-        cand = os.path.join(exe_dir, "pdf_email")
-        if os.path.isdir(cand):
-            return cand
-    os.makedirs(CARPETA_PDF, exist_ok=True)
-    return CARPETA_PDF
+    """Devuelve pdf_email sin crear recursos externos automáticamente."""
+    carpeta = (os.path.join(os.path.dirname(sys.executable), "pdf_email")
+               if getattr(sys, 'frozen', False) else CARPETA_PDF)
+    if not os.path.isdir(carpeta):
+        raise FileNotFoundError(
+            f"Recurso faltante: no existe la carpeta externa pdf_email ({carpeta})."
+        )
+    return carpeta
 
 
 def listar_pdfs(carpeta: str | None = None):

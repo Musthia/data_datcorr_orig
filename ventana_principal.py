@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QLabel,
     QLineEdit,
+    QComboBox,
     QPushButton,
     QFormLayout,
     QMessageBox,
@@ -104,7 +105,8 @@ import importlib
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-LAUNCHER_DATA = os.path.join(BASE_DIR, "launcher_data.json")
+RUNTIME_DIR = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else BASE_DIR
+LAUNCHER_DATA = os.path.join(RUNTIME_DIR, "launcher_data.json")
 
 #DEBUG = True  # <- Poner False cuando ya esté todo ok
 EXTENSIONES_SQLITE = (".db", ".sqlite", ".sqlite3")
@@ -297,7 +299,7 @@ class VentanaPrincipal(QMainWindow):
         # cargar bases al iniciar
         self.cargar_bases_en_combo()
         
-        self.ruta_aplicaciones = os.path.join(os.getcwd(), "aplicaciones")
+        self.ruta_aplicaciones = os.path.join(RUNTIME_DIR, "aplicaciones")
         self.launcher_data = self.cargar_launcher_data()
 
         
@@ -1194,8 +1196,18 @@ class VentanaPrincipal(QMainWindow):
 
 
     def guardar_launcher_data(self):
-        with open(LAUNCHER_DATA, "w", encoding="utf-8") as f:
-            json.dump(self.launcher_data, f, indent=4)
+        if not os.path.isfile(LAUNCHER_DATA):
+            QMessageBox.warning(
+                self, "Recurso faltante",
+                f"No existe el recurso externo launcher_data.json:\n{LAUNCHER_DATA}\n\n"
+                "La aplicación no lo creará automáticamente."
+            )
+            return
+        try:
+            with open(LAUNCHER_DATA, "w", encoding="utf-8") as f:
+                json.dump(self.launcher_data, f, indent=4)
+        except (OSError, TypeError) as e:
+            QMessageBox.warning(self, "Recurso dañado o inaccesible", str(e))
 
     def mostrar_launcher(self):
         menu = QMenu(self)
@@ -2062,6 +2074,19 @@ class VentanaEdicionRegistro(QDialog):
     datos_actualizados = Signal(str, int, dict)
     # base, id_registro, {col: valor}
 
+    @staticmethod
+    def texto_label_campo(nombre_campo):
+        """Convierte nombres técnicos en etiquetas profesionales en mayúsculas."""
+        import re
+
+        texto = str(nombre_campo or "").strip()
+        # El guion bajo delimita las palabras del nombre compuesto.
+        texto = re.sub(r"_+", " ", texto)
+        # También presenta correctamente camelCase/PascalCase si aparecieran.
+        texto = re.sub(r"(?<=[a-záéíóúñ0-9])(?=[A-ZÁÉÍÓÚÑ])", " ", texto)
+        texto = re.sub(r"\s+", " ", texto).strip()
+        return texto.upper()
+
     def __init__(self, base, id_registro, columnas, valores, ruta_db, parent=None):
         super().__init__(parent)
 
@@ -2101,15 +2126,37 @@ class VentanaEdicionRegistro(QDialog):
 
         layout = QFormLayout(self)
 
+        from datetime import datetime
+
         for col, val in zip(columnas, valores):
-            if col.lower() in ("id", "id_datcorr_database"):
+            nombre_normalizado = str(col).strip().lower()
+            if nombre_normalizado in ("id", "id_datcorr_database"):
                 continue
 
-            label = QLabel(col)
-            entry = QLineEdit("" if val is None else str(val))
+            label = QLabel(self.texto_label_campo(col))
+            label.setStyleSheet("font-weight: 600; letter-spacing: 0.4px;")
+            label.setToolTip(f"Campo de base de datos: {col}")
+
+            if nombre_normalizado == "estado":
+                # VERIFICADO es la opción inicial solicitada, pero el usuario
+                # puede seleccionar DATCORR o escribir otro valor si lo requiere.
+                entry = QComboBox()
+                entry.setEditable(True)
+                entry.addItems(["VERIFICADO", "DATCORR"])
+                valor_estado = "" if val is None else str(val).strip()
+                if valor_estado and valor_estado.upper() not in ("VERIFICADO", "DATCORR"):
+                    entry.addItem(valor_estado)
+                entry.setCurrentText("VERIFICADO")
+            else:
+                valor = "" if val is None else str(val)
+                if nombre_normalizado == "egreso":
+                    # Se propone la fecha/hora del sistema al abrir el diálogo;
+                    # sigue siendo un QLineEdit completamente editable.
+                    valor = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                entry = QLineEdit(valor)
 
             # SOLO LECTURA
-            if col.lower() == "registro":
+            if nombre_normalizado == "registro":
                 entry.setReadOnly(True)
                 entry.setStyleSheet("""
                     QLineEdit {
@@ -2139,9 +2186,17 @@ class VentanaEdicionRegistro(QDialog):
             return
 
         columnas = list(self.campos.keys())
-        valores = [self.campos[c].text() for c in columnas]
+        valores = []
+        for columna in columnas:
+            widget = self.campos[columna]
+            if isinstance(widget, QComboBox):
+                valores.append(widget.currentText().strip())
+            else:
+                valores.append(widget.text())
 
-        set_clause = ", ".join([f"{c}=?" for c in columnas])
+        # Los nombres provienen de PRAGMA/headers de la propia DB. Se citan
+        # para soportar tildes, espacios y palabras reservadas correctamente.
+        set_clause = ", ".join([f'"{c}"=?' for c in columnas])
 
         query = f"""
             UPDATE Datcorr_database

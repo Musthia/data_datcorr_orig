@@ -25,7 +25,7 @@ from ventana_principal import VentanaPrincipal
 from ui.theme import aplicar_tema_app, aplicar_tema_dark, aplicar_tema_light
 
 # Utilidades (rutas de recursos empaquetados)
-from utils import ruta_recurso, ruta_user_db, migrar_si_necesario
+from utils import ruta_recurso, ruta_user_db, migrar_si_necesario, RecursoExternoError
 
 def configurar_logging():
     nivel = logging.DEBUG  # en producción podés cambiar a INFO
@@ -41,14 +41,10 @@ def configurar_logging():
     logging.debug("Logging inicializado")
 
 configurar_logging()
-# FASE 2: migrar bases a LOCALAPPDATA si es necesario (con lock e integrity)
-try:
-    from utils import migrar_si_necesario as _migrar
-    _migrar()
-except Exception as e:
-    logging.warning(f"Migración APPDATA falló: {e}")
+# Los recursos productivos son externos. Nunca se crean ni se migran al arrancar.
+# La validación visual se realiza después de crear QApplication.
 
-# FASE 2b: corregir permisos de bases_g (disk I/O en prod: archivos copiados por red quedan solo-lectura)
+# Corregir atributos de recursos existentes, sin crear carpetas ni bases.
 try:
     from utils import asegurar_permisos_bases as _fix_perm
     _fix_perm()
@@ -146,6 +142,17 @@ class InicioSesion(QMainWindow):
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     aplicar_tema_app(app)
+    try:
+        migrar_si_necesario()
+    except RecursoExternoError as e:
+        logging.error(str(e))
+        QMessageBox.critical(
+            None,
+            "Recurso externo faltante o dañado",
+            f"{e}\n\nLa aplicación no crea bases de datos ni recursos. "
+            "Agréguelos manualmente junto al ejecutable según GUIA_RECURSOS.txt."
+        )
+        sys.exit(2)
     ventana = InicioSesion()
     ventana.show()
     sys.exit(app.exec())
