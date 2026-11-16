@@ -125,8 +125,12 @@ def ruta_user_db() -> Path:
             f"Recurso faltante: coloque 'database/User_data.db' junto al ejecutable ({p})."
         )
     try:
-        uri = p.resolve().as_uri() + "?mode=ro"
-        with sqlite3.connect(uri, uri=True) as conn:
+        # No convertir a file://...: SQLite rechaza algunas autoridades UNC,
+        # especialmente rutas como \\192.168.109.120\c\... ("invalid uri authority").
+        # Se abre la ruta nativa y se fuerza query_only antes de validar; esta
+        # función no crea, repara ni modifica la base.
+        with sqlite3.connect(str(p), uri=False, timeout=10.0) as conn:
+            conn.execute("PRAGMA query_only=ON;")
             resultado = conn.execute("PRAGMA quick_check;").fetchone()
             if not resultado or str(resultado[0]).lower() != "ok":
                 raise RecursoExternoError(f"Recurso dañado: {p} no supera la validación SQLite.")
