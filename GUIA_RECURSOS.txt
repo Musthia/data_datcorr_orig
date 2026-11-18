@@ -1,34 +1,61 @@
-DATCORR - GUÍA DE ANEXIÓN DE RECURSOS EXTERNOS
-================================================
+DATCORR - GUIA DE PRODUCCION ONEFILE Y RECURSOS EXTERNOS
+===========================================================
 
-El ejecutable contiene solamente el código base. No crea automáticamente bases
-de datos, imágenes, PDF, Excel ni carpetas de recursos.
+La compilacion entrega un unico ejecutable por variante. El EXE contiene solamente
+codigo Python compilado, plantillas Qt (.ui) e iconos propios del proyecto.
 
-Estructura mínima obligatoria junto a base_datcorr.exe:
+NO se incluyen ni se crean automaticamente bases de datos, PDF, Excel, CSV, MBOX,
+credenciales, documentos ni otros recursos externos. Deben ser colocados
+manualmente junto al ejecutable por el usuario o administrador.
+
+ESTRUCTURA MINIMA JUNTO A base_datcorr.exe
+-------------------------------------------
 
 base_datcorr.exe
+GUIA_RECURSOS.txt
+
 database\
-  User_data.db          Base SQLite válida con tabla Usuarios_database
-bases_g\                Bases de trabajo *.db agregadas manualmente
+  User_data.db          Base SQLite valida con tabla Usuarios_database
 
-Recursos opcionales, según las funciones que se utilicen:
+bases_g\
+  *.db                  Bases de trabajo agregadas manualmente
 
-img\                    Iconos e imágenes
-pdf_email\              PDF utilizados por búsqueda/OCR
-recursos\                Archivos MBOX y otros recursos de correo
-aplicaciones\            Accesos directos y ejecutables del lanzador
-backups_bases\           Destino de respaldos (crear manualmente antes de usar)
-archivados_bd\           Destino de bases archivadas (crear manualmente)
-drive\                   Credenciales externas, si se habilita Google Drive
-launcher_data.json       Configuración editable del lanzador
-.env                     Credenciales/configuración de producción
+RECURSOS OPCIONALES, SOLO SI SE UTILIZAN
+----------------------------------------
 
-Reglas:
-- Copiar estas carpetas y archivos en el mismo directorio que el ejecutable.
-- No colocar bases ni documentos dentro de _internal.
-- Si falta database\User_data.db, bases_g\ o la base está dañada, la aplicación
-  mostrará un aviso y no fabricará un reemplazo.
-- Las bases SQLite pueden generar archivos operativos -wal/-shm/-journal junto a
-  una base existente. Son archivos propios de SQLite, no bases temporales.
-- Antes de distribuir, verificar permisos de lectura/escritura de los recursos
-  que deban modificarse durante el uso.
+pdf_email\              PDF usados por busqueda/OCR
+recursos\               MBOX y archivos de correo
+aplicaciones\           Accesos directos y ejecutables del lanzador
+backups_bases\          Destino de respaldos
+archivados_bd\          Destino de bases archivadas
+drive\                  Credenciales externas de Google Drive
+launcher_data.json      Configuracion editable del lanzador
+.env                    Credenciales/configuracion de produccion
+img\                    Imagenes externas personalizadas, si se agregan
+
+Los iconos propios incluidos en la compilacion no necesitan copiarse desde img\.
+La carpeta img\ externa solo es necesaria para reemplazos o imagenes adicionales.
+
+RUTAS Y SEGURIDAD
+-----------------
+
+- Todos los recursos externos se buscan junto al EXE, no en AppData, _MEI, _internal
+  ni carpetas temporales.
+- Las bases y documentos externos deben tener permisos de lectura/escritura cuando
+  una funcion de la aplicacion deba modificarlos.
+- La aplicacion no fabrica User_data.db ni bases de trabajo faltantes.
+- La aplicacion no copia recursos externos durante el arranque.
+- SQLite puede crear -wal, -shm o -journal junto a una base existente; son archivos
+  operativos normales de SQLite y deben permanecer junto a esa base.
+- Al editar una plantilla, el manifiesto y el .ui generado se guardan en ui\ junto
+  al EXE para que los cambios persistan fuera de cualquier carpeta temporal.
+- No coloque bases, PDF ni documentos dentro de _MEI o _internal.
+
+DISTRIBUCION
+------------
+
+1. Copie base_datcorr.exe a una carpeta de produccion.
+2. Copie manualmente database\User_data.db y bases_g\.
+3. Copie solamente los recursos opcionales que realmente vaya a utilizar.
+4. Mantenga permisos de escritura en la carpeta si se editaran plantillas, bases,
+   respaldos o archivos de configuracion.

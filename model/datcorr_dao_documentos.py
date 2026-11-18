@@ -1,5 +1,6 @@
 import sqlite3
 import os
+from database.conexion import get_conn
 
 class DatcorrDAO:
 

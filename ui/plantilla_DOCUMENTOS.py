@@ -214,10 +214,13 @@ self._widget_for_campo("imagen"), self._widget_for_campo("año"), self._widget_f
         try:
             id_nuevo = self.dao.insertar(**campos_vals)
 
-            self.modelo_sesion.appendRow([
+            fila = [
                 QStandardItem(str(campos_vals[c]))
                 for c in ["imagen", "año", "num_res"]
-            ])
+            ]
+            for item in fila:
+                item.setData(id_nuevo, Qt.UserRole)
+            self.modelo_sesion.appendRow(fila)
 
             for campo in ["imagen", "año", "num_res"]:
                 if not es_campo_habilitado(self, campo):
@@ -307,9 +310,13 @@ self._widget_for_campo("imagen"), self._widget_for_campo("año"), self._widget_f
 "Imagen", "Año", "Num Res"
             ])
             for reg in registros:
-                self.modelo_sesion.appendRow([
+                fila = [
                     QStandardItem(str(reg.get(c, "")))
                     for c in ["imagen", "año", "num_res"]
-                ])
+                ]
+                id_registro = reg.get("id_Datcorr_database") or reg.get("id_datcorr_database")
+                for item in fila:
+                    item.setData(id_registro, Qt.UserRole)
+                self.modelo_sesion.appendRow(fila)
         except Exception:
             pass

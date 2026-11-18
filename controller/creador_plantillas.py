@@ -649,9 +649,18 @@ def crear_plantilla(nombre, campos):
     ui_dir = os.path.join(base_dir, "ui")
     model_dir = os.path.join(base_dir, "model")
 
+    # Evitar que CREATE TABLE IF NOT EXISTS deje artefactos y esquema
+    # desincronizados cuando ya existe una base con el mismo nombre.
+    ruta_bases = obtener_ruta_bases()
+    ruta_db_existente = os.path.join(ruta_bases, f"{nombre_upper}.db")
+    if os.path.exists(ruta_db_existente):
+        raise FileExistsError(
+            f"Ya existe la base de la plantilla '{nombre_upper}': {ruta_db_existente}"
+        )
+
     os.makedirs(ui_dir, exist_ok=True)
     os.makedirs(model_dir, exist_ok=True)
-    os.makedirs(obtener_ruta_bases(), exist_ok=True)
+    os.makedirs(ruta_bases, exist_ok=True)
 
     # 1. Generar .ui
     ui_path = os.path.join(ui_dir, f"plantilla_{nombre_lower}.ui")

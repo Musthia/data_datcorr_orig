@@ -15,6 +15,8 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QFont, QFontDatabase, QGradient, QIcon,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
+from utils import ruta_recurso
+
 from PySide6.QtWidgets import (QApplication, QGridLayout, QHeaderView, QLabel,
     QLineEdit, QMainWindow, QPushButton, QSizePolicy,
     QTreeView, QWidget)
@@ -33,7 +35,7 @@ class Ui_MainWindow(object):
         MainWindow.setMinimumSize(QSize(550, 350))
         MainWindow.setMaximumSize(QSize(550, 350))
         icon = QIcon()
-        icon.addFile(u"../img/Escudo.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        icon.addFile(ruta_recurso("img/Datcorr.ico"), QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         MainWindow.setWindowIcon(icon)
         self.centralwidget = QWidget(MainWindow)
         self.centralwidget.setObjectName(u"centralwidget")
@@ -51,7 +53,7 @@ class Ui_MainWindow(object):
         self.label.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         self.label.setAutoFillBackground(True)
         self.label.setLineWidth(0)
-        self.label.setPixmap(QPixmap(u"../img/autenticacion_de_usuario.png"))
+        self.label.setPixmap(QPixmap(ruta_recurso("img/Musthia.png")))
         self.label.setScaledContents(True)
         self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.label.setWordWrap(False)

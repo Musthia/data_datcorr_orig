@@ -381,6 +381,15 @@ class VentanaPrincipal(QMainWindow):
         self.ui.pushButton_eliminar_plantilla.clicked.connect(self.abrir_dialogo_eliminar_plantilla)
         self.seccion_periodica.agregar_widget(self.ui.pushButton_eliminar_plantilla)
 
+        # Editor estructural: sincroniza esquema SQLite, manifiesto y .ui.
+        self.ui.pushButton_editar_plantilla = QPushButton("Editar Plantilla", self.ui.centralwidget)
+        self.ui.pushButton_editar_plantilla.setObjectName("pushButton_editar_plantilla")
+        self.ui.pushButton_editar_plantilla.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.ui.pushButton_editar_plantilla.setStyleSheet(_push_style())
+        self.ui.pushButton_editar_plantilla.setToolTip("Remapear, agregar o eliminar campos y actualizar la plantilla")
+        self.ui.pushButton_editar_plantilla.clicked.connect(self.abrir_dialogo_editar_plantilla)
+        self.seccion_periodica.agregar_widget(self.ui.pushButton_editar_plantilla)
+
         # Configuración de botones avanzados
         self.ui.pushButton_respaldar_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.ui.pushButton_respaldar_bases.setToolTip("Realizar y programar respaldos de las bases de datos")
@@ -910,6 +919,7 @@ class VentanaPrincipal(QMainWindow):
             self.ui.pushButton_restaurar_bases,
             self.ui.pushButton_estadisticas,
             getattr(self.ui, "pushButton_crea_plantilla", None),
+            getattr(self.ui, "pushButton_editar_plantilla", None),
             getattr(self.ui, "pushButton_lectura_email", None),
             getattr(self, "_btn_buscar_ocr", None),
             getattr(self, "seccion_basica", None) and self.seccion_basica.toggle_button,
@@ -1106,6 +1116,26 @@ class VentanaPrincipal(QMainWindow):
                 str(e),
 
             )
+
+    def abrir_dialogo_editar_plantilla(self):
+        from controller.dialogo_editar_plantilla import DialogoEditarPlantilla
+
+        dialogo = DialogoEditarPlantilla(parent=self)
+        dialogo.exec()
+        base_editada = dialogo.combo.currentText().strip().upper()
+        try:
+            self.cargar_bases_en_combo()
+        except Exception:
+            pass
+        # El widget histórico puede tener un esquema fijo; se cierra solo la
+        # pestaña editada para que al abrirla de nuevo use el widget dinámico.
+        if base_editada:
+            tab = self.ui.tabwidget_resultados_consulta
+            for i in range(tab.count() - 1, -1, -1):
+                widget = tab.widget(i)
+                if widget and str(widget.property("base_nombre") or "").upper() == base_editada:
+                    tab.removeTab(i)
+                    widget.deleteLater()
 
     def abrir_dialogo_eliminar_plantilla(self):
         from controller.eliminador_plantillas import DialogoEliminarPlantilla

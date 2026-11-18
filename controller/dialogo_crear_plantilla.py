@@ -11,6 +11,9 @@ Campos predefinidos (no editables):
     - registro     TEXT con fecha/hora automática
 """
 
+import keyword
+import os
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (
@@ -31,6 +34,7 @@ from ui.styles import (
     style_pushbutton_dark, style_pushbutton_light,
 )
 from ui.fondo_manager import aplicar_fondo_efecto_actual
+from utils import obtener_ruta_bases
 
 def _es_claro():
     try:
@@ -179,15 +183,14 @@ class DialogoCrearPlantilla(QDialog):
         if not texto_limpio:
             QMessageBox.warning(self, "Nombre inválido", "El campo no puede quedar vacío.")
             return
-        for caract in texto_limpio:
-            if not caract.isalnum() and caract != "_":
-                QMessageBox.warning(
-                    self,
-                    "Nombre inválido",
-                    f"El campo '{texto}' contiene caracteres no permitidos.\n"
-                    "Solo se permiten letras (incluida ñ), números y guiones bajos."
-                )
-                return
+        if not texto_limpio.isidentifier() or keyword.iskeyword(texto_limpio):
+            QMessageBox.warning(
+                self,
+                "Nombre inválido",
+                f"El campo '{texto}' no es un identificador válido.\n"
+                "Debe comenzar con una letra o guion bajo y usar solo letras, números y guiones bajos."
+            )
+            return
 
         # Verificar duplicados
         existentes = [
@@ -228,15 +231,27 @@ class DialogoCrearPlantilla(QDialog):
         if not nombre_limpio:
             QMessageBox.warning(self, "Nombre inválido", "El nombre no puede quedar vacío.")
             return
-        for caract in nombre_limpio:
-            if not caract.isalnum() and caract != "_":
+        if not nombre_limpio.isidentifier() or keyword.iskeyword(nombre_limpio):
+            QMessageBox.warning(
+                self,
+                "Nombre inválido",
+                f"El nombre '{nombre}' no es un identificador válido.\n"
+                "Debe comenzar con una letra o guion bajo y usar solo letras, números y guiones bajos."
+            )
+            return
+
+        try:
+            ruta_existente = os.path.join(obtener_ruta_bases(), f"{nombre_limpio.upper()}.db")
+            if os.path.exists(ruta_existente):
                 QMessageBox.warning(
                     self,
-                    "Nombre inválido",
-                    f"El nombre '{nombre}' contiene caracteres no permitidos.\n"
-                    "Solo se permiten letras (incluida ñ), números y guiones bajos."
+                    "Plantilla existente",
+                    f"Ya existe una base para la plantilla '{nombre_limpio.upper()}'."
                 )
                 return
+        except Exception:
+            # El creador mostrará el error de recursos si bases_g no está disponible.
+            pass
 
         # Recoger campos
         campos = [

@@ -1,0 +1,70 @@
+{
+  "version": 2,
+  "template": "listado_vinculaciones",
+  "table": "Datcorr_database",
+  "fields": [
+    {
+      "name": "n_cuenta",
+      "label": "N Cuenta",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 0
+    },
+    {
+      "name": "denominaciones",
+      "label": "Denominaciones",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 1
+    },
+    {
+      "name": "cuil_cuit",
+      "label": "Cuil Cuit",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 2
+    },
+    {
+      "name": "n_lote",
+      "label": "N Lote",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 3
+    },
+    {
+      "name": "id_cliente",
+      "label": "Id Cliente",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 4
+    },
+    {
+      "name": "estado",
+      "label": "Estado",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 5
+    },
+    {
+      "name": "ingreso",
+      "label": "Ingreso",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 6
+    },
+    {
+      "name": "egreso",
+      "label": "Egreso",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 7
+    },
+    {
+      "name": "caja",
+      "label": "Caja",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 8
+    }
+  ]
+}

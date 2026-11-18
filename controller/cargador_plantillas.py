@@ -110,6 +110,29 @@ def _cargar_modulo_desde_disco(nombre_base):
 
 
 def cargar_plantilla(nombre_base, tabwidget, parent=None):
+    # Las plantillas editadas por el gestor usan el esquema real de SQLite y
+    # un widget genérico; así los campos nuevos/remapeados también se cargan,
+    # editan y guardan aunque el wrapper histórico tenga columnas fijas.
+    try:
+        from controller.gestor_plantillas import manifest_path
+        if manifest_path(nombre_base).is_file():
+            from controller.plantilla_dinamica import DynamicTemplateWidget
+            for i in range(tabwidget.count()):
+                existente = tabwidget.widget(i)
+                if existente and existente.property("base_nombre") == str(nombre_base).upper():
+                    tabwidget.setCurrentIndex(i)
+                    return
+            widget = DynamicTemplateWidget(nombre_base, parent=parent)
+            widget.setProperty("base_nombre", str(nombre_base).upper())
+            tabwidget.addTab(widget, f"CARGA BASE {str(nombre_base).upper()}")
+            tabwidget.setCurrentWidget(widget)
+            return
+    except Exception as exc:
+        import logging
+        logging.exception("No se pudo abrir la plantilla editada %s: %s", nombre_base, exc)
+        QMessageBox.critical(parent, "Error al cargar plantilla editada", str(exc))
+        return
+
     modulo_nombre = f"ui.plantilla_{nombre_base}"
 
     modulo = None
@@ -214,6 +237,16 @@ def cargar_plantilla(nombre_base, tabwidget, parent=None):
     if widget is None:
         QMessageBox.critical(parent, "Error", f"No se pudo instanciar la plantilla {nombre_base}")
         return
+
+    # Las plantillas simples disponen de este método para cargar datos reales
+    # al abrir la pestaña; ahora las filas también conservan su ID de SQLite.
+    try:
+        cargar_existentes = getattr(widget, "_cargar_datos_existentes", None)
+        if callable(cargar_existentes):
+            cargar_existentes()
+    except Exception as exc:
+        import logging
+        logging.exception("No se pudieron cargar registros existentes de %s: %s", nombre_base, exc)
 
     # Estado: aplicar valor por defecto del combobox (DATCORR/VERIFICADO) siempre habilitado y editable
     try:
