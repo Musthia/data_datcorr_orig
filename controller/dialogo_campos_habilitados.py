@@ -82,7 +82,7 @@ def _obtener_columnas_db(nombre_base):
             cur.execute("PRAGMA table_info(Datcorr_database)")
             cols = [row[1] for row in cur.fetchall()]
         # Filtrar PK y registro automático si se desea mostrar, pero incluir todo excepto id
-        excluir = {"id_Datcorr_database", "id_datcorr_database", "id"}
+        excluir = {"id_Datcorr_database", "id_datcorr_database", "id", "registro"}
         return [c for c in cols if c not in excluir]
     except Exception:
         return []
@@ -94,6 +94,15 @@ def _obtener_campos_plantilla(nombre_base):
     si no, usa las columnas de la DB.
     Retorna lista de (db_col, display_name).
     """
+    # Una plantilla editada debe usar su manifiesto/esquema actual, no el
+    # MAPEO_COLUMNAS_DB histórico que puede contener nombres ya remapeados.
+    try:
+        from controller.gestor_plantillas import get_fields, manifest_path
+        if manifest_path(nombre_base).is_file():
+            return [(field.name, field.label) for field in get_fields(nombre_base)]
+    except Exception:
+        pass
+
     try:
         from controller.cargador_plantillas import _cargar_modulo_desde_disco
         import importlib

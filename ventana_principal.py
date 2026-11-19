@@ -1031,7 +1031,28 @@ class VentanaPrincipal(QMainWindow):
         except Exception:
             pass
 
+    def _limpiar_sesion_visual(self, widget):
+        """Vacía la sesión visual antes de cerrar una pestaña o la aplicación."""
+        if widget is None:
+            return
+        try:
+            limpiar = getattr(widget, "limpiar_sesion", None)
+            if callable(limpiar):
+                limpiar()
+                return
+            modelo = getattr(widget, "modelo_sesion", None)
+            if modelo is not None:
+                modelo.clear()
+        except Exception:
+            pass
+
     def closeEvent(self, event):
+        try:
+            tab = self.ui.tabwidget_resultados_consulta
+            for i in range(tab.count()):
+                self._limpiar_sesion_visual(tab.widget(i))
+        except Exception:
+            pass
         if hasattr(self, "_dialogo_estadisticas") and self._dialogo_estadisticas is not None:
             try:
                 if self._dialogo_estadisticas.isVisible():
@@ -1212,6 +1233,7 @@ class VentanaPrincipal(QMainWindow):
                 del self.pestanas_resultados[base]
                 break
 
+        self._limpiar_sesion_visual(widget)
         self.ui.tabwidget_resultados_consulta.removeTab(index)
 
         if widget:

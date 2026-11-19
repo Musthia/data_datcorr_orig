@@ -39,6 +39,14 @@ def instalar_eliminacion_sesion(plantilla):
     if modelo is None or dao is None:
         return
 
+    # Regla de sesión: nunca mostrar registros históricos al abrir la pestaña.
+    # Sólo se conservan las filas insertadas durante esta instancia.
+    try:
+        if modelo.rowCount():
+            modelo.removeRows(0, modelo.rowCount())
+    except Exception:
+        pass
+
     # ---- Menú contextual ----
     tree.setContextMenuPolicy(Qt.CustomContextMenu)
     tree.customContextMenuRequested.connect(

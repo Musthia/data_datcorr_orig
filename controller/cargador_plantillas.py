@@ -116,13 +116,36 @@ def cargar_plantilla(nombre_base, tabwidget, parent=None):
     try:
         from controller.gestor_plantillas import manifest_path
         if manifest_path(nombre_base).is_file():
+            from controller.dialogo_campos_habilitados import DialogoCamposHabilitados
             from controller.plantilla_dinamica import DynamicTemplateWidget
             for i in range(tabwidget.count()):
                 existente = tabwidget.widget(i)
                 if existente and existente.property("base_nombre") == str(nombre_base).upper():
                     tabwidget.setCurrentIndex(i)
                     return
-            widget = DynamicTemplateWidget(nombre_base, parent=parent)
+
+            # Las plantillas editadas también conservan el selector de campos
+            # habilitados y los valores por defecto de estado/caratula.
+            dialogo_campos = DialogoCamposHabilitados(nombre_base, parent=parent)
+            if dialogo_campos.exec() != QDialog.Accepted:
+                return
+            campos_habilitados = dialogo_campos.get_campos_habilitados()
+            if campos_habilitados is None:
+                return
+            widget = DynamicTemplateWidget(
+                nombre_base,
+                parent=parent,
+                campos_habilitados=campos_habilitados,
+                valor_estado=dialogo_campos.get_valor_estado(),
+                valor_caratula=dialogo_campos.get_valor_caratula(),
+            )
+            try:
+                if _obtener_tema() == "light":
+                    aplicar_tema_light(widget)
+                else:
+                    aplicar_tema_dark(widget)
+            except Exception:
+                pass
             widget.setProperty("base_nombre", str(nombre_base).upper())
             tabwidget.addTab(widget, f"CARGA BASE {str(nombre_base).upper()}")
             tabwidget.setCurrentWidget(widget)
@@ -238,15 +261,17 @@ def cargar_plantilla(nombre_base, tabwidget, parent=None):
         QMessageBox.critical(parent, "Error", f"No se pudo instanciar la plantilla {nombre_base}")
         return
 
-    # Las plantillas simples disponen de este método para cargar datos reales
-    # al abrir la pestaña; ahora las filas también conservan su ID de SQLite.
+    # La pestaña siempre inicia con una sesión vacía. Nunca se cargan aquí
+    # los registros históricos de la base; sólo se agregan filas al guardar.
+    # Las plantillas simples reciben eliminación de filas de sesión mediante
+    # el instalador común. Las plantillas con eliminación propia la conservan.
     try:
-        cargar_existentes = getattr(widget, "_cargar_datos_existentes", None)
-        if callable(cargar_existentes):
-            cargar_existentes()
-    except Exception as exc:
+        if not hasattr(widget, "eliminar_registro"):
+            from controller.eliminador_sesion import instalar_eliminacion_sesion
+            instalar_eliminacion_sesion(widget)
+    except Exception:
         import logging
-        logging.exception("No se pudieron cargar registros existentes de %s: %s", nombre_base, exc)
+        logging.exception("No se pudo instalar la eliminación de sesión para %s", nombre_base)
 
     # Estado: aplicar valor por defecto del combobox (DATCORR/VERIFICADO) siempre habilitado y editable
     try:
@@ -400,6 +425,17 @@ def cargar_plantilla(nombre_base, tabwidget, parent=None):
         pass
 
     widget.setProperty("base_nombre", nombre_base)
+
+    # Regla común para plantillas actuales y futuras: navegación Enter.
+    try:
+        from controller.helpers_campos import (
+            instalar_navegacion_enter,
+            instalar_retorno_foco_sesion,
+        )
+        instalar_navegacion_enter(widget)
+        instalar_retorno_foco_sesion(widget)
+    except Exception:
+        pass
 
     titulo = f"CARGA BASE {nombre_base}"
     tabwidget.addTab(widget, titulo)

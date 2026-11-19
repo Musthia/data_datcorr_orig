@@ -1,0 +1,61 @@
+DATCORR - GUIA DE PRODUCCION ONEFILE Y RECURSOS EXTERNOS
+===========================================================
+
+La compilacion entrega un unico ejecutable por variante. El EXE contiene solamente
+codigo Python compilado, plantillas Qt (.ui) e iconos propios del proyecto.
+
+NO se incluyen ni se crean automaticamente bases de datos, PDF, Excel, CSV, MBOX,
+credenciales, documentos ni otros recursos externos. Deben ser colocados
+manualmente junto al ejecutable por el usuario o administrador.
+
+ESTRUCTURA MINIMA JUNTO A base_datcorr.exe
+-------------------------------------------
+
+base_datcorr.exe
+GUIA_RECURSOS.txt
+
+database\
+  User_data.db          Base SQLite valida con tabla Usuarios_database
+
+bases_g\
+  *.db                  Bases de trabajo agregadas manualmente
+
+RECURSOS OPCIONALES, SOLO SI SE UTILIZAN
+----------------------------------------
+
+pdf_email\              PDF usados por busqueda/OCR
+recursos\               MBOX y archivos de correo
+aplicaciones\           Accesos directos y ejecutables del lanzador
+backups_bases\          Destino de respaldos
+archivados_bd\          Destino de bases archivadas
+drive\                  Credenciales externas de Google Drive
+launcher_data.json      Configuracion editable del lanzador
+.env                    Credenciales/configuracion de produccion
+img\                    Imagenes externas personalizadas, si se agregan
+
+Los iconos propios incluidos en la compilacion no necesitan copiarse desde img\.
+La carpeta img\ externa solo es necesaria para reemplazos o imagenes adicionales.
+
+RUTAS Y SEGURIDAD
+-----------------
+
+- Todos los recursos externos se buscan junto al EXE, no en AppData, _MEI, _internal
+  ni carpetas temporales.
+- Las bases y documentos externos deben tener permisos de lectura/escritura cuando
+  una funcion de la aplicacion deba modificarlos.
+- La aplicacion no fabrica User_data.db ni bases de trabajo faltantes.
+- La aplicacion no copia recursos externos durante el arranque.
+- SQLite puede crear -wal, -shm o -journal junto a una base existente; son archivos
+  operativos normales de SQLite y deben permanecer junto a esa base.
+- Al editar una plantilla, el manifiesto y el .ui generado se guardan en ui\ junto
+  al EXE para que los cambios persistan fuera de cualquier carpeta temporal.
+- No coloque bases, PDF ni documentos dentro de _MEI o _internal.
+
+DISTRIBUCION
+------------
+
+1. Copie base_datcorr.exe a una carpeta de produccion.
+2. Copie manualmente database\User_data.db y bases_g\.
+3. Copie solamente los recursos opcionales que realmente vaya a utilizar.
+4. Mantenga permisos de escritura en la carpeta si se editaran plantillas, bases,
+   respaldos o archivos de configuracion.

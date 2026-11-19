@@ -206,14 +206,14 @@ self._widget_for_campo("denominacion"), self._widget_for_campo("n_caja"), self._
             else:
                 campos_vals[campo] = "-"
 
-        # Validar al menos un campo habilitado con valor real (no "-" ni vacío)
-        if not any(v and v != "-" for k, v in campos_vals.items() if es_campo_habilitado(self, k)):
-            QMessageBox.warning(
-                self,
-                "Sin datos",
-                "Complete al menos un campo habilitado para guardar.",
-            )
-            return
+        for campo, valor in campos_vals.items():
+            if es_campo_habilitado(self, campo) and not valor:
+                le = self._widget_for_campo(campo)
+                QMessageBox.warning(self, "Campo obligatorio", f"El campo «{campo}» no puede estar vacío.")
+                if le:
+                    le.setFocus()
+                    le.selectAll()
+                return
 
         try:
             id_nuevo = self.dao.insertar(**campos_vals)

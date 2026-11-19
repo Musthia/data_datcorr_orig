@@ -423,6 +423,10 @@ class Plantilla(QWidget):
             if i < len(campos_orden) - 1:
                 siguiente = campos_orden[i + 1]
                 campo.returnPressed.connect(siguiente.setFocus)
+        if campos_orden:
+            campos_orden[-1].returnPressed.connect(
+                self.ui.pushButton_guardar_carga_{nombre_lower}.click
+            )
 
     def guardar_registro(self):
         campos_vals = {{}}
@@ -434,22 +438,25 @@ class Plantilla(QWidget):
             else:
                 campos_vals[campo] = "-"
 
-        # Validar al menos un campo habilitado con valor real (no "-" ni vacío)
-        if not any(v and v != "-" for k, v in campos_vals.items() if es_campo_habilitado(self, k)):
-            QMessageBox.warning(
-                self,
-                "Sin datos",
-                "Complete al menos un campo habilitado para guardar.",
-            )
-            return
+        for campo, valor in campos_vals.items():
+            if es_campo_habilitado(self, campo) and not valor:
+                le = self._widget_for_campo(campo)
+                QMessageBox.warning(self, "Campo obligatorio", f"El campo «{campo}» no puede estar vacío.")
+                if le:
+                    le.setFocus()
+                    le.selectAll()
+                return
 
         try:
             id_nuevo = self.dao.insertar(**campos_vals)
 
-            self.modelo_sesion.appendRow([
+            fila = [
                 QStandardItem(str(campos_vals[c]))
                 for c in [{", ".join([f'"{c}"' for c in campos])}]
-            ])
+            ]
+            for item in fila:
+                item.setData(id_nuevo, Qt.UserRole)
+            self.modelo_sesion.appendRow(fila)
 
             for campo in [{", ".join([f'"{c}"' for c in campos])}]:
                 if not es_campo_habilitado(self, campo):
@@ -507,20 +514,6 @@ class Plantilla(QWidget):
         self._actualizando = False
 {widget_helper_lines}
 
-    def _cargar_datos_existentes(self):
-        try:
-            registros = self.dao.obtener_todos()
-            self.modelo_sesion.clear()
-            self.modelo_sesion.setHorizontalHeaderLabels([
-{headers}
-            ])
-            for reg in registros:
-                self.modelo_sesion.appendRow([
-                    QStandardItem(str(reg.get(c, "")))
-                    for c in [{", ".join([f'"{c}"' for c in campos])}]
-                ])
-        except Exception:
-            pass
 '''
     return py
 

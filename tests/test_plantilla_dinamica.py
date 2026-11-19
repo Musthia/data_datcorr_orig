@@ -17,7 +17,7 @@ class DynamicTemplateTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
-    def test_real_insert_and_edit_follow_current_schema(self):
+    def test_real_insert_follows_current_schema(self):
         with tempfile.TemporaryDirectory() as temp:
             db = Path(temp) / "BASE.db"
             conn = sqlite3.connect(db)
@@ -32,16 +32,62 @@ class DynamicTemplateTests(unittest.TestCase):
             with patch.object(pd, "get_fields", lambda _base: fields), \
                  patch.object(pd, "database_path", lambda _base: db):
                 widget = pd.DynamicTemplateWidget("BASE")
-                widget._editors["nombre"].setText("uno")
+                self.assertEqual(widget.table.rowCount(), 0)
+                body = widget.layout().itemAt(1).layout()
+                form = body.itemAt(0).layout()
+                self.assertIs(form.itemAtPosition(0, 0).widget().layout().itemAt(0).widget(), widget._checks_mantener["nombre"])
+                self.assertEqual(form.itemAtPosition(0, 1).widget().text(), "Nombre")
+                widget._checks_foco["nuevo"].setChecked(True)
+                self.assertFalse(widget._checks_foco["nombre"].isEnabled())
+                widget._checks_foco["nuevo"].setChecked(False)
+                self.assertTrue(widget._checks_foco["nombre"].isEnabled())
+                widget._editors["nombre"].setText("-")
                 widget._editors["nuevo"].setText("dos")
                 widget.guardar_registro()
                 self.assertEqual(widget.table.rowCount(), 1)
-                item = widget.table.item(0, 1)
-                item.setText("editado")
+                widget.table.item(0, 1).setText("editado")
                 conn = sqlite3.connect(db)
                 row = conn.execute("SELECT nombre, nuevo FROM Datcorr_database").fetchone()
                 conn.close()
-                self.assertEqual(row, ("editado", "dos"))
+                self.assertEqual(row, ("-", "editado"))
+                with patch.object(pd.QMessageBox, "question", return_value=pd.QMessageBox.StandardButton.Yes):
+                    widget.table.selectRow(0)
+                    widget.eliminar_fila_sesion()
+                self.assertEqual(widget.table.rowCount(), 0)
+                conn = sqlite3.connect(db)
+                self.assertIsNone(conn.execute("SELECT nombre FROM Datcorr_database").fetchone())
+                conn.close()
+                widget.deleteLater()
+
+    def test_enabled_fields_and_keep_checkbox_are_applied(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = Path(temp) / "BASE.db"
+            conn = sqlite3.connect(db)
+            conn.execute(
+                "CREATE TABLE Datcorr_database ("
+                "id_Datcorr_database INTEGER PRIMARY KEY AUTOINCREMENT, "
+                "nombre TEXT, nuevo TEXT, registro TEXT)"
+            )
+            conn.commit()
+            conn.close()
+            fields = [FieldInfo("nombre", "Nombre"), FieldInfo("nuevo", "Nuevo")]
+            with patch.object(pd, "get_fields", lambda _base: fields), \
+                 patch.object(pd, "database_path", lambda _base: db):
+                widget = pd.DynamicTemplateWidget("BASE", campos_habilitados={"nombre"})
+                self.assertTrue(widget._editors["nombre"].isEnabled())
+                self.assertFalse(widget._editors["nuevo"].isEnabled())
+                self.assertEqual(widget._editors["nuevo"].text(), "-")
+                with patch.object(pd.QMessageBox, "warning") as warning:
+                    widget.guardar_registro()
+                    warning.assert_called_once()
+                widget._editors["nombre"].setText("uno")
+                widget._checks_mantener["nombre"].setChecked(False)
+                widget.guardar_registro()
+                self.assertEqual(widget._editors["nombre"].text(), "")
+                conn = sqlite3.connect(db)
+                row = conn.execute("SELECT nombre, nuevo FROM Datcorr_database").fetchone()
+                conn.close()
+                self.assertEqual(row, ("uno", "-"))
                 widget.deleteLater()
 
 
