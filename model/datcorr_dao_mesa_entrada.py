@@ -1,5 +1,6 @@
 import sqlite3
 import os
+from database.conexion import get_conn_raw
 
 class DatcorrDAO:
 
@@ -7,7 +8,7 @@ class DatcorrDAO:
         self.ruta_db = ruta_db
 
     def insertar(self, parte_num, fecha, paquete, expediente, denominacion, estado):
-        conn = sqlite3.connect(self.ruta_db)
+        conn = get_conn_raw(self.ruta_db)
         cursor = conn.cursor()
 
         cursor.execute("""
@@ -25,7 +26,7 @@ class DatcorrDAO:
         return id_insertado
 
     def actualizar(self, id_registro, columna, valor):
-        conn = sqlite3.connect(self.ruta_db)
+        conn = get_conn_raw(self.ruta_db)
         cursor = conn.cursor()
         # columna entre comillas para soportar ñ/acentos
         cursor.execute(
@@ -36,7 +37,7 @@ class DatcorrDAO:
         conn.close()
 
     def eliminar(self, id_registro):
-        conn = sqlite3.connect(self.ruta_db)
+        conn = get_conn_raw(self.ruta_db)
         cursor = conn.cursor()
         cursor.execute(
             "DELETE FROM Datcorr_database WHERE id_datcorr_database = ?",
@@ -46,7 +47,7 @@ class DatcorrDAO:
         conn.close()
 
     def obtener_todos(self):
-        conn = sqlite3.connect(self.ruta_db)
+        conn = get_conn_raw(self.ruta_db)
         cursor = conn.cursor()
         cursor.execute("SELECT * FROM Datcorr_database ORDER BY id_Datcorr_database")
         columnas = [desc[0] for desc in cursor.description]

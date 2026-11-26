@@ -145,6 +145,8 @@ def get_conn(ruta_db: str | Path):
             conn.execute("PRAGMA foreign_keys=ON;")
             conn.execute("PRAGMA busy_timeout=10000;")
             conn.execute("PRAGMA cache_size=-64000;")
+            from controller.auditoria_movimientos import ensure_schema
+            ensure_schema(conn)
             # No verificar persistencia estricta en red
             yield conn
         else:
@@ -163,6 +165,8 @@ def get_conn(ruta_db: str | Path):
                     conn.execute("PRAGMA foreign_keys=ON;")
                     conn.execute("PRAGMA busy_timeout=5000;")
                     conn.execute("PRAGMA cache_size=-64000;")
+                    from controller.auditoria_movimientos import ensure_schema
+                    ensure_schema(conn)
                     yield conn
                     return
                 except Exception:
@@ -182,6 +186,8 @@ def get_conn(ruta_db: str | Path):
             conn.execute("PRAGMA foreign_keys=ON;")
             conn.execute("PRAGMA busy_timeout=5000;")
             conn.execute("PRAGMA cache_size=-64000;")
+            from controller.auditoria_movimientos import ensure_schema
+            ensure_schema(conn)
             # Verificar persistencia
             try:
                 mode2 = conn.execute("PRAGMA journal_mode;").fetchone()[0]
@@ -240,6 +246,8 @@ def get_conn_raw(ruta_db: str | Path) -> sqlite3.Connection:
             conn.execute("PRAGMA synchronous=NORMAL;")
             conn.execute("PRAGMA foreign_keys=ON;")
             conn.execute("PRAGMA busy_timeout=5000;")
+        from controller.auditoria_movimientos import ensure_schema
+        ensure_schema(conn)
         return conn
     except sqlite3.OperationalError as e:
         msg = str(e).lower()

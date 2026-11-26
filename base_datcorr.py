@@ -25,7 +25,7 @@ from ventana_principal import VentanaPrincipal
 from ui.theme import aplicar_tema_app, aplicar_tema_dark, aplicar_tema_light
 
 # Utilidades (rutas de recursos empaquetados)
-from utils import ruta_recurso, ruta_user_db, migrar_si_necesario, RecursoExternoError
+from utils import ruta_recurso, ruta_user_db, migrar_si_necesario, RecursoExternoError, obtener_ruta_bases, ruta_base_appdata
 
 def configurar_logging():
     nivel = logging.DEBUG  # en producción podés cambiar a INFO
@@ -107,8 +107,10 @@ class InicioSesion(QMainWindow):
                             ("Admin", "Sistema", usuario, hashed.decode("utf-8"), "superadmin", None)
                         )
                         conn.commit()
+                    from controller.auditoria_movimientos import set_current_user
+                    set_current_user(usuario)
                     self.hide()
-                    self.ventana_principal = iniciar_aplicacion_principal()
+                    self.ventana_principal = iniciar_aplicacion_principal(nivel_de_seguridad="master", nombre_usuario=usuario, rol="superadmin")
                     return
             except Exception as e:
                 logging.warning(f"Error verificando maestro: {e}")
@@ -129,6 +131,8 @@ class InicioSesion(QMainWindow):
                             "Inicio de Sesión",
                             f"Inicio de sesión exitoso. Rol: {rol}, Nivel de Seguridad: {nivel_de_seguridad}"
                         )
+                        from controller.auditoria_movimientos import set_current_user
+                        set_current_user(usuario)
                         self.hide()
                         self.ventana_principal = iniciar_aplicacion_principal(nivel_de_seguridad, nombre_usuario, rol)
                     else:
@@ -144,6 +148,10 @@ if __name__ == "__main__":
     aplicar_tema_app(app)
     try:
         migrar_si_necesario()
+        from controller.migracion_auditoria import migrar_bases_auditoria
+        resultados_migracion = migrar_bases_auditoria(obtener_ruta_bases(), crear_backup=True, carpeta_respaldos=ruta_base_appdata() / 'backups_bases')
+        for resultado in resultados_migracion:
+            logging.info("Migración auditoría: %s", resultado)
     except RecursoExternoError as e:
         logging.error(str(e))
         QMessageBox.critical(

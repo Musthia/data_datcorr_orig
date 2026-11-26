@@ -611,6 +611,8 @@ def _crear_db(nombre, campos):
 
     with get_conn(ruta_db) as conn:
         conn.execute(sql)
+        from controller.auditoria_movimientos import ensure_schema
+        ensure_schema(conn)
         conn.commit()
 
     return ruta_db

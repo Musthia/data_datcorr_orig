@@ -7,7 +7,10 @@ superposición de datos. Cada base tiene sus propias pestañas
 según sus columnas disponibles.
 """
 
-from PySide6.QtCore import QMargins, Qt, QThread, Signal
+import os
+from datetime import datetime
+
+from PySide6.QtCore import QDate, QMargins, Qt, QThread, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen
 from PySide6.QtCharts import (
     QBarCategoryAxis,
@@ -19,7 +22,8 @@ from PySide6.QtCharts import (
     QValueAxis,
 )
 from PySide6.QtWidgets import (
-    QApplication,
+    QApplication, QCheckBox, QDateEdit, QLineEdit, QFileDialog, QFormLayout,
+    QMessageBox,
     QComboBox,
     QDialog,
     QGridLayout,
@@ -50,6 +54,14 @@ from controller.estadisticas import (
     tabla_combinada_entrada_egreso,
     tabla_egresos_ordenados,
     tabla_registros_ordenados,
+)
+from controller.reportes_verificados import (
+    columnas as columnas_reporte,
+    etiqueta_periodo,
+    exportar_reporte_xlsx,
+    generar_historial_verificados,
+    generar_reporte_verificados,
+    PERIODOS,
 )
 
 COLORES = [
@@ -1048,6 +1060,7 @@ class DialogoEstadisticas(QDialog):
         self._worker_estado = None
         self._worker_campo = None
         self._worker_valores = None
+        self._worker_reportes = None
         self._base_actual = None
         self._is_closing = False
         self._pending_base = None
@@ -1073,10 +1086,495 @@ class DialogoEstadisticas(QDialog):
                 "QTabBar::tab:selected { background: #2a2a2a; color: #ffffff; }"
             )
         layout.addWidget(self.tabs)
+        self._crear_tab_auditoria()
+        self._crear_tab_verificados()
 
         bases = lista_bases()
         if bases:
             self.combo_bases.addItems(bases)
+
+    def _crear_tab_auditoria(self):
+        tab = QWidget(); tab.setObjectName("tab_auditoria"); form = QFormLayout(tab)
+        self._tab_auditoria = tab
+        self.audit_id = QLineEdit(); self.audit_estado = QLineEdit(); self.audit_usuario = QLineEdit()
+        self.audit_desde = QDateEdit(); self.audit_hasta = QDateEdit()
+        self.audit_desde.setCalendarPopup(True); self.audit_hasta.setCalendarPopup(True)
+        self.audit_desde.setDate(QDate(2000,1,1)); self.audit_hasta.setDate(QDate.currentDate())
+        form.addRow('Identificador:', self.audit_id); form.addRow('Estado:', self.audit_estado); form.addRow('Usuario:', self.audit_usuario)
+        form.addRow('Desde:', self.audit_desde); form.addRow('Hasta:', self.audit_hasta)
+        self.audit_btn = QPushButton('Consultar movimientos'); self.audit_export = QPushButton('Exportar auditoría a Excel')
+        self.audit_table = QTableWidget(0, 8); self.audit_table.setHorizontalHeaderLabels(['ID','Registro','Identificador','Anterior','Nuevo','Fecha UTC','Usuario','Origen'])
+        self.audit_summary = QLabel('Sin consulta')
+        form.addRow(self.audit_btn); form.addRow(self.audit_export); form.addRow(self.audit_summary); form.addRow(self.audit_table)
+        self.audit_btn.clicked.connect(self._consultar_auditoria); self.audit_export.clicked.connect(self._exportar_auditoria)
+        self.audit_rows = []; self.tabs.addTab(tab, 'Auditoría de movimientos')
+
+    def _consultar_auditoria(self):
+        from controller.auditoria_movimientos import consultar_movimientos, resumen_movimientos
+        base=self.combo_bases.currentText()
+        desde = self.audit_desde.date().toString('yyyy-MM-ddT00:00:00.000Z') if self.audit_desde.date().isValid() else None
+        hasta = self.audit_hasta.date().addDays(1).toString('yyyy-MM-ddT00:00:00.000Z') if self.audit_hasta.date().isValid() else None
+        self.audit_rows=consultar_movimientos(base, inicio=desde, fin=hasta, identificador=self.audit_id.text().strip() or None, estado=self.audit_estado.text().strip() or None, usuario=self.audit_usuario.text().strip() or None)
+        s = resumen_movimientos(self.audit_rows)
+        self.audit_summary.setText(f"Movimientos: {s['total_movimientos']} | Registros únicos: {s['registros_unicos']}")
+        self.audit_table.setRowCount(len(self.audit_rows))
+        for i,r in enumerate(self.audit_rows):
+            vals=[r.get('id_movimiento'),r.get('id_registro'),r.get('identificador_documental'),r.get('estado_anterior'),r.get('estado_nuevo'),r.get('ocurrido_en_utc'),r.get('usuario_login'),r.get('origen')]
+            for j,v in enumerate(vals): self.audit_table.setItem(i,j,QTableWidgetItem(str(v or '')))
+
+    def _exportar_auditoria(self):
+        if not self.audit_rows: self._consultar_auditoria()
+        if not self.audit_rows: return
+        path,_=QFileDialog.getSaveFileName(self,'Exportar auditoría','auditoria_movimientos.xlsx','Excel (*.xlsx)')
+        if path:
+            from controller.auditoria_movimientos import exportar_movimientos_xlsx
+            exportar_movimientos_xlsx(path,self.combo_bases.currentText(),self.audit_rows)
+
+    # ─── Reportes de verificados ───
+
+    def _crear_tab_verificados(self):
+        """Pestaña de reportes de archivos verificados por periodo y búsqueda."""
+        tab = QWidget()
+        tab.setObjectName("tab_verificados")
+        self._tab_verificados = tab
+        root = QVBoxLayout(tab)
+        root.setContentsMargins(10, 10, 10, 10)
+        root.setSpacing(8)
+
+        fila = QHBoxLayout()
+        fila.addWidget(QLabel("Modo:"))
+        self.rep_modo = QComboBox()
+        self.rep_modo.setStyleSheet(_combobox_style())
+        self.rep_modo.addItem("Reporte por periodo", "periodo")
+        self.rep_modo.addItem("Historial de un archivo", "historial")
+        self.rep_modo.currentIndexChanged.connect(self._on_modo_reporte_cambiado)
+        fila.addWidget(self.rep_modo)
+
+        self.rep_lbl_periodo = QLabel("Periodo:")
+        fila.addWidget(self.rep_lbl_periodo)
+        self.rep_periodo = QComboBox()
+        self.rep_periodo.setStyleSheet(_combobox_style())
+        for clave in PERIODOS:
+            self.rep_periodo.addItem(etiqueta_periodo(clave), clave)
+        fila.addWidget(self.rep_periodo)
+
+        fila.addWidget(QLabel("Desde:"))
+        self.rep_desde = QDateEdit()
+        self.rep_desde.setCalendarPopup(True)
+        self.rep_desde.setDisplayFormat("dd/MM/yyyy")
+        self.rep_desde.setDate(QDate(1900, 1, 1))
+        self.rep_desde.setStyleSheet(_combobox_style())
+        fila.addWidget(self.rep_desde)
+
+        fila.addWidget(QLabel("Hasta:"))
+        self.rep_hasta = QDateEdit()
+        self.rep_hasta.setCalendarPopup(True)
+        self.rep_hasta.setDisplayFormat("dd/MM/yyyy")
+        self.rep_hasta.setDate(QDate(2100, 12, 31))
+        self.rep_hasta.setStyleSheet(_combobox_style())
+        fila.addWidget(self.rep_hasta)
+
+        fila.addWidget(QLabel("Buscar archivo:"))
+        self.rep_buscar = QLineEdit()
+        self.rep_buscar.setPlaceholderText("Expediente, nombre, cuenta, ID...")
+        self.rep_buscar.setMinimumWidth(180)
+        self.rep_buscar.setStyleSheet(_combobox_style())
+        fila.addWidget(self.rep_buscar)
+
+        fila.addWidget(QLabel("En:"))
+        self.rep_campo = QComboBox()
+        self.rep_campo.setStyleSheet(_combobox_style())
+        self.rep_campo.addItem("Todos los campos", "")
+        fila.addWidget(self.rep_campo)
+
+        self.rep_generar = QPushButton("Generar reporte")
+        self.rep_generar.setStyleSheet(_pushbutton_style())
+        self.rep_generar.setCursor(Qt.CursorShape.PointingHandCursor)
+        fila.addWidget(self.rep_generar)
+
+        self.rep_exportar = QPushButton("Exportar a Excel")
+        self.rep_exportar.setStyleSheet(_pushbutton_style())
+        self.rep_exportar.setCursor(Qt.CursorShape.PointingHandCursor)
+        fila.addWidget(self.rep_exportar)
+        fila.addStretch(1)
+        root.addLayout(fila)
+
+        fila2 = QHBoxLayout()
+        self.rep_auditoria = QCheckBox("Usar auditoría si existe")
+        self.rep_auditoria.setChecked(True)
+        self.rep_auditoria.setToolTip(
+            "Prioriza la fecha de MovimientosEstado; si no hay, usa egreso, texto del estado o registro."
+        )
+        fila2.addWidget(self.rep_auditoria)
+        fila2.addStretch(1)
+        root.addLayout(fila2)
+
+        self.rep_resumen = QLabel("Sin reporte generado")
+        self.rep_resumen.setStyleSheet(
+            f"color: {_label_color_secundario()}; font-weight: bold; background: transparent;"
+        )
+        self.rep_resumen.setWordWrap(True)
+        root.addWidget(self.rep_resumen)
+
+        self.rep_contenedor = QWidget()
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        if _es_claro():
+            scroll.setStyleSheet(
+                "QScrollArea { background: transparent; border: none; }"
+                "QScrollBar:vertical { background: #e8e8e2; width: 10px; }"
+                "QScrollBar::handle:vertical { background: #c8c8c2; border-radius: 5px; }"
+            )
+        else:
+            scroll.setStyleSheet(
+                "QScrollArea { background: transparent; border: none; }"
+                "QScrollBar:vertical { background: #1a1a1a; width: 10px; }"
+                "QScrollBar::handle:vertical { background: #3a3a3a; border-radius: 5px; }"
+            )
+        scroll.setWidget(self.rep_contenedor)
+        root.addWidget(scroll)
+
+        self.rep_actual = None
+        self.rep_generar.clicked.connect(self._generar_reporte)
+        self.rep_exportar.clicked.connect(self._exportar_reporte)
+        self.rep_buscar.returnPressed.connect(self._generar_reporte)
+        return tab
+
+    def _on_modo_reporte_cambiado(self):
+        es_historial = self.rep_modo.currentData() == "historial"
+        self.rep_periodo.setEnabled(not es_historial)
+        self.rep_lbl_periodo.setEnabled(not es_historial)
+        self.rep_generar.setText("Buscar historial" if es_historial else "Generar reporte")
+        self.rep_buscar.setPlaceholderText(
+            "ID, expediente, nombre, cuenta..." if es_historial
+            else "Expediente, nombre, cuenta, ID... (opcional)"
+        )
+        self.rep_actual = None
+        self.rep_resumen.setText(
+            "Modo historial: ingrese el archivo a buscar" if es_historial
+            else "Sin reporte generado"
+        )
+
+    def _cargar_campos_busqueda(self, base):
+        combo = getattr(self, "rep_campo", None)
+        if combo is None:
+            return
+        anterior = combo.currentData() or ""
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItem("Todos los campos", "")
+        try:
+            for col in columnas_reporte(base):
+                combo.addItem(col, col)
+        except Exception:
+            pass
+        indice = combo.findData(anterior)
+        combo.setCurrentIndex(max(0, indice))
+        combo.blockSignals(False)
+
+    def _generar_reporte(self):
+        base = self.combo_bases.currentText()
+        if not base:
+            return
+        modo = self.rep_modo.currentData() or "periodo"
+        busqueda = self.rep_buscar.text().strip()
+        if modo == "historial" and not busqueda:
+            QMessageBox.warning(
+                self, "Falta el archivo", "Ingrese un ID, expediente, nombre u otro dato para buscar."
+            )
+            return
+        periodo = self.rep_periodo.currentData() or "anual"
+        desde = self.rep_desde.date().toString("yyyy-MM-dd")
+        hasta = self.rep_hasta.date().toString("yyyy-MM-dd")
+        if desde and hasta and desde > hasta:
+            QMessageBox.warning(self, "Rango inválido", "La fecha 'Desde' no puede ser mayor que 'Hasta'.")
+            return
+
+        self.rep_actual = None
+        self.rep_resumen.setText("Generando reporte...")
+        self._mostrar_carga_contenedor(
+            self.rep_contenedor,
+            "Buscando historial de verificados..." if modo == "historial"
+            else f"Generando reporte de verificados ({etiqueta_periodo(periodo)})...",
+        )
+        parametros = dict(
+            base=base,
+            desde=desde,
+            hasta=hasta,
+            busqueda=busqueda,
+            campo_busqueda=self.rep_campo.currentData() or "",
+            usar_auditoria=self.rep_auditoria.isChecked(),
+        )
+        if modo == "historial":
+            funcion = generar_historial_verificados
+        else:
+            funcion = generar_reporte_verificados
+            parametros["periodo"] = periodo
+
+        worker = self._start_tracked_worker("_worker_reportes", funcion, **parametros)
+        worker.resultReady.connect(lambda resultado, b=base: self._on_reporte_cargado(resultado, b))
+        worker.errorOccurred.connect(lambda msg: self._on_reporte_error(msg))
+        worker.finished.connect(lambda w=worker: self._cleanup_worker(w))
+        worker.start()
+
+    def _on_reporte_cargado(self, reporte, base):
+        if getattr(self, "_is_closing", False) or base != self._base_actual:
+            return
+        self.rep_actual = reporte
+        if reporte.get("modo") == "historial":
+            self._on_historial_cargado(reporte)
+            return
+        origenes = reporte.get("por_origen", {})
+        texto = (
+            f"Verificados: {reporte['total']} | Con fecha: {reporte['con_fecha']} | "
+            f"Sin fecha: {reporte['sin_fecha']} | Sin egreso: {reporte.get('sin_egreso', 0)} | "
+            f"Origen: auditoría {origenes.get('auditoría', 0)}, egreso {origenes.get('egreso', 0)}, "
+            f"estado {origenes.get('estado', 0)}, registro {origenes.get('registro', 0)}"
+        )
+        if reporte.get("detalle_truncado"):
+            texto += " | Detalle limitado a 10000 filas (el resumen incluye todas)"
+        self.rep_resumen.setText(texto)
+
+        lay = self.rep_contenedor.layout()
+        if lay is None:
+            lay = QVBoxLayout(self.rep_contenedor)
+            lay.setSpacing(10)
+            lay.setContentsMargins(0, 0, 0, 0)
+        else:
+            while lay.count():
+                item = lay.takeAt(0)
+                widget = item.widget()
+                if widget is not None:
+                    widget.deleteLater()
+                else:
+                    sub = item.layout()
+                    if sub is not None:
+                        while sub.count():
+                            sub_item = sub.takeAt(0)
+                            sub_widget = sub_item.widget()
+                            if sub_widget is not None:
+                                sub_widget.deleteLater()
+
+        titulo_res = QLabel(f"Resumen {etiqueta_periodo(reporte['periodo']).lower()} — {reporte['base']}")
+        titulo_res.setStyleSheet(
+            f"font-size: 13px; font-weight: bold; color: {_label_color_titulo()}; background: transparent;"
+        )
+        lay.addWidget(titulo_res)
+
+        resumen = reporte["resumen"]
+        if resumen:
+            cabeceras = [
+                etiqueta_periodo(reporte["periodo"]), "Verificados", "%",
+                "Auditoría", "Egreso", "Estado", "Registro", "Sin fecha",
+            ]
+            tabla_res = QTableWidget(len(resumen), len(cabeceras))
+            tabla_res.setHorizontalHeaderLabels(cabeceras)
+            tabla_res.horizontalHeader().setStyleSheet(_header_stylesheet())
+            tabla_res.verticalHeader().setVisible(False)
+            tabla_res.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+            tabla_res.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+            tabla_res.setAlternatingRowColors(True)
+            tabla_res.setStyleSheet(_table_stylesheet())
+            for fila, item in enumerate(resumen):
+                valores = [
+                    item["periodo"], item["total"], f"{item['porcentaje']}%",
+                    item["auditoría"], item["egreso"], item["estado"],
+                    item["registro"], item["sin fecha"],
+                ]
+                for col, valor in enumerate(valores):
+                    celda = QTableWidgetItem(str(valor))
+                    if col in (1, 2):
+                        celda.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                    tabla_res.setItem(fila, col, celda)
+            tabla_res.setColumnWidth(0, 150)
+            for col in range(1, len(cabeceras)):
+                tabla_res.setColumnWidth(col, 100)
+            tabla_res.horizontalHeader().setStretchLastSection(True)
+            tabla_res.setMinimumHeight(min(len(resumen) * 28 + 40, 320))
+            tabla_res.setMaximumHeight(320)
+            lay.addWidget(tabla_res)
+        else:
+            lay.addWidget(_sin_datos_label("Sin verificados para los filtros elegidos"))
+
+        titulo_det = QLabel("Detalle de archivos verificados (primeras 300 filas; el Excel incluye todas)")
+        titulo_det.setStyleSheet(
+            f"font-size: 13px; font-weight: bold; color: {_label_color_titulo()}; background: transparent;"
+        )
+        lay.addWidget(titulo_det)
+
+        detalle = reporte["detalle"][:300]
+        if detalle:
+            cabeceras = ["#", "Periodo", "Fecha movimiento", "Origen", "Estado", "Identificador", "ID"]
+            tabla_det = QTableWidget(len(detalle), len(cabeceras))
+            tabla_det.setHorizontalHeaderLabels(cabeceras)
+            tabla_det.horizontalHeader().setStyleSheet(_header_stylesheet())
+            tabla_det.verticalHeader().setVisible(False)
+            tabla_det.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+            tabla_det.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+            tabla_det.setAlternatingRowColors(True)
+            tabla_det.setStyleSheet(_table_stylesheet())
+            for fila, item in enumerate(detalle):
+                valores = [
+                    fila + 1, item["periodo"], item["fecha"], item["origen"],
+                    item["estado"], item["identificador"], item["id"],
+                ]
+                for col, valor in enumerate(valores):
+                    tabla_det.setItem(fila, col, QTableWidgetItem(str(valor)))
+            tabla_det.setColumnWidth(0, 45)
+            tabla_det.setColumnWidth(1, 110)
+            tabla_det.setColumnWidth(2, 130)
+            tabla_det.setColumnWidth(3, 90)
+            tabla_det.setColumnWidth(4, 190)
+            tabla_det.horizontalHeader().setStretchLastSection(True)
+            tabla_det.setMinimumHeight(min(len(detalle) * 28 + 40, 360))
+            tabla_det.setMaximumHeight(360)
+            lay.addWidget(tabla_det)
+        else:
+            lay.addWidget(_sin_datos_label("Sin detalle para mostrar"))
+        lay.addStretch(1)
+
+    def _on_historial_cargado(self, reporte):
+        """Muestra los archivos encontrados y la línea de tiempo de movimientos."""
+        coincidencias = reporte.get("coincidencias", [])
+        eventos = reporte.get("eventos", [])
+        texto = (
+            f"Archivos verificados encontrados: {reporte['total']} | "
+            f"Eventos de historial: {len(eventos)}"
+        )
+        if reporte.get("eventos_truncado"):
+            texto += " | Resultado limitado a 500 archivos"
+        self.rep_resumen.setText(texto)
+
+        lay = self.rep_contenedor.layout()
+        if lay is None:
+            lay = QVBoxLayout(self.rep_contenedor)
+            lay.setSpacing(10)
+            lay.setContentsMargins(0, 0, 0, 0)
+        else:
+            while lay.count():
+                item = lay.takeAt(0)
+                widget = item.widget()
+                if widget is not None:
+                    widget.deleteLater()
+                else:
+                    sub = item.layout()
+                    if sub is not None:
+                        while sub.count():
+                            sub_item = sub.takeAt(0)
+                            sub_widget = sub_item.widget()
+                            if sub_widget is not None:
+                                sub_widget.deleteLater()
+
+        titulo = QLabel(f"Archivos verificados — {reporte['base']}")
+        titulo.setStyleSheet(
+            f"font-size: 13px; font-weight: bold; color: {_label_color_titulo()}; background: transparent;"
+        )
+        lay.addWidget(titulo)
+
+        if coincidencias:
+            cabeceras = ["#", "ID", "Identificador", "Estado", "Fecha movimiento", "Origen"]
+            tabla = QTableWidget(len(coincidencias), len(cabeceras))
+            tabla.setHorizontalHeaderLabels(cabeceras)
+            tabla.horizontalHeader().setStyleSheet(_header_stylesheet())
+            tabla.verticalHeader().setVisible(False)
+            tabla.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+            tabla.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+            tabla.setAlternatingRowColors(True)
+            tabla.setStyleSheet(_table_stylesheet())
+            for fila, item in enumerate(coincidencias):
+                valores = [
+                    fila + 1, item["id"], item["identificador"], item["estado"],
+                    item["fecha"], item["origen"],
+                ]
+                for col, valor in enumerate(valores):
+                    tabla.setItem(fila, col, QTableWidgetItem(str(valor)))
+            for col, ancho in enumerate((45, 60, 180, 150, 140, 100)):
+                tabla.setColumnWidth(col, ancho)
+            tabla.horizontalHeader().setStretchLastSection(True)
+            tabla.setMinimumHeight(min(len(coincidencias) * 28 + 40, 260))
+            tabla.setMaximumHeight(260)
+            lay.addWidget(tabla)
+        else:
+            lay.addWidget(_sin_datos_label("Sin archivos verificados para la búsqueda"))
+
+        titulo_eventos = QLabel("Historial de movimientos (alta → egreso → fecha del estado → auditoría)")
+        titulo_eventos.setStyleSheet(
+            f"font-size: 13px; font-weight: bold; color: {_label_color_titulo()}; background: transparent;"
+        )
+        lay.addWidget(titulo_eventos)
+
+        if eventos:
+            cabeceras = [
+                "#", "ID", "Identificador", "Fecha", "Origen", "Tipo de evento",
+                "Estado anterior", "Estado nuevo", "Detalle",
+            ]
+            tabla_ev = QTableWidget(len(eventos), len(cabeceras))
+            tabla_ev.setHorizontalHeaderLabels(cabeceras)
+            tabla_ev.horizontalHeader().setStyleSheet(_header_stylesheet())
+            tabla_ev.verticalHeader().setVisible(False)
+            tabla_ev.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+            tabla_ev.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+            tabla_ev.setAlternatingRowColors(True)
+            tabla_ev.setStyleSheet(_table_stylesheet())
+            for fila, item in enumerate(eventos):
+                valores = [
+                    fila + 1, item["id"], item["identificador"],
+                    item["fecha"].strftime("%d/%m/%Y") if item["fecha"] else "Sin fecha",
+                    item["origen"], item["tipo"], item["estado_anterior"],
+                    item["estado_nuevo"], item["detalle"],
+                ]
+                for col, valor in enumerate(valores):
+                    tabla_ev.setItem(fila, col, QTableWidgetItem(str(valor)))
+            for col, ancho in enumerate((45, 60, 150, 110, 95, 170, 130, 130, 200)):
+                tabla_ev.setColumnWidth(col, ancho)
+            tabla_ev.horizontalHeader().setStretchLastSection(True)
+            tabla_ev.setMinimumHeight(min(len(eventos) * 28 + 40, 360))
+            tabla_ev.setMaximumHeight(360)
+            lay.addWidget(tabla_ev)
+        else:
+            lay.addWidget(_sin_datos_label("Sin eventos de movimiento para los filtros elegidos"))
+        lay.addStretch(1)
+
+    def _on_reporte_error(self, msg):
+        self.rep_resumen.setText(f"Error al generar reporte: {msg}")
+        try:
+            self._mostrar_carga_contenedor(self.rep_contenedor, f"Error: {msg}")
+        except Exception:
+            pass
+
+    def _exportar_reporte(self):
+        if not getattr(self, "rep_actual", None):
+            QMessageBox.information(
+                self, "Sin reporte", "Genere el reporte antes de exportarlo a Excel."
+            )
+            return
+        base = self.rep_actual["base"]
+        if self.rep_actual.get("modo") == "historial":
+            seguro = "".join(
+                c if c.isalnum() or c in ("-", "_") else "_"
+                for c in self.rep_actual["busqueda"]
+            )[:40]
+            sufijo = f"historial_{seguro or 'archivo'}"
+        else:
+            sufijo = self.rep_actual["periodo"]
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        nombre = f"verificados_{base}_{sufijo}_{timestamp}.xlsx"
+        ruta, _ = QFileDialog.getSaveFileName(
+            self, "Exportar reporte de verificados", nombre, "Archivos Excel (*.xlsx)"
+        )
+        if not ruta:
+            return
+        if not ruta.lower().endswith(".xlsx"):
+            ruta += ".xlsx"
+        try:
+            exportar_reporte_xlsx(ruta, self.rep_actual)
+        except Exception as e:
+            QMessageBox.critical(self, "Error al exportar", f"No se pudo exportar:\n{e}")
+            return
+        QMessageBox.information(
+            self, "Exportación exitosa", f"Reporte exportado a:\n{os.path.basename(ruta)}"
+        )
 
     def keyPressEvent(self, event):
         # No cerrar el diálogo con Enter/Return en ningún widget
@@ -1087,7 +1585,12 @@ class DialogoEstadisticas(QDialog):
 
     def closeEvent(self, event):
         self._is_closing = True
-        for w in [self._worker_base, self._worker_caja, self._worker_estado, self._worker_campo, self._worker_valores] + list(self._all_workers):
+        workers = [
+            self._worker_base, self._worker_caja, self._worker_estado,
+            self._worker_campo, self._worker_valores,
+            getattr(self, "_worker_reportes", None),
+        ]
+        for w in workers + list(self._all_workers):
             if w is None:
                 continue
             try:
@@ -1217,10 +1720,26 @@ class DialogoEstadisticas(QDialog):
         return lay
 
     def _limpiar_tabs(self):
+        fijas = (
+            getattr(self, "_tab_auditoria", None),
+            getattr(self, "_tab_verificados", None),
+        )
         while self.tabs.count():
             widget = self.tabs.widget(0)
             self.tabs.removeTab(0)
-            widget.deleteLater()
+            # Las pestañas de reportes se conservan y se vuelven a agregar al cargar la base.
+            if widget not in fijas:
+                widget.deleteLater()
+
+    def _restaurar_tabs_fijas(self, base):
+        """Reagrega las pestañas de reportes tras limpiar las pestañas dinámicas."""
+        for widget, titulo in (
+            (getattr(self, "_tab_auditoria", None), "Auditoría de movimientos"),
+            (getattr(self, "_tab_verificados", None), "Reportes de verificados"),
+        ):
+            if widget is not None and self.tabs.indexOf(widget) == -1:
+                self.tabs.addTab(widget, titulo)
+        self._cargar_campos_busqueda(base)
 
     def _actualizar(self):
         base = self.combo_bases.currentText()
@@ -1266,6 +1785,8 @@ class DialogoEstadisticas(QDialog):
         if campo_tab:
             self.tabs.addTab(campo_tab, "Campo")
 
+        self._restaurar_tabs_fijas(base)
+
     def _on_base_error(self, msg, base):
         self._ocultar_carga()
         # Si hay pendiente, intentar igual
@@ -1276,6 +1797,7 @@ class DialogoEstadisticas(QDialog):
         lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lbl.setStyleSheet(f"color: {'#b71c1c' if _es_claro() else '#e53935'}; padding: 20px; background: transparent;")
         self.tabs.addTab(lbl, "Error")
+        self._restaurar_tabs_fijas(base)
 
     def _crear_tab_caja_especifica(self, base, info):
         if not info.get("tiene_caja"):
