@@ -162,6 +162,9 @@ class DynamicTemplateWidget(QWidget):
                     foco.setEnabled(True)
                 edit.clear()
 
+    def _widget_for_campo(self, field_name: str):
+        return self._editors.get(field_name)
+
     def _valor_campo(self, field_name: str) -> str:
         edit = self._editors[field_name]
         if self.campos_habilitados is not None and field_name not in self.campos_habilitados:
@@ -193,19 +196,9 @@ class DynamicTemplateWidget(QWidget):
         return [self._valor_campo(field.name) for field in self._fields]
 
     def _configurar_navegacion_enter(self):
-        campos = [
-            self._editors[field.name]
-            for field in self._fields
-            if self._editors[field.name].isEnabled()
-        ]
-        for actual, siguiente in zip(campos, campos[1:]):
-            actual.returnPressed.connect(
-                lambda s=siguiente: (s.setFocus(), s.selectAll())
-            )
-        if campos:
-            campos[-1].returnPressed.connect(self.btn_guardar.click)
-        self.btn_guardar.setDefault(True)
-        self.btn_guardar.setAutoDefault(True)
+        from controller.helpers_campos import instalar_navegacion_enter
+        self.MAPEO_COLUMNAS_DB = {field.name: field.name for field in self._fields}
+        instalar_navegacion_enter(self)
 
     def _validar_campos_obligatorios(self) -> bool:
         for field in self._fields:
@@ -242,9 +235,9 @@ class DynamicTemplateWidget(QWidget):
                 record_id = cursor.lastrowid
                 conn.commit()
             self._agregar_fila_sesion(values, record_id)
+            self._limpiar_despues_guardar()
             from controller.helpers_campos import enfocar_campo_seleccionado
             enfocar_campo_seleccionado(self)
-            self._limpiar_despues_guardar()
         except Exception as exc:
             QMessageBox.critical(self, "Error al guardar", str(exc))
 

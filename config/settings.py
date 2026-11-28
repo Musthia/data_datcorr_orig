@@ -27,22 +27,12 @@ logger = logging.getLogger(__name__)
 def _require_env(key: str) -> str:
     val = os.environ.get(key)
     if not val:
-        logger.warning(f"Variable de entorno '{key}' no configurada. Usando valor por defecto INSEGURO.")
+        logger.warning(f"Variable de entorno '{key}' no configurada. Acceso asociado deshabilitado.")
         return ""
     return val
 
-MASTER_USERNAME = os.environ.get("MASTER_USERNAME", "base")
-
-# Hashes bcrypt generados con:
-#   python -c "import bcrypt; print(bcrypt.hashpw(b'base', bcrypt.gensalt()).decode())"
-# Fallback a hash por defecto si .env no esta junto al exe (fresh install sin .env copiado)
-_DEFAULT_MASTER_HASH = "$2b$12$MuM9TyFvYKnQwHiMhjrEtOXv76nM7bXwTxEpuCUwaz1QRRoDFp9/m"
-_DEFAULT_SUPER_HASH = "$2b$12$Iyq8XRo/ECwGeuyGXfby1.YIoo/oDbVzKi09UKXwgG.yj737RVyqq"
-_master_env = _require_env("MASTER_PASSWORD_HASH")
-MASTER_PASSWORD_HASH = _master_env if _master_env else _DEFAULT_MASTER_HASH
-_super_env = _require_env("SUPERUSER_CODE_HASH")
-SUPERUSER_CODE_HASH = _super_env if _super_env else _DEFAULT_SUPER_HASH
-if not _master_env:
-    logger.warning("MASTER_PASSWORD_HASH no configurado - usando hash por defecto (cambiar en produccion)")
-if not _super_env:
-    logger.warning("SUPERUSER_CODE_HASH no configurado - usando hash por defecto")
+# Sin usuarios ni contraseñas compartidas en el binario distribuido.
+# Los usuarios regulares se autentican contra la base externa existente.
+MASTER_USERNAME = os.environ.get("MASTER_USERNAME", "")
+MASTER_PASSWORD_HASH = _require_env("MASTER_PASSWORD_HASH")
+SUPERUSER_CODE_HASH = _require_env("SUPERUSER_CODE_HASH")

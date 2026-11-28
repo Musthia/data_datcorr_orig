@@ -7,6 +7,8 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 
 import controller.plantilla_dinamica as pd
 from controller.gestor_plantillas import FieldInfo
@@ -80,10 +82,18 @@ class DynamicTemplateTests(unittest.TestCase):
                 with patch.object(pd.QMessageBox, "warning") as warning:
                     widget.guardar_registro()
                     warning.assert_called_once()
+                widget.show()
+                self.app.processEvents()
                 widget._editors["nombre"].setText("uno")
                 widget._checks_mantener["nombre"].setChecked(False)
-                widget.guardar_registro()
+                widget._checks_foco["nombre"].setChecked(True)
+                widget._editors["nombre"].setFocus()
+                QTest.keyClick(widget._editors["nombre"], Qt.Key.Key_Return)
+                self.app.processEvents()
+                self.assertEqual(widget.table.rowCount(), 1)
+                self.assertIs(self.app.focusWidget(), widget._editors["nombre"])
                 self.assertEqual(widget._editors["nombre"].text(), "")
+                widget.close()
                 conn = sqlite3.connect(db)
                 row = conn.execute("SELECT nombre, nuevo FROM Datcorr_database").fetchone()
                 conn.close()

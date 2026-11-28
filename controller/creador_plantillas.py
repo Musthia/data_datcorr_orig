@@ -373,8 +373,6 @@ class Plantilla(QWidget):
 
         self.setStyleSheet(style_lineedit_validation())
 
-        self._configurar_navegacion_enter()
-
         w_first = self._widget_for_campo("{campos[0]}")
         if w_first:
             QTimer.singleShot(0, w_first.setFocus)
@@ -414,19 +412,11 @@ class Plantilla(QWidget):
         self.ui.treeView_carga_{nombre_lower}.setItemDelegate(self._delegate_carga)
         self.ui.treeView_carga_{nombre_lower}.setUniformRowHeights(False)
 
+        self._configurar_navegacion_enter()
+
     def _configurar_navegacion_enter(self):
-        campos_orden = [
-{", ".join([f'self._widget_for_campo("{c}")' for c in campos])}
-        ]
-        campos_orden = [c for c in campos_orden if c is not None]
-        for i, campo in enumerate(campos_orden):
-            if i < len(campos_orden) - 1:
-                siguiente = campos_orden[i + 1]
-                campo.returnPressed.connect(siguiente.setFocus)
-        if campos_orden:
-            campos_orden[-1].returnPressed.connect(
-                self.ui.pushButton_guardar_carga_{nombre_lower}.click
-            )
+        from controller.helpers_campos import instalar_navegacion_enter
+        instalar_navegacion_enter(self)
 
     def guardar_registro(self):
         campos_vals = {{}}
@@ -434,7 +424,7 @@ class Plantilla(QWidget):
             le = self._widget_for_campo(campo)
             if es_campo_habilitado(self, campo):
                 val = le.text().strip() if le else ""
-                campos_vals[campo] = val if val else "-"
+                campos_vals[campo] = val
             else:
                 campos_vals[campo] = "-"
 
@@ -468,6 +458,8 @@ class Plantilla(QWidget):
             first_le = self._widget_for_campo("{campos[0]}")
             if first_le:
                 first_le.setFocus()
+            from controller.helpers_campos import enfocar_campo_seleccionado
+            enfocar_campo_seleccionado(self)
 
             self._toast("Registro guardado correctamente")
 

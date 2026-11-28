@@ -4,6 +4,7 @@ Helpers para aplicar campos habilitados/deshabilitados en plantillas.
 Los campos deshabilitados se guardan automáticamente como "-".
 """
 
+from PySide6.QtCore import QEvent, QObject, QTimer, Qt
 from PySide6.QtWidgets import QLineEdit
 import unicodedata
 from database.conexion import get_conn
@@ -322,13 +323,15 @@ def enfocar_campo_seleccionado(plantilla):
 def instalar_retorno_foco_sesion(plantilla):
     """Enfoca el campo elegido después de agregar una fila a la sesión."""
     modelo = getattr(plantilla, "modelo_sesion", None)
-    if modelo is not None:
-        try:
-            modelo.rowsInserted.connect(
-                lambda *_args: enfocar_campo_seleccionado(plantilla)
+    if modelo is not None and not getattr(plantilla, "_retorno_foco_instalado", False):
+        # Los wrappers históricos enfocan el primer campo al terminar el guardado.
+        # Esperar al siguiente ciclo evita que sobrescriban la selección del usuario.
+        modelo.rowsInserted.connect(
+            lambda *_args: QTimer.singleShot(
+                0, plantilla, lambda: enfocar_campo_seleccionado(plantilla)
             )
-        except Exception:
-            pass
+        )
+        plantilla._retorno_foco_instalado = True
 
 
 _COL_CHECK = 0
@@ -463,14 +466,43 @@ def instalar_navegacion_enter(plantilla):
             break
     if boton is None:
         return
-    boton.setDefault(True)
-    boton.setAutoDefault(True)
-    for index, actual in enumerate(campos):
-        siguiente = campos[index + 1] if index + 1 < len(campos) else None
-        if siguiente is not None:
-            actual.returnPressed.connect(lambda s=siguiente: (s.setFocus(), s.selectAll()))
-        else:
-            actual.returnPressed.connect(boton.click)
+    boton.setDefault(False)
+    boton.setAutoDefault(False)
+    # Consumir Enter evita ejecutar también las conexiones returnPressed de
+    # wrappers antiguos. Reinstalar el helper no agrega conexiones ni guardados.
+    filtro = getattr(plantilla, "_filtro_enter_campos", None)
+    if filtro is None:
+        filtro = _NavegacionEnter(plantilla)
+        plantilla._filtro_enter_campos = filtro
+    for anterior in filtro.campos:
+        anterior.removeEventFilter(filtro)
+    filtro.campos = campos
+    filtro.boton = boton
+    for campo in campos:
+        campo.installEventFilter(filtro)
+
+
+class _NavegacionEnter(QObject):
+    def __init__(self, plantilla):
+        super().__init__(plantilla)
+        self.campos = []
+        self.boton = None
+
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.Type.KeyPress and event.key() in (
+            Qt.Key.Key_Return, Qt.Key.Key_Enter
+        ):
+            if not event.isAutoRepeat() and watched in self.campos:
+                index = self.campos.index(watched)
+                if index + 1 < len(self.campos):
+                    siguiente = self.campos[index + 1]
+                    siguiente.setFocus()
+                    siguiente.selectAll()
+                elif self.boton is not None:
+                    self.boton.click()
+            event.accept()
+            return True
+        return super().eventFilter(watched, event)
 
 
 def instalar_checks_y_navegacion(plantilla, pares):

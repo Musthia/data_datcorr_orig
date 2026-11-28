@@ -99,6 +99,13 @@ dist/
 *.lnk
 *.spec
 *_rc.py
+build_produccion_27163_10282/
+build_produccion_20261128/
+entrega_produccion_16778_11166/
+entrega_produccion_20261128/
+packaging/
+entrega_produccion_16778_11166.zip
+
 
 # =========================
 # 🔐 Variables sensibles (ver sección ARCHIVOS SENSIBLES arriba)
