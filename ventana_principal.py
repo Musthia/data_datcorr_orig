@@ -41,6 +41,7 @@ from PySide6.QtCore import (
     QRect,
     QPoint,
     Signal,
+    QThread,
     QSortFilterProxyModel,
 )
 
@@ -62,6 +63,26 @@ from PySide6.QtGui import (
 from controller.selector_bases import SelectorBasesDialog
 from controller.cargador_plantillas import cargar_plantilla
 from controller.gestionador_backups import GestorBackups
+
+
+class _VerificadorAuditoriaWorker(QThread):
+    terminado = Signal(object)
+    fallido = Signal(str)
+
+    def run(self):
+        try:
+            from controller.migracion_auditoria import migrar_bases_auditoria
+            from utils import obtener_ruta_bases, ruta_base_appdata
+
+            resultados = migrar_bases_auditoria(
+                obtener_ruta_bases(asegurar_permisos=False),
+                crear_backup=True,
+                carpeta_respaldos=ruta_base_appdata() / "backups_bases",
+            )
+            self.terminado.emit(resultados)
+        except Exception as exc:
+            self.fallido.emit(str(exc))
+
 
 from ui.styles import (
     style_dialog_dark, style_dialog_light,
@@ -407,6 +428,27 @@ class VentanaPrincipal(QMainWindow):
         self.ui.pushButton_editar_plantilla.clicked.connect(self.abrir_dialogo_editar_plantilla)
         self.seccion_periodica.agregar_widget(self.ui.pushButton_editar_plantilla)
 
+        self.ui.pushButton_verificar_auditoria = QPushButton(
+            "Verificar / reparar auditoría", self.ui.centralwidget
+        )
+        self.ui.pushButton_verificar_auditoria.setObjectName(
+            "pushButton_verificar_auditoria"
+        )
+        self.ui.pushButton_verificar_auditoria.setCursor(
+            QCursor(Qt.CursorShape.PointingHandCursor)
+        )
+        self.ui.pushButton_verificar_auditoria.setStyleSheet(_push_style())
+        self.ui.pushButton_verificar_auditoria.setToolTip(
+            "Revisar bases y, si hace falta, instalar la estructura de auditoría. "
+            "Se crea una copia antes de instalarla."
+        )
+        self.ui.pushButton_verificar_auditoria.clicked.connect(
+            self.verificar_auditoria_manual
+        )
+        self.seccion_periodica.agregar_widget(
+            self.ui.pushButton_verificar_auditoria
+        )
+
         # Configuración de botones avanzados
         self.ui.pushButton_respaldar_bases.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.ui.pushButton_respaldar_bases.setToolTip("Realizar y programar respaldos de las bases de datos")
@@ -417,7 +459,6 @@ class VentanaPrincipal(QMainWindow):
         self.ui.pushButton_estadisticas.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.ui.pushButton_estadisticas.setToolTip("Ver estadísticas y gráficos de las bases de datos")
         self.ui.pushButton_estadisticas.clicked.connect(self.abrir_dialogo_estadisticas)
-
 
         # 5. Distribución solicitada: desplegables a la derecha, selector a la izquierda
         #     Nuevo: frame izquierdo fijo que NO se expande con los desplegables
@@ -586,6 +627,71 @@ class VentanaPrincipal(QMainWindow):
 
         # Cerrar diálogo de estadísticas al cerrar ventana principal
         self._dialogo_estadisticas = None
+
+    def verificar_auditoria_manual(self):
+        if getattr(self, "_worker_verificar_auditoria", None) is not None:
+            if self._worker_verificar_auditoria.isRunning():
+                QMessageBox.information(
+                    self, "Verificación en curso",
+                    "La verificación de auditoría ya está ejecutándose.",
+                )
+                return
+
+        respuesta = QMessageBox.question(
+            self,
+            "Verificación de auditoría",
+            "Se revisarán las bases disponibles. Si alguna necesita instalar "
+            "la auditoría, se creará primero una copia de seguridad. "
+            "¿Desea continuar?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if respuesta != QMessageBox.StandardButton.Yes:
+            return
+
+        self.ui.pushButton_verificar_auditoria.setEnabled(False)
+        self._worker_verificar_auditoria = _VerificadorAuditoriaWorker(self)
+        self._worker_verificar_auditoria.terminado.connect(
+            self._mostrar_resultado_verificacion_auditoria
+        )
+        self._worker_verificar_auditoria.fallido.connect(
+            self._mostrar_error_verificacion_auditoria
+        )
+        self._worker_verificar_auditoria.start()
+
+    def _mostrar_resultado_verificacion_auditoria(self, resultados):
+        self.ui.pushButton_verificar_auditoria.setEnabled(True)
+        total = len(resultados)
+        actualizadas = sum(
+            r.get("estado") == "actualizada" for r in resultados
+        )
+        errores = [r for r in resultados if r.get("estado") == "error"]
+        vigentes = sum(r.get("estado") == "vigente" for r in resultados)
+        omitidas = total - actualizadas - len(errores) - vigentes
+        lineas = [
+            f"Bases revisadas: {total}",
+            f"Ya vigentes: {vigentes}",
+            f"Actualizadas: {actualizadas}",
+            f"Omitidas (sin esquema aplicable): {omitidas}",
+            f"Errores: {len(errores)}",
+        ]
+        if errores:
+            lineas.append("")
+            lineas.extend(
+                f"{r.get('ruta')}: {r.get('detalle')}" for r in errores[:10]
+            )
+        QMessageBox.warning(
+            self, "Resultado de verificación",
+            "\n".join(lineas),
+        ) if errores else QMessageBox.information(
+            self, "Resultado de verificación", "\n".join(lineas)
+        )
+
+    def _mostrar_error_verificacion_auditoria(self, mensaje):
+        self.ui.pushButton_verificar_auditoria.setEnabled(True)
+        QMessageBox.critical(
+            self, "Error de verificación de auditoría", mensaje
+        )
 
     def _buscar_por_rango(self):
         texto = self._entry_buscar_rango.text().strip()

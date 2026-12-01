@@ -1,0 +1,98 @@
+{
+  "version": 2,
+  "template": "igpj_listado_nuevo",
+  "table": "Datcorr_database",
+  "fields": [
+    {
+      "name": "carpetas",
+      "label": "Carpetas",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 0
+    },
+    {
+      "name": "observacion",
+      "label": "Observacion",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 1
+    },
+    {
+      "name": "prefijo",
+      "label": "Prefijo",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 2
+    },
+    {
+      "name": "anio",
+      "label": "Anio",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 3
+    },
+    {
+      "name": "documento",
+      "label": "Documento",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 4
+    },
+    {
+      "name": "estado",
+      "label": "Estado",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 5
+    },
+    {
+      "name": "ingreso",
+      "label": "Ingreso",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 6
+    },
+    {
+      "name": "egreso",
+      "label": "Egreso",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 7
+    },
+    {
+      "name": "caja",
+      "label": "Caja",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 8
+    },
+    {
+      "name": "legajo",
+      "label": "Legajo",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 9
+    },
+    {
+      "name": "entidad",
+      "label": "Entidad",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 10
+    },
+    {
+      "name": "expediente",
+      "label": "Expediente",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 11
+    },
+    {
+      "name": "localidad",
+      "label": "Localidad",
+      "type": "TEXT",
+      "enabled": true,
+      "order": 12
+    }
+  ]
+}

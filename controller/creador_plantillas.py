@@ -599,6 +599,20 @@ def _crear_db(nombre, campos):
     nombre_upper = nombre.upper()
     ruta_db = os.path.join(obtener_ruta_bases(), f"{nombre_upper}.db")
 
+    # El campo estado es parte del contrato común de DATCORR: el trigger de
+    # auditoría depende de él. Se fuerza incluso si el creador es invocado
+    # directamente y no a través del diálogo.
+    campos = list(campos)
+    indice_estado = next(
+        (i for i, campo in enumerate(campos)
+         if str(campo).casefold() == "estado"),
+        None,
+    )
+    if indice_estado is None:
+        campos.append("estado")
+    else:
+        campos[indice_estado] = "estado"
+
     columnas_sql = ["id_Datcorr_database INTEGER PRIMARY KEY AUTOINCREMENT"]
     for campo in campos:
         columnas_sql.append(f'"{campo}" TEXT')
@@ -637,6 +651,18 @@ def crear_plantilla(nombre, campos):
     """
     nombre_lower = nombre.lower()
     nombre_upper = nombre.upper()
+    # Incluir estado en UI, DAO y base para mantenerlos sincronizados y
+    # garantizar que las plantillas nuevas tengan auditoría de estados.
+    campos = list(campos)
+    indice_estado = next(
+        (i for i, campo in enumerate(campos)
+         if str(campo).casefold() == "estado"),
+        None,
+    )
+    if indice_estado is None:
+        campos.append("estado")
+    else:
+        campos[indice_estado] = "estado"
 
     base_dir = _ruta_base_archivos()
     ui_dir = os.path.join(base_dir, "ui")

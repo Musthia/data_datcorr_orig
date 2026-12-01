@@ -3,8 +3,10 @@ import sqlite3
 from unittest.mock import patch
 
 import utils
+import controller.creador_plantillas as creador_plantillas
 from controller.auditoria_movimientos import ensure_schema
 from controller.migracion_auditoria import migrar_base
+from database.conexion import get_conn
 
 
 class _ConnWrapper:
@@ -126,3 +128,40 @@ def test_obtener_ruta_bases_puede_omitir_permisos(tmp_path):
         permisos.assert_not_called()
         utils.obtener_ruta_bases()
         permisos.assert_called_once_with()
+
+
+def test_nueva_plantilla_crea_estructura_de_auditoria(tmp_path):
+    bases = tmp_path / "bases_g"
+    bases.mkdir()
+    with patch.object(creador_plantillas, "obtener_ruta_bases", return_value=str(bases)):
+        ruta = creador_plantillas._crear_db(
+            "plantilla_prueba", ["expediente"]
+        )
+
+    with get_conn(ruta) as conn:
+        tablas = {
+            row[0] for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        assert "MovimientosEstado" in tablas
+        columnas = {
+            row[1] for row in conn.execute(
+                "PRAGMA table_info(Datcorr_database)"
+            )
+        }
+        assert "estado" in columnas
+        trigger = conn.execute(
+            "SELECT sql FROM sqlite_master "
+            "WHERE type='trigger' AND name='trg_datcorr_estado_auditoria'"
+        ).fetchone()
+        assert trigger is not None
+        conn.execute(
+            "INSERT INTO Datcorr_database (expediente, estado) VALUES ('E-1', 'ABIERTO')"
+        )
+        conn.execute(
+            "UPDATE Datcorr_database SET estado='CERRADO' WHERE expediente='E-1'"
+        )
+        assert conn.execute(
+            "SELECT estado_anterior, estado_nuevo FROM MovimientosEstado"
+        ).fetchone() == ("ABIERTO", "CERRADO")

@@ -117,6 +117,7 @@ class DialogoCrearPlantilla(QDialog):
         lista_predef.setStyleSheet(_list_predef_style())
         lista_predef.addItem("id_{nombre}  —  INTEGER PRIMARY KEY")
         lista_predef.addItem("registro  —  TEXT (fecha/hora automática)")
+        lista_predef.addItem("estado  —  TEXT (auditoría automática)")
         layout.addWidget(lista_predef)
 
         # ─── Campos personalizados ───

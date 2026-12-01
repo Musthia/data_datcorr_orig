@@ -2,11 +2,11 @@
 
 from PySide6.QtWidgets import QMainWindow, QMessageBox, QApplication
 from PySide6.QtGui import QIcon
+from PySide6.QtCore import Qt, QTimer
 import sqlite3
 import os
 import sys
 import logging
-import threading
 from database.conexion import get_conn
 
 # En producción (--onefile), agregar la carpeta del exe a sys.path
@@ -26,7 +26,7 @@ from ui.inicio_sesion_ui import Ui_MainWindow
 from ui.theme import aplicar_tema_app, aplicar_tema_dark, aplicar_tema_light
 
 # Utilidades (rutas de recursos empaquetados)
-from utils import ruta_recurso, ruta_user_db, migrar_si_necesario, RecursoExternoError, obtener_ruta_bases, ruta_base_appdata
+from utils import ruta_recurso, ruta_user_db, migrar_si_necesario, RecursoExternoError
 
 
 def configurar_logging():
@@ -50,82 +50,24 @@ def configurar_logging():
 configurar_logging()
 
 
-_migrador_auditoria = None
-
-
-def _limpiar_migrador():
-    global _migrador_auditoria
-    _migrador_auditoria = None
-
-
-class _MigradorAuditoria(threading.Thread):
-    """Migra las bases en segundo plano para no retrasar la ventana de sesión.
-
-    Es daemon: si el usuario cierra la app durante un respaldo por red, el
-    proceso no queda esperando a que termine la copia.
-    """
-
-    def __init__(self, carpeta, carpeta_respaldos):
-        super().__init__(daemon=True, name="datcorr-migracion-auditoria")
-        self.carpeta = str(carpeta)
-        self.carpeta_respaldos = str(carpeta_respaldos)
-
-    def run(self):
-        try:
-            # Los permisos se corrigen una sola vez, fuera del hilo de la interfaz.
-            from utils import asegurar_permisos_bases
-            asegurar_permisos_bases()
-
-            from controller.migracion_auditoria import migrar_bases_auditoria
-            resultados = migrar_bases_auditoria(
-                self.carpeta,
-                crear_backup=True,
-                carpeta_respaldos=self.carpeta_respaldos,
-            )
-        except Exception as exc:
-            logging.exception("Migración de auditoría en segundo plano falló")
-            resultados = [{
-                'ruta': self.carpeta,
-                'estado': 'error',
-                'backup': None,
-                'detalle': str(exc),
-            }]
-        try:
-            _registrar_resultados_migracion(resultados)
-        finally:
-            _limpiar_migrador()
-
-
-def _registrar_resultados_migracion(resultados):
-    # El detalle por base queda en DEBUG; en INFO sólo se informa el resumen.
-    for resultado in resultados:
-        logging.debug("Migración auditoría: %s", resultado)
-    actualizadas = sum(1 for r in resultados if r.get('estado') == 'actualizada')
-    errores = sum(1 for r in resultados if r.get('estado') == 'error')
-    logging.info(
-        "Migración auditoría finalizada: %d bases, %d actualizadas, %d errores",
-        len(resultados), actualizadas, errores,
-    )
-
-
-def programar_migracion_auditoria():
-    """Arranca la migración después de mostrar el login; no bloquea la interfaz."""
-    global _migrador_auditoria
-    if _migrador_auditoria is not None:
-        return
-
-    _migrador_auditoria = _MigradorAuditoria(
-        obtener_ruta_bases(asegurar_permisos=False),
-        ruta_base_appdata() / 'backups_bases',
-    )
-    _migrador_auditoria.start()
-
-
 def iniciar_aplicacion_principal(*args, **kwargs):
     # Import diferido: VentanaPrincipal arrastra muchos módulos y retrasaba el login.
     from ventana_principal import VentanaPrincipal
     ventana = VentanaPrincipal(*args, **kwargs)
     ventana.show()
+    # Recordatorio informativo breve: la comprobación de todas las bases es
+    # una herramienta manual de Herramientas Avanzadas, no una tarea de inicio.
+    aviso = QMessageBox(ventana)
+    aviso.setWindowTitle("Auditoría de bases")
+    aviso.setIcon(QMessageBox.Icon.Information)
+    aviso.setText(
+        "La verificación de auditoría es manual. "
+        "Puede ejecutarla desde Herramientas Avanzadas cuando lo considere."
+    )
+    aviso.setStandardButtons(QMessageBox.StandardButton.Ok)
+    aviso.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+    QTimer.singleShot(0, aviso.open)
+    QTimer.singleShot(2000, aviso.accept)
     return ventana
 
 
@@ -267,6 +209,4 @@ if __name__ == "__main__":
 
     ventana = InicioSesion()
     ventana.show()
-    # La auditoría se migra en segundo plano: la sesión ya es usable.
-    programar_migracion_auditoria()
     sys.exit(app.exec())
