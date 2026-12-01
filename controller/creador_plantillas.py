@@ -50,7 +50,11 @@ def _generar_ui_xml(nombre, campos):
     """
     nombre_lower = nombre.lower()
     nombre_upper = nombre.upper()
-    form_name = f"Form_{nombre_lower}"
+    # QUiLoader no tolera caracteres no ASCII en objectName/<class> (p. ej. ñ)
+    # y puede fallar en C++. Los nombres visibles/de archivo conservan el nombre
+    # original; solo los identificadores internos de Qt se normalizan a ASCII.
+    nombre_qt = _sanitize_widget_col(nombre)
+    form_name = f"Form_{nombre_qt}"
 
     # Generar widgets de campos (label + line_edit)
     # IMPORTANTE: objectName debe ser ASCII para QUiLoader (año -> ano)
@@ -102,7 +106,7 @@ def _generar_ui_xml(nombre, campos):
         row += 1
 
     # Fila del botón guardar (solo sobre las columnas de campos, col 0-1)
-    btn_name = f"pushButton_guardar_carga_{nombre_lower}"
+    btn_name = f"pushButton_guardar_carga_{nombre_qt}"
     items_lines += f'''    <item row="{row}" column="0" colspan="2">
      <widget class="QPushButton" name="{btn_name}">
       <property name="text">
@@ -123,7 +127,7 @@ def _generar_ui_xml(nombre, campos):
 
     # Treeview AL LADO de los campos (columna 2, abarcando todas las filas
     # de campos + botón) para mostrar la lista de la sesión activa a la derecha.
-    tree_name = f"treeView_carga_{nombre_lower}"
+    tree_name = f"treeView_carga_{nombre_qt}"
     items_lines += f'''    <item row="0" column="2" rowspan="{row}">
      <widget class="QTreeView" name="{tree_name}">
       <property name="sizePolicy">
@@ -186,6 +190,8 @@ def _generar_wrapper_py(nombre, campos):
     """
     nombre_lower = nombre.lower()
     nombre_upper = nombre.upper()
+    # Mismo criteria que el .ui: los objectName de Qt deben ser ASCII.
+    nombre_qt = _sanitize_widget_col(nombre)
 
     # Mapeo de columnas DB
     mapeo_lines = ""
@@ -393,7 +399,7 @@ class Plantilla(QWidget):
         except Exception:
             pass
 
-        self.ui.pushButton_guardar_carga_{nombre_lower}.clicked.connect(
+        self.ui.pushButton_guardar_carga_{nombre_qt}.clicked.connect(
             self.guardar_registro
         )
 
@@ -403,14 +409,14 @@ class Plantilla(QWidget):
 {headers}
         ])
 
-        self.ui.treeView_carga_{nombre_lower}.setModel(self.modelo_sesion)
-        self.ui.treeView_carga_{nombre_lower}.setRootIsDecorated(False)
-        self.ui.treeView_carga_{nombre_lower}.setAlternatingRowColors(True)
-        self.ui.treeView_carga_{nombre_lower}.setFocusPolicy(Qt.StrongFocus)
+        self.ui.treeView_carga_{nombre_qt}.setModel(self.modelo_sesion)
+        self.ui.treeView_carga_{nombre_qt}.setRootIsDecorated(False)
+        self.ui.treeView_carga_{nombre_qt}.setAlternatingRowColors(True)
+        self.ui.treeView_carga_{nombre_qt}.setFocusPolicy(Qt.StrongFocus)
         # Delegate para edición con altura completa (evita texto recortado en doble-click)
-        self._delegate_carga = EditorAlturaCompletaDelegate(self.ui.treeView_carga_{nombre_lower})
-        self.ui.treeView_carga_{nombre_lower}.setItemDelegate(self._delegate_carga)
-        self.ui.treeView_carga_{nombre_lower}.setUniformRowHeights(False)
+        self._delegate_carga = EditorAlturaCompletaDelegate(self.ui.treeView_carga_{nombre_qt})
+        self.ui.treeView_carga_{nombre_qt}.setItemDelegate(self._delegate_carga)
+        self.ui.treeView_carga_{nombre_qt}.setUniformRowHeights(False)
 
         self._configurar_navegacion_enter()
 

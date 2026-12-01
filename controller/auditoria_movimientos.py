@@ -1,11 +1,25 @@
 """Auditoría transaccional de cambios del campo estado."""
 from __future__ import annotations
+import re
 import sqlite3
 import threading
 from datetime import datetime
 from pathlib import Path
 
 _CTX = threading.local()
+_SCHEMA_LOCK = threading.RLock()
+_TRIGGER = 'trg_datcorr_estado_auditoria'
+_INDICES = (
+    ('ix_mov_estado_fecha',
+     'CREATE INDEX IF NOT EXISTS ix_mov_estado_fecha ON MovimientosEstado(ocurrido_en_utc)'),
+    ('ix_mov_estado_registro',
+     'CREATE INDEX IF NOT EXISTS ix_mov_estado_registro ON MovimientosEstado(id_registro, ocurrido_en_utc)'),
+    ('ix_mov_estado_usuario',
+     'CREATE INDEX IF NOT EXISTS ix_mov_estado_usuario ON MovimientosEstado(usuario_login)'),
+    ('ix_mov_estado_nuevo',
+     'CREATE INDEX IF NOT EXISTS ix_mov_estado_nuevo ON MovimientosEstado(estado_nuevo)'),
+)
+
 
 def set_current_user(login: str | None):
     _CTX.login = (str(login).strip() if login else "sistema")
@@ -16,38 +30,70 @@ def current_user() -> str:
 def _register(conn):
     conn.create_function("dsh_current_user", 0, current_user)
 
+
+def _objeto_sql(conn, tipo: str, nombre: str):
+    fila = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type=? AND name=?", (tipo, nombre)
+    ).fetchone()
+    return fila[0] if fila else None
+
+
+def _normalizar_sql(sql: str | None) -> str:
+    return re.sub(r"\s+", " ", (sql or "").strip().rstrip(";")).lower()
+
+
 def ensure_schema(conn):
+    """Instala la auditoría, pero no escribe si ya está al día.
+
+    Antes se hacía ``DROP TRIGGER`` + ``CREATE TRIGGER`` + ``COMMIT`` en cada
+    conexión, incluso en bases sobre SMB. Ahora se comprueba el esquema y sólo
+    se escribe cuando falta o cambió la definición.
+    """
     _register(conn)
     cols = {str(r[1]) for r in conn.execute("PRAGMA table_info(Datcorr_database)").fetchall()}
     if "estado" not in cols:
         return
-    conn.execute("""CREATE TABLE IF NOT EXISTS MovimientosEstado (
-      id_movimiento INTEGER PRIMARY KEY AUTOINCREMENT,
-      id_registro INTEGER NOT NULL,
-      tipo_identificador TEXT NOT NULL DEFAULT 'id_Datcorr_database',
-      identificador_documental TEXT,
-      estado_anterior TEXT, estado_nuevo TEXT,
-      ocurrido_en_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-      usuario_login TEXT NOT NULL, origen TEXT NOT NULL DEFAULT 'sqlite-trigger')""")
-    for sql in (
-      "CREATE INDEX IF NOT EXISTS ix_mov_estado_fecha ON MovimientosEstado(ocurrido_en_utc)",
-      "CREATE INDEX IF NOT EXISTS ix_mov_estado_registro ON MovimientosEstado(id_registro, ocurrido_en_utc)",
-      "CREATE INDEX IF NOT EXISTS ix_mov_estado_usuario ON MovimientosEstado(usuario_login)",
-      "CREATE INDEX IF NOT EXISTS ix_mov_estado_nuevo ON MovimientosEstado(estado_nuevo)"):
-        conn.execute(sql)
-    idcol = next((c for c in ('id_Datcorr_database', 'id_datcorr_database', 'id') if c in cols), None)
-    if not idcol:
-        return
-    doccol = next((c for c in ('expediente', 'remito', 'parte_num', 'n_cuenta', 'registro') if c in cols), idcol)
-    qid, qdoc = '"'+idcol.replace('"','""')+'"', '"'+doccol.replace('"','""')+'"'
-    conn.execute("DROP TRIGGER IF EXISTS trg_datcorr_estado_auditoria")
-    conn.execute(f"""CREATE TRIGGER trg_datcorr_estado_auditoria
-      AFTER UPDATE OF estado ON Datcorr_database
-      WHEN NOT (OLD.estado IS NEW.estado)
-      BEGIN INSERT INTO MovimientosEstado
-      (id_registro, identificador_documental, estado_anterior, estado_nuevo, usuario_login)
-      VALUES (NEW.{qid}, CAST(NEW.{qdoc} AS TEXT), OLD.estado, NEW.estado, dsh_current_user()); END""")
-    conn.commit()
+
+    with _SCHEMA_LOCK:
+        cambios = False
+        if _objeto_sql(conn, 'table', 'MovimientosEstado') is None:
+            conn.execute("""CREATE TABLE IF NOT EXISTS MovimientosEstado (
+              id_movimiento INTEGER PRIMARY KEY AUTOINCREMENT,
+              id_registro INTEGER NOT NULL,
+              tipo_identificador TEXT NOT NULL DEFAULT 'id_Datcorr_database',
+              identificador_documental TEXT,
+              estado_anterior TEXT, estado_nuevo TEXT,
+              ocurrido_en_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+              usuario_login TEXT NOT NULL, origen TEXT NOT NULL DEFAULT 'sqlite-trigger')""")
+            cambios = True
+
+        for nombre, sql in _INDICES:
+            if _objeto_sql(conn, 'index', nombre) is None:
+                conn.execute(sql)
+                cambios = True
+
+        idcol = next((c for c in ('id_Datcorr_database', 'id_datcorr_database', 'id') if c in cols), None)
+        if not idcol:
+            if cambios:
+                conn.commit()
+            return
+        doccol = next((c for c in ('expediente', 'remito', 'parte_num', 'n_cuenta', 'registro') if c in cols), idcol)
+        qid, qdoc = '"'+idcol.replace('"','""')+'"', '"'+doccol.replace('"','""')+'"'
+        trigger_sql = f"""CREATE TRIGGER {_TRIGGER}
+          AFTER UPDATE OF estado ON Datcorr_database
+          WHEN NOT (OLD.estado IS NEW.estado)
+          BEGIN INSERT INTO MovimientosEstado
+          (id_registro, identificador_documental, estado_anterior, estado_nuevo, usuario_login)
+          VALUES (NEW.{qid}, CAST(NEW.{qdoc} AS TEXT), OLD.estado, NEW.estado, dsh_current_user()); END"""
+        actual = _objeto_sql(conn, 'trigger', _TRIGGER)
+        if actual is None or _normalizar_sql(actual) != _normalizar_sql(trigger_sql):
+            if actual is not None:
+                conn.execute(f"DROP TRIGGER IF EXISTS {_TRIGGER}")
+            conn.execute(trigger_sql)
+            cambios = True
+
+        if cambios:
+            conn.commit()
 
 def ensure_database(path):
     with sqlite3.connect(str(path), timeout=10) as conn: ensure_schema(conn)

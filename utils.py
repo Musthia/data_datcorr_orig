@@ -2,10 +2,21 @@
 import sys
 import os
 import logging
+import threading
 from pathlib import Path
 import sqlite3
 
 logger = logging.getLogger(__name__)
+
+_permisos_bases_asegurados = False
+_permisos_lock = threading.Lock()
+
+
+def _validacion_completa_solicitada() -> bool:
+    """Validación profunda opcional (quick_check/integrity_check), desactivada por defecto."""
+    return os.environ.get("DATCORR_VALIDACION_COMPLETA", "").strip().lower() in {
+        "1", "true", "si", "sí", "yes", "on"
+    }
 
 def _base_dir() -> Path:
     """
@@ -68,62 +79,82 @@ def ruta_base_appdata() -> Path:
     """
     return _base_dir()
 
-def asegurar_permisos_bases():
-    """Quita atributo solo-lectura de bases_g/*.db y verifica escritura (fix disk I/O en prod)."""
-    try:
-        bases = _base_dir() / "bases_g"
-        if not bases.exists():
-            return
-        import stat
-        for db in bases.glob("*.db"):
-            try:
-                # Quitar solo lectura si lo tiene
-                mode = db.stat().st_mode
-                if not (mode & stat.S_IWRITE):
-                    db.chmod(mode | stat.S_IWRITE)
-                    logger.info(f"Permiso escritura restaurado: {db.name}")
-                # Verificar que wal/shm también si existen
-                for suffix in ["-wal", "-shm", "-journal"]:
-                    extra = Path(str(db) + suffix)
-                    if extra.exists():
-                        try:
-                            emode = extra.stat().st_mode
-                            if not (emode & stat.S_IWRITE):
-                                extra.chmod(emode | stat.S_IWRITE)
-                        except Exception:
-                            pass
-            except Exception as e:
-                logger.warning(f"No se pudo corregir permiso {db}: {e}")
-        # Verificar carpeta escribible
-        try:
-            if not os.access(str(bases), os.W_OK):
-                logger.warning(f"Carpeta bases_g no escribible: {bases}")
-        except Exception:
-            pass
-    except Exception as e:
-        logger.warning(f"asegurar_permisos_bases fallo: {e}")
+def asegurar_permisos_bases(force: bool = False):
+    """Quita atributo solo-lectura de bases_g/*.db y verifica escritura.
 
-def obtener_ruta_bases() -> str:
+    En red (UNC/SMB) recorrer todas las bases es costoso: se hace una sola vez
+    por proceso y desde el hilo de la migración en segundo plano.
+    """
+    global _permisos_bases_asegurados
+    if not force and _permisos_bases_asegurados:
+        return
+    with _permisos_lock:
+        if not force and _permisos_bases_asegurados:
+            return
+        try:
+            bases = _base_dir() / "bases_g"
+            if not bases.exists():
+                return
+            import stat
+            for db in bases.glob("*.db"):
+                try:
+                    # Quitar solo lectura si lo tiene
+                    mode = db.stat().st_mode
+                    if not (mode & stat.S_IWRITE):
+                        db.chmod(mode | stat.S_IWRITE)
+                        logger.info(f"Permiso escritura restaurado: {db.name}")
+                    # Verificar que wal/shm también si existen
+                    for suffix in ["-wal", "-shm", "-journal"]:
+                        extra = Path(str(db) + suffix)
+                        if extra.exists():
+                            try:
+                                emode = extra.stat().st_mode
+                                if not (emode & stat.S_IWRITE):
+                                    extra.chmod(emode | stat.S_IWRITE)
+                            except Exception:
+                                pass
+                except Exception as e:
+                    logger.warning(f"No se pudo corregir permiso {db}: {e}")
+            # Verificar carpeta escribible
+            try:
+                if not os.access(str(bases), os.W_OK):
+                    logger.warning(f"Carpeta bases_g no escribible: {bases}")
+            except Exception:
+                pass
+            _permisos_bases_asegurados = True
+        except Exception as e:
+            logger.warning(f"asegurar_permisos_bases fallo: {e}")
+
+def obtener_ruta_bases(*, asegurar_permisos: bool = True) -> str:
     """Ruta de las bases externas; nunca crea la carpeta ni archivos DB."""
     p = _exigir_carpeta("bases_g")
-    try:
-        asegurar_permisos_bases()
-    except Exception:
-        pass
+    if asegurar_permisos:
+        try:
+            asegurar_permisos_bases()
+        except Exception:
+            pass
     return str(p)
 
 def obtener_ruta_db(base: str) -> str:
     """Devuelve la ruta absoluta a la base seleccionada"""
     return os.path.join(obtener_ruta_bases(), f"{base}.db")
 
-def ruta_user_db() -> Path:
-    """Valida la base de usuarios externa sin crearla, copiarla ni repararla."""
+def ruta_user_db(*, validacion_completa: bool | None = None) -> Path:
+    """Valida la base de usuarios externa sin crearla, copiarla ni repararla.
+
+    Por defecto solo comprueba cabecera/esquema SQLite (lectura de unas pocas
+    páginas). ``PRAGMA quick_check`` recorre todo el archivo y en una ruta UNC
+    puede tardar decenas de segundos; se habilita sólo con
+    ``DATCORR_VALIDACION_COMPLETA=1`` para diagnóstico.
+    """
     carpeta = _exigir_carpeta("database")
     p = carpeta / "User_data.db"
     if not p.is_file():
         raise RecursoExternoError(
             f"Recurso faltante: coloque 'database/User_data.db' junto al ejecutable ({p})."
         )
+    if validacion_completa is None:
+        validacion_completa = _validacion_completa_solicitada()
     try:
         # No convertir a file://...: SQLite rechaza algunas autoridades UNC,
         # especialmente rutas como \\192.168.109.120\c\... ("invalid uri authority").
@@ -131,9 +162,10 @@ def ruta_user_db() -> Path:
         # función no crea, repara ni modifica la base.
         with sqlite3.connect(str(p), uri=False, timeout=10.0) as conn:
             conn.execute("PRAGMA query_only=ON;")
-            resultado = conn.execute("PRAGMA quick_check;").fetchone()
-            if not resultado or str(resultado[0]).lower() != "ok":
-                raise RecursoExternoError(f"Recurso dañado: {p} no supera la validación SQLite.")
+            if validacion_completa:
+                resultado = conn.execute("PRAGMA quick_check;").fetchone()
+                if not resultado or str(resultado[0]).lower() != "ok":
+                    raise RecursoExternoError(f"Recurso dañado: {p} no supera la validación SQLite.")
             tabla = conn.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name='Usuarios_database'"
             ).fetchone()
@@ -141,6 +173,9 @@ def ruta_user_db() -> Path:
                 raise RecursoExternoError(
                     f"Recurso dañado: {p} no contiene la tabla Usuarios_database."
                 )
+            # Lectura de una sola fila/página: detecta daño evidente sin recorrer
+            # todo el archivo (lo que hacía quick_check en cada inicio).
+            conn.execute("SELECT 1 FROM Usuarios_database LIMIT 1").fetchone()
     except RecursoExternoError:
         raise
     except (OSError, sqlite3.DatabaseError) as e:

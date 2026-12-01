@@ -80,6 +80,8 @@ temp/
 tmp/
 *.tmp
 .COPIAS/
+entrega_produccion_10178_650/
+*.zip
 
 # =========================
 # 🖼️ Imágenes generadas
