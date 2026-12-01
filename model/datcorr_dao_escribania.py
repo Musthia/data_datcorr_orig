@@ -36,7 +36,7 @@ class DatcorrDAO:
                 observaciones,
                 registro
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now','localtime'))
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, dsh_registro_automatico())
             """, (
             paquete,
             legajo,

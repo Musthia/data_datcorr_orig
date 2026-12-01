@@ -18,11 +18,15 @@ def _cargar_modulo_desde_disco(nombre_base):
     """
     candidatos_base = []
     if getattr(sys, 'frozen', False):
-        exe_dir = os.path.dirname(sys.executable)
-        candidatos_base.append(exe_dir)
+        # El paquete empaquetado va primero. La carpeta de producción puede
+        # contener .py históricos (por ejemplo un DAO que no guarda el nombre
+        # en "registro") y no deben reemplazar al código verificado del exe.
         meipass = getattr(sys, '_MEIPASS', None)
-        if meipass and meipass not in candidatos_base:
+        if meipass:
             candidatos_base.append(meipass)
+        exe_dir = os.path.dirname(sys.executable)
+        if exe_dir not in candidatos_base:
+            candidatos_base.append(exe_dir)
     else:
         candidatos_base.append(os.path.abspath("."))
         # también probar padre de ui si se ejecuta desde subcarpeta
@@ -35,7 +39,8 @@ def _cargar_modulo_desde_disco(nombre_base):
     for base in candidatos_base:
         base = os.path.abspath(base)
         if base not in sys.path:
-            sys.path.insert(0, base)
+            #APPEND: no anteponer .py externos a los módulos empaquetados.
+            sys.path.append(base)
         # Extender ui y model para que imports dinámicos funcionen aunque el paquete ya esté cargado desde _MEIPASS
         try:
             import ui as _ui_pkg

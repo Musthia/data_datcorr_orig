@@ -15,7 +15,7 @@ class DatcorrDAO:
             INSERT INTO Datcorr_database (
                 "remito", "fecha", "desde", "hasta", "observaciones", "estado", "caja", "registro"
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now','localtime'))
+            VALUES (?, ?, ?, ?, ?, ?, ?, dsh_registro_automatico())
         """, (
             remito,             fecha,             desde,             hasta,             observaciones,             estado,             caja
         ))

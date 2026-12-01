@@ -28,7 +28,10 @@ def current_user() -> str:
     return getattr(_CTX, "login", None) or "sistema"
 
 def _register(conn):
+    from controller.sesion_usuario import valor_registro_automatico
     conn.create_function("dsh_current_user", 0, current_user)
+    # Usado por el INSERT de las plantillas: fecha/hora local + nombre de sesión.
+    conn.create_function("dsh_registro_automatico", 0, valor_registro_automatico)
 
 
 def _objeto_sql(conn, tipo: str, nombre: str):

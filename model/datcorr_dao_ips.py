@@ -41,7 +41,7 @@ class DatcorrDAO:
                 ultimo_movimiento,
                 registro
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now','localtime'))
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, dsh_registro_automatico())
             """, (
             denominacion,
             expediente,

@@ -15,7 +15,7 @@ class DatcorrDAO:
             INSERT INTO Datcorr_database (
                 "imagen", "año", "num_res", "registro"
             )
-            VALUES (?, ?, ?, datetime('now','localtime'))
+            VALUES (?, ?, ?, dsh_registro_automatico())
             """, (
                 imagen,             año,             num_res
             ))

@@ -46,7 +46,7 @@ class DatcorrDAO:
                 egreso,        
                 registro
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now','localtime'))
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, dsh_registro_automatico())
             """, (
             carpetas,
             caja,

@@ -527,7 +527,7 @@ def _generar_dao_py(nombre, campos):
     nombre_lower = nombre.lower()
 
     params = ", ".join(campos)
-    placeholders = ", ".join(["?"] * len(campos) + ["datetime('now','localtime')"])
+    placeholders = ", ".join(["?"] * len(campos) + ["dsh_registro_automatico()"])
     # Columnas entre comillas dobles para soportar ñ, acentos y espacios en SQLite
     columnas = ", ".join([f'"{c}"' for c in campos]) + ', "registro"'
     valores = ", ".join([f"            {c}" for c in campos])

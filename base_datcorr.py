@@ -12,9 +12,12 @@ from database.conexion import get_conn
 # En producción (--onefile), agregar la carpeta del exe a sys.path
 # para que las plantillas creadas en runtime se puedan importar
 if getattr(sys, 'frozen', False):
+    # El código empaquetado va primero: el directorio de producción puede
+    # contener .py antiguos que, si preceden, reemplazan DAO y plantillas
+    # corregidos (por ejemplo, el que no guarda el nombre en "registro").
     _exe_dir = os.path.dirname(sys.executable)
     if _exe_dir not in sys.path:
-        sys.path.insert(0, _exe_dir)
+        sys.path.append(_exe_dir)
 
 # UI
 from ui.inicio_sesion_ui import Ui_MainWindow
@@ -149,9 +152,31 @@ class InicioSesion(QMainWindow):
         # Conectar botón de login
         self.ui.boton_iniciar_sesion.clicked.connect(self.validar_login)
 
+    def _registrar_sesion(self, nombre_sesion):
+        """Audita el inicio antes de abrir la ventana principal (fail-closed)."""
+        from controller.sesion_usuario import iniciar_sesion
+        try:
+            iniciar_sesion(nombre_sesion)
+        except Exception as exc:
+            logging.exception("No se pudo registrar la auditoría de la sesión")
+            QMessageBox.critical(
+                self,
+                "Error de auditoría",
+                f"No se pudo registrar el inicio de sesión:\n{exc}",
+            )
+            return False
+        return True
+
     def validar_login(self):
         import bcrypt
         from config.settings import MASTER_USERNAME, MASTER_PASSWORD_HASH
+        from controller.sesion_usuario import solicitar_nombre
+
+        # El nombre de sesión es obligatorio: sin él no se intenta siquiera la
+        # autenticación. Viene de entry_usuario_sesion, no del usuario de la DB.
+        nombre_sesion = solicitar_nombre(self.ui.entry_usuario_sesion, self)
+        if nombre_sesion is None:
+            return
 
         self.ui.entry_usuario.setFocus()
         usuario = self.ui.entry_usuario.text()
@@ -177,10 +202,15 @@ class InicioSesion(QMainWindow):
                             ("Admin", "Sistema", usuario, hashed.decode("utf-8"), "superadmin", None)
                         )
                         conn.commit()
-                    from controller.auditoria_movimientos import set_current_user
-                    set_current_user(usuario)
+                    if not self._registrar_sesion(nombre_sesion):
+                        return
                     self.hide()
-                    self.ventana_principal = iniciar_aplicacion_principal(nivel_de_seguridad="master", nombre_usuario=usuario, rol="superadmin")
+                    self.ventana_principal = iniciar_aplicacion_principal(
+                        nivel_de_seguridad="master",
+                        nombre_usuario=usuario,
+                        rol="superadmin",
+                        nombre_sesion=nombre_sesion,
+                    )
                     return
             except Exception as e:
                 logging.warning(f"Error verificando maestro: {e}")
@@ -201,10 +231,15 @@ class InicioSesion(QMainWindow):
                             "Inicio de Sesión",
                             f"Inicio de sesión exitoso. Rol: {rol}, Nivel de Seguridad: {nivel_de_seguridad}"
                         )
-                        from controller.auditoria_movimientos import set_current_user
-                        set_current_user(usuario)
+                        if not self._registrar_sesion(nombre_sesion):
+                            return
                         self.hide()
-                        self.ventana_principal = iniciar_aplicacion_principal(nivel_de_seguridad, nombre_usuario, rol)
+                        self.ventana_principal = iniciar_aplicacion_principal(
+                            nivel_de_seguridad,
+                            nombre_usuario,
+                            rol,
+                            nombre_sesion=nombre_sesion,
+                        )
                     else:
                         QMessageBox.critical(self, "Error", "Credenciales incorrectas.")
                 except Exception as e:

@@ -46,22 +46,28 @@ def _ejecutar(base, sql, params=None):
 def _parsear_fecha(valor):
     if not valor or not isinstance(valor, str):
         return None
-    valor = valor.strip()
-    for fmt in (
-        "%Y-%m-%d %H:%M:%S",
-        "%Y-%m-%d %H:%M",
-        "%d/%m/%Y %H:%M:%S",
-        "%d/%m/%Y %H:%M",
-        "%d/%m/%Y",
-        "%d-%m-%Y",
-        "%Y-%m-%d",
-        "%d/%m/%y",
-        "%d-%m-%y",
-    ):
-        try:
-            return datetime.strptime(valor, fmt)
-        except ValueError:
-            continue
+    texto = valor.strip()
+    # El campo registro ahora guarda "fecha/hora - nombre de sesión"; se prueba
+    # primero el texto completo (compatibilidad) y luego sólo la fecha.
+    candidatos = [texto]
+    if " - " in texto:
+        candidatos.append(texto.split(" - ", 1)[0].strip())
+    for candidato in candidatos:
+        for fmt in (
+            "%Y-%m-%d %H:%M:%S",
+            "%Y-%m-%d %H:%M",
+            "%d/%m/%Y %H:%M:%S",
+            "%d/%m/%Y %H:%M",
+            "%d/%m/%Y",
+            "%d-%m-%Y",
+            "%Y-%m-%d",
+            "%d/%m/%y",
+            "%d-%m-%y",
+        ):
+            try:
+                return datetime.strptime(candidato, fmt)
+            except ValueError:
+                continue
     return None
 
 

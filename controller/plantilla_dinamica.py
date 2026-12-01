@@ -226,7 +226,7 @@ class DynamicTemplateWidget(QWidget):
             placeholders = ", ".join("?" for _ in values)
             if self._registro_column:
                 names = f"{names}, {_quote_identifier(self._registro_column)}" if names else _quote_identifier(self._registro_column)
-                placeholders = f"{placeholders}, datetime('now','localtime')" if placeholders else "datetime('now','localtime')"
+                placeholders = f"{placeholders}, dsh_registro_automatico()" if placeholders else "dsh_registro_automatico()"
             with get_conn(str(self._db_path)) as conn:
                 cursor = conn.execute(
                     f"INSERT INTO {_quote_identifier(TABLE_NAME)} ({names}) VALUES ({placeholders})",

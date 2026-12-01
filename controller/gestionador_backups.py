@@ -507,6 +507,8 @@ class GestorBackups(QObject):
         worker.terminado.connect(self._on_backup_local_ok)
         worker.fallido.connect(self._on_backup_local_fail)
         worker.finished.connect(self._retirar_worker_terminado)
+        # El QThread se libera en el hilo principal, nunca mientras corre.
+        worker.finished.connect(worker.deleteLater)
         worker.start()
         return True
 

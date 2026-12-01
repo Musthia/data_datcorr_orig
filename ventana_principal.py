@@ -225,6 +225,23 @@ class VentanaPrincipal(QMainWindow):
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)
 
+        # El nombre viene de entry_usuario_sesion y se muestra junto al título.
+        from controller.sesion_usuario import (
+            establecer_nombre,
+            hay_nombre_sesion,
+            nombre_sesion,
+            titulo_con_usuario,
+        )
+        nombre_recibido = kwargs.get("nombre_sesion")
+        if nombre_recibido:
+            self.nombre_sesion = establecer_nombre(nombre_recibido)
+        elif hay_nombre_sesion():
+            self.nombre_sesion = nombre_sesion()
+        else:
+            self.nombre_sesion = ""
+        if self.nombre_sesion:
+            self.setWindowTitle(titulo_con_usuario(self.windowTitle(), self.nombre_sesion))
+
         # Tema claro por defecto
         aplicar_tema_light(self)
         # Estilos de la plantilla AplicacionPrincipal.ui (definidos en
