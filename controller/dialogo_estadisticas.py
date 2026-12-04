@@ -1088,10 +1088,168 @@ class DialogoEstadisticas(QDialog):
         layout.addWidget(self.tabs)
         self._crear_tab_auditoria()
         self._crear_tab_verificados()
+        self._crear_tab_auditoria_planillas()
 
         bases = lista_bases()
         if bases:
             self.combo_bases.addItems(bases)
+
+    def _crear_tab_auditoria_planillas(self):
+        """Historial y resumen de exportaciones/impresiones de planillas."""
+        tab = QWidget()
+        tab.setObjectName("tab_auditoria_planillas")
+        root = QVBoxLayout(tab)
+
+        filtros = QHBoxLayout()
+        self.planillas_desde = QDateEdit()
+        self.planillas_desde.setCalendarPopup(True)
+        self.planillas_desde.setDisplayFormat("dd/MM/yyyy")
+        self.planillas_desde.setDate(QDate(2000, 1, 1))
+        self.planillas_hasta = QDateEdit()
+        self.planillas_hasta.setCalendarPopup(True)
+        self.planillas_hasta.setDisplayFormat("dd/MM/yyyy")
+        self.planillas_hasta.setDate(QDate.currentDate())
+        self.planillas_usuario = QLineEdit()
+        self.planillas_usuario.setPlaceholderText("Usuario")
+        self.planillas_nombre = QLineEdit()
+        self.planillas_nombre.setPlaceholderText("Planilla")
+        self.planillas_base = QLineEdit()
+        self.planillas_base.setPlaceholderText("Base origen")
+        for etiqueta, widget in (
+            ("Desde:", self.planillas_desde),
+            ("Hasta:", self.planillas_hasta),
+            ("Usuario:", self.planillas_usuario),
+            ("Planilla:", self.planillas_nombre),
+            ("Base:", self.planillas_base),
+        ):
+            filtros.addWidget(QLabel(etiqueta))
+            filtros.addWidget(widget)
+        self.planillas_consultar = QPushButton("Consultar historial")
+        self.planillas_consultar.clicked.connect(
+            self._consultar_auditoria_planillas
+        )
+        filtros.addWidget(self.planillas_consultar)
+        root.addLayout(filtros)
+
+        self.planillas_resumen = QLabel(
+            "Auditoría almacenada en impresiones/planillas_impresion.db"
+        )
+        self.planillas_resumen.setWordWrap(True)
+        root.addWidget(self.planillas_resumen)
+
+        self.planillas_exportar = QPushButton("Exportar historial a Excel")
+        self.planillas_exportar.clicked.connect(
+            self._exportar_auditoria_planillas
+        )
+        root.addWidget(self.planillas_exportar, 0, Qt.AlignmentFlag.AlignLeft)
+
+        self.planillas_tabla = QTableWidget(0, 9)
+        self.planillas_tabla.setHorizontalHeaderLabels([
+            "ID", "Fecha UTC", "Acción", "Usuario", "Planilla",
+            "Base", "ID registro", "Filas", "Destino",
+        ])
+        root.addWidget(self.planillas_tabla, 1)
+        self.planillas_auditoria_rows = []
+        self.tabs.addTab(tab, "Auditoría de planillas")
+
+    def _consultar_auditoria_planillas(self):
+        desde = self.planillas_desde.date()
+        hasta = self.planillas_hasta.date()
+        if desde > hasta:
+            QMessageBox.warning(
+                self, "Rango inválido",
+                "La fecha 'Desde' no puede ser posterior a 'Hasta'.",
+            )
+            return
+        try:
+            from planillas_impresion import GestorPlanillas
+
+            gestor = GestorPlanillas("")
+            filas = gestor.consultar_auditoria(
+                desde=desde.toString("yyyy-MM-dd"),
+                hasta=hasta.addDays(1).toString("yyyy-MM-dd"),
+                usuario=self.planillas_usuario.text().strip() or None,
+                planilla=self.planillas_nombre.text().strip() or None,
+                base=self.planillas_base.text().strip() or None,
+            )
+            resumen = gestor.resumen_auditoria(filas)
+        except Exception as exc:
+            QMessageBox.critical(
+                self, "Error de auditoría de planillas", str(exc)
+            )
+            return
+
+        self.planillas_auditoria_rows = filas
+        self.planillas_tabla.setRowCount(len(filas))
+        columnas = (
+            "id", "fecha_utc", "evento", "usuario", "planilla",
+            "base", "registro_id", "cantidad_filas", "destino",
+        )
+        for i, fila in enumerate(filas):
+            for j, columna in enumerate(columnas):
+                self.planillas_tabla.setItem(
+                    i, j, QTableWidgetItem(str(fila.get(columna, "") or ""))
+                )
+        por_evento = ", ".join(
+            f"{evento}: {cantidad}"
+            for evento, cantidad in sorted(resumen["por_evento"].items())
+        ) or "sin acciones"
+        por_usuario = ", ".join(
+            f"{usuario}: {cantidad}"
+            for usuario, cantidad in sorted(resumen["por_usuario"].items())
+        ) or "sin usuarios"
+        por_base = ", ".join(
+            f"{base}: {cantidad}"
+            for base, cantidad in sorted(resumen["por_base"].items())
+        ) or "sin bases"
+        self.planillas_resumen.setText(
+            f"Eventos: {resumen['total_eventos']} | Acciones: {por_evento}"
+            f" | Por usuario: {por_usuario} | Por base: {por_base}"
+        )
+
+    def _exportar_auditoria_planillas(self):
+        if not self.planillas_auditoria_rows:
+            self._consultar_auditoria_planillas()
+        if not self.planillas_auditoria_rows:
+            return
+        ruta, _ = QFileDialog.getSaveFileName(
+            self, "Exportar auditoría de planillas",
+            "auditoria_planillas.xlsx", "Excel (*.xlsx)",
+        )
+        if not ruta:
+            return
+        if not ruta.lower().endswith(".xlsx"):
+            ruta += ".xlsx"
+        try:
+            from openpyxl import Workbook
+            from openpyxl.styles import Font
+
+            wb = Workbook()
+            ws = wb.active
+            ws.title = "Auditoría planillas"
+            cabeceras = [
+                "ID", "Fecha UTC", "Acción", "Usuario", "Planilla",
+                "Base", "ID registro", "Filas", "Destino",
+            ]
+            ws.append(cabeceras)
+            for cell in ws[1]:
+                cell.font = Font(bold=True)
+            for fila in self.planillas_auditoria_rows:
+                ws.append([
+                    fila.get("id"), fila.get("fecha_utc"), fila.get("evento"),
+                    fila.get("usuario"), fila.get("planilla"), fila.get("base"),
+                    fila.get("registro_id"), fila.get("cantidad_filas"),
+                    fila.get("destino"),
+                ])
+            ws.freeze_panes = "A2"
+            wb.save(ruta)
+            QMessageBox.information(
+                self, "Auditoría exportada", f"Archivo guardado en:\n{ruta}"
+            )
+        except Exception as exc:
+            QMessageBox.critical(
+                self, "Error al exportar auditoría", str(exc)
+            )
 
     def _crear_tab_auditoria(self):
         tab = QWidget(); tab.setObjectName("tab_auditoria"); form = QFormLayout(tab)

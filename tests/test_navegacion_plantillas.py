@@ -59,7 +59,7 @@ class GeneratedTemplateTests(unittest.TestCase):
         with closing(sqlite3.connect(self.db)) as conn:
             return conn.execute("SELECT primero, segundo, ultimo FROM Datcorr_database").fetchall()
 
-    def test_enter_saves_once_and_returns_to_selected_field(self):
+    def test_enter_from_last_field_focuses_save_then_enter_saves_once(self):
         widget = self.make_widget()
         for field, value in zip(self.fields, ["uno", "dos", "tres"]):
             widget._widget_for_campo(field).setText(value)
@@ -76,6 +76,11 @@ class GeneratedTemplateTests(unittest.TestCase):
             QTest.keyClick(last, Qt.Key.Key_Return)
             self.app.processEvents()
             warning.assert_not_called()
+        self.assertEqual(self.rows(), [])
+        self.assertIs(self.app.focusWidget(), button)
+
+        QTest.keyClick(button, Qt.Key.Key_Return)
+        self.app.processEvents()
         self.assertEqual(self.rows(), [("uno", "dos", "tres")])
         self.assertEqual(widget.modelo_sesion.rowCount(), 1)
         self.assertIs(self.app.focusWidget(), widget._widget_for_campo("segundo"))
@@ -98,8 +103,15 @@ class GeneratedTemplateTests(unittest.TestCase):
         widget._checks_foco["segundo"].setChecked(True)
         middle.setFocus()
         QTest.keyClick(middle, Qt.Key.Key_Enter)
+        self.assertIs(
+            self.app.focusWidget(),
+            widget.ui.pushButton_guardar_carga_regresion,
+        )
         # Simula el foco forzado por un wrapper histórico tras appendRow.
         widget.ui.pushButton_guardar_carga_regresion.setFocus()
+        QTest.keyClick(
+            widget.ui.pushButton_guardar_carga_regresion, Qt.Key.Key_Enter
+        )
         self.app.processEvents()
         self.assertEqual(self.rows(), [("-", "dato", "-")])
         self.assertEqual(widget.modelo_sesion.rowCount(), 1)

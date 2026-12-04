@@ -437,7 +437,7 @@ def sincronizar_checks_habilitados(plantilla):
 
 
 def instalar_navegacion_enter(plantilla):
-    """Conecta Enter entre campos y guarda al pulsar Enter en el último."""
+    """Navega campos; desde el último Enter enfoca Guardar, no lo activa."""
     from PySide6.QtWidgets import QPushButton
     mapping = getattr(plantilla, "MAPEO_COLUMNAS_DB", {}) or {}
     campos = []
@@ -476,10 +476,13 @@ def instalar_navegacion_enter(plantilla):
         plantilla._filtro_enter_campos = filtro
     for anterior in filtro.campos:
         anterior.removeEventFilter(filtro)
+    if filtro.boton is not None:
+        filtro.boton.removeEventFilter(filtro)
     filtro.campos = campos
     filtro.boton = boton
     for campo in campos:
         campo.installEventFilter(filtro)
+    boton.installEventFilter(filtro)
 
 
 class _NavegacionEnter(QObject):
@@ -492,16 +495,22 @@ class _NavegacionEnter(QObject):
         if event.type() == QEvent.Type.KeyPress and event.key() in (
             Qt.Key.Key_Return, Qt.Key.Key_Enter
         ):
-            if not event.isAutoRepeat() and watched in self.campos:
+            if event.isAutoRepeat():
+                return True
+            if watched is self.boton:
+                self.boton.click()
+                event.accept()
+                return True
+            if watched in self.campos:
                 index = self.campos.index(watched)
                 if index + 1 < len(self.campos):
                     siguiente = self.campos[index + 1]
                     siguiente.setFocus()
                     siguiente.selectAll()
                 elif self.boton is not None:
-                    self.boton.click()
-            event.accept()
-            return True
+                    self.boton.setFocus()
+                event.accept()
+                return True
         return super().eventFilter(watched, event)
 
 

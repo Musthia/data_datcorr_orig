@@ -1,12 +1,7 @@
 {
-    "automatico": true,
+    "automatico": false,
     "periodo_dias": 3,
-    "ultimo_backup": {
-        "carpeta": "C:\\data_datcorr_orig\\backups_bases\\backup_20261130_093754_528",
-        "fecha": "2026-11-30 09:37:59",
-        "bases": 18,
-        "tamano_bytes": 377122816
-    },
+    "ultimo_backup": null,
     "drive": {
         "activo": false,
         "periodo_dias": 7,

@@ -110,7 +110,8 @@ def _combo_style():
 def _dialog_style():
     return style_dialog_light() if _es_claro() else style_dialog_dark()
 
-from utils import obtener_ruta_bases, ruta_recurso
+from utils import obtener_ruta_bases, ruta_recurso, ruta_user_db
+from planillas_impresion import GestorPlanillas
 
 # =========================
 # Librerías estándar
@@ -277,6 +278,9 @@ class VentanaPrincipal(QMainWindow):
         except Exception:
             pass
 
+        # Base dedicada de planillas (carpeta impresiones); no depende de
+        # User_data.db para poder imprimir aunque falle esa validación.
+        self.gestor_planillas = GestorPlanillas(self.nombre_sesion)
         self.base_actual = None  # 👈 CLAVE
 
         self.ui.entry_consultar.textChanged.connect(self.actualizar_resaltado)
@@ -579,6 +583,29 @@ class VentanaPrincipal(QMainWindow):
         fila_switch.addWidget(self._switch_efecto)
         fila_switch.addSpacing(12)
         fila_switch.addWidget(self.ui.pushButton_exportar_a_excel, alignment=Qt.AlignmentFlag.AlignLeft)
+
+        # Imprimir planilla de la sesión actual o creada anteriormente
+        self.ui.pushButton_imprimir_planilla = QPushButton(
+            "Imprimir planilla", self.ui.centralwidget
+        )
+        self.ui.pushButton_imprimir_planilla.setObjectName(
+            "pushButton_imprimir_planilla"
+        )
+        self.ui.pushButton_imprimir_planilla.setCursor(
+            QCursor(Qt.CursorShape.PointingHandCursor)
+        )
+        self.ui.pushButton_imprimir_planilla.setStyleSheet(_push_style())
+        self.ui.pushButton_imprimir_planilla.setToolTip(
+            "Imprimir planilla de la sesión actual o creada anteriormente"
+        )
+        self.ui.pushButton_imprimir_planilla.clicked.connect(
+            self.abrir_planillas_impresion
+        )
+        fila_switch.addWidget(
+            self.ui.pushButton_imprimir_planilla,
+            alignment=Qt.AlignmentFlag.AlignLeft,
+        )
+        self._actualizar_boton_imprimir()
         layout_izq.addLayout(fila_switch)
         layout_izq.addStretch(1)
 
@@ -1342,6 +1369,37 @@ class VentanaPrincipal(QMainWindow):
             return
 
         exportar_seleccion(view, parent=self)
+
+    def abrir_planillas_impresion(self):
+        """Control total de impresión de planillas desde la ventana principal.
+
+        Permite crear, seguir cargando, imprimir o exportar a Excel una
+        planilla de la sesión actual o creada anteriormente (las filas salen
+        del editor de resultados con doble clic y quedan guardadas en la base
+        dedicada de la carpeta impresiones).
+        """
+        try:
+            self.gestor_planillas.abrir_gestor(self)
+        except Exception as exc:
+            logging.exception("Error al abrir las planillas de impresión")
+            QMessageBox.critical(self, "Planillas de impresión", str(exc))
+        finally:
+            self._actualizar_boton_imprimir()
+
+    def _actualizar_boton_imprimir(self):
+        """Deja visible en el botón la planilla que está recibiendo filas."""
+        boton = getattr(self.ui, "pushButton_imprimir_planilla", None)
+        if boton is None:
+            return
+        try:
+            activa = self.gestor_planillas.descripcion_activa()
+        except Exception:
+            activa = None
+        base = "Imprimir planilla de la sesión actual o creada anteriormente"
+        boton.setToolTip(
+            f"{base}\nPlanilla activa: {activa}" if activa
+            else f"{base}\nSin planilla activa: creá una desde este botón"
+        )
 
     def cerrar_pestana_resultado(self, index):
 
@@ -2194,7 +2252,8 @@ class VentanaPrincipal(QMainWindow):
             columnas=columnas,
             valores=valores,
             ruta_db=ruta_db,
-            parent=self
+            parent=self,
+            gestor_planillas=self.gestor_planillas
         )
 
         self.ventana_edicion.datos_actualizados.connect(
@@ -2262,7 +2321,10 @@ class VentanaEdicionRegistro(QDialog):
         texto = re.sub(r"\s+", " ", texto).strip()
         return texto.upper()
 
-    def __init__(self, base, id_registro, columnas, valores, ruta_db, parent=None):
+    def __init__(
+        self, base, id_registro, columnas, valores, ruta_db, parent=None,
+        *, gestor_planillas=None
+    ):
         super().__init__(parent)
 
         # Ícono de la ventana
@@ -2342,6 +2404,24 @@ class VentanaEdicionRegistro(QDialog):
 
             layout.addRow(label, entry)
             self.campos[col] = entry
+
+        if gestor_planillas is not None:
+            btn_exportar = QPushButton("Exportar a planilla de impresión")
+            btn_exportar.setStyleSheet(_push_style())
+            btn_exportar.setAutoDefault(False)
+            btn_exportar.setToolTip(
+                "Pregunta si crear una planilla nueva o usar una existente y "
+                "guarda el HTML imprimible solo, en la carpeta impresiones. "
+                "El control total de impresión está en el botón "
+                "«Imprimir planilla» de la ventana principal"
+            )
+            btn_exportar.clicked.connect(lambda: gestor_planillas.exportar_desde_editor(
+                self, self.base, self.id_registro, {
+                    campo: widget.currentText() if isinstance(widget, QComboBox) else widget.text()
+                    for campo, widget in self.campos.items()
+                }
+            ))
+            layout.addRow(btn_exportar)
 
         btn_guardar = QPushButton("Guardar cambios")
         btn_guardar.setStyleSheet(_push_style())
