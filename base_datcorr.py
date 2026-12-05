@@ -183,11 +183,21 @@ class InicioSesion(QMainWindow):
                             nombre_sesion=nombre_sesion,
                         )
                     else:
+                        from controller.auditoria_actividad import registrar_evento
+                        registrar_evento(
+                            "LOGIN_FALLIDO", usuario=nombre_sesion,
+                            origen="autenticacion", detalle="credenciales_invalidas",
+                        )
                         QMessageBox.critical(self, "Error", "Credenciales incorrectas.")
                 except Exception as e:
                     logging.error(f"Error verificando contraseña: {e}")
                     QMessageBox.critical(self, "Error", "Error al verificar credenciales.")
             else:
+                from controller.auditoria_actividad import registrar_evento
+                registrar_evento(
+                    "LOGIN_FALLIDO", usuario=nombre_sesion,
+                    origen="autenticacion", detalle="credenciales_invalidas",
+                )
                 QMessageBox.critical(self, "Error", "Credenciales incorrectas.")
 
 

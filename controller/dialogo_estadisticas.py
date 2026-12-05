@@ -1089,6 +1089,9 @@ class DialogoEstadisticas(QDialog):
         self._crear_tab_auditoria()
         self._crear_tab_verificados()
         self._crear_tab_auditoria_planillas()
+        # Abrir mostrando la pestaña nueva y evitar que quede fuera de vista
+        # cuando el ancho de la ventana obliga a desplazar la barra de pestañas.
+        self.tabs.setCurrentWidget(self._tab_actividad)
 
         bases = lista_bases()
         if bases:
@@ -1266,6 +1269,55 @@ class DialogoEstadisticas(QDialog):
         form.addRow(self.audit_btn); form.addRow(self.audit_export); form.addRow(self.audit_summary); form.addRow(self.audit_table)
         self.audit_btn.clicked.connect(self._consultar_auditoria); self.audit_export.clicked.connect(self._exportar_auditoria)
         self.audit_rows = []; self.tabs.addTab(tab, 'Auditoría de movimientos')
+        actividad = QWidget()
+        actividad.setObjectName("tab_auditoria_actividad")
+        actividad_layout = QVBoxLayout(actividad)
+        filtros = QHBoxLayout()
+        self.act_usuario = QLineEdit(); self.act_usuario.setPlaceholderText("Usuario")
+        self.act_accion = QLineEdit(); self.act_accion.setPlaceholderText("Acción")
+        self.act_base = QLineEdit(); self.act_base.setPlaceholderText("Base")
+        for widget in (self.act_usuario, self.act_accion, self.act_base):
+            filtros.addWidget(widget)
+        self.act_consultar = QPushButton("Consultar actividad")
+        self.act_consultar.clicked.connect(self._consultar_actividad)
+        filtros.addWidget(self.act_consultar)
+        actividad_layout.addLayout(filtros)
+        self.act_resumen = QLabel("Auditoría central: auditoria_actividad.db")
+        actividad_layout.addWidget(self.act_resumen)
+        self.act_tabla = QTableWidget(0, 7)
+        self.act_tabla.setHorizontalHeaderLabels(
+            ["ID", "Fecha", "Usuario", "Acción", "Origen", "Base", "Registro"]
+        )
+        actividad_layout.addWidget(self.act_tabla)
+        self.act_rows = []
+        self.tabs.addTab(actividad, "Auditoría de actividad")
+        self.tabs.setTabToolTip(
+            self.tabs.indexOf(actividad),
+            "Registro centralizado de inicios de sesión, consultas y cambios",
+        )
+        self._tab_actividad = actividad
+
+    def _consultar_actividad(self):
+        try:
+            from controller.auditoria_actividad import consultar_eventos
+            self.act_rows = consultar_eventos(
+                usuario=self.act_usuario.text().strip() or None,
+                accion=self.act_accion.text().strip() or None,
+                base=self.act_base.text().strip() or None,
+            )
+            self.act_tabla.setRowCount(len(self.act_rows))
+            for i, fila in enumerate(self.act_rows):
+                valores = [fila.get(c) for c in (
+                    "id", "ocurrido_en", "usuario", "accion",
+                    "origen", "base", "registro_id",
+                )]
+                for j, valor in enumerate(valores):
+                    self.act_tabla.setItem(i, j, QTableWidgetItem(str(valor or "")))
+            self.act_resumen.setText(
+                f"Eventos: {len(self.act_rows)} | Base: auditoria_actividad.db"
+            )
+        except Exception as exc:
+            QMessageBox.critical(self, "Error de auditoría", str(exc))
 
     def _consultar_auditoria(self):
         from controller.auditoria_movimientos import consultar_movimientos, resumen_movimientos

@@ -430,6 +430,15 @@ def cargar_plantilla(nombre_base, tabwidget, parent=None):
         pass
 
     widget.setProperty("base_nombre", nombre_base)
+    try:
+        from controller.auditoria_actividad import instrumentar_dao
+        instrumentar_dao(getattr(widget, "dao", None), nombre_base)
+        from controller.auditoria_actividad import registrar_evento
+        registrar_evento("CARGA_PLANTILLA", origen="cargador_plantillas",
+                         base=nombre_base)
+    except Exception:
+        import logging
+        logging.exception("No se pudo instrumentar/auditar la plantilla %s", nombre_base)
 
     # Regla común para plantillas actuales y futuras: navegación Enter.
     try:

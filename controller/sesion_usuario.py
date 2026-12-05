@@ -118,6 +118,8 @@ def iniciar_sesion(nombre, *, entry=None, parent=None, ruta_db=None) -> str | No
 
     limpio = establecer_nombre(nombre)
     registrar_movimiento_inicio(limpio, ruta_db=ruta_db)
+    from controller.auditoria_actividad import registrar_evento
+    registrar_evento("LOGIN_EXITOSO", usuario=limpio, origen="autenticacion")
 
     # Segundo uso del mismo nombre: los triggers de MovimientosEstado y el
     # campo registro deben atribuirse a la persona que inició la sesión.

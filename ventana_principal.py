@@ -743,6 +743,9 @@ class VentanaPrincipal(QMainWindow):
             return
 
         try:
+            from controller.auditoria_actividad import registrar_evento
+            registrar_evento("BUSQUEDA_RANGO", origen="ventana_principal",
+                             base=base, detalle="criterio numerico")
             conn = get_conn_raw(ruta_db)
             cursor = conn.cursor()
 
@@ -837,6 +840,9 @@ class VentanaPrincipal(QMainWindow):
             QMessageBox.warning(self, "Campo vacío",
                                 "Ingrese el texto a buscar dentro de los PDF (OCR).")
             return
+        from controller.auditoria_actividad import registrar_evento
+        registrar_evento("BUSQUEDA_OCR", origen="ventana_principal",
+                         detalle="busqueda de texto en PDF")
 
         try:
             from controller.buscador_ocr import (
@@ -1616,6 +1622,8 @@ class VentanaPrincipal(QMainWindow):
                 f"No existe la base:\n{ruta_db}"
             )
             return
+        from controller.auditoria_actividad import registrar_evento
+        registrar_evento("CARGA_BASE", origen="ventana_principal", base=base)
 
         # 🟢 1. SI YA ESTÁ ABIERTA → preguntar: solo ver o refresh pesado
         if base in self.pestanas_consulta:
@@ -1994,6 +2002,9 @@ class VentanaPrincipal(QMainWindow):
             return  # 👈 solo consola, sin QMessageBox
 
         try:
+            from controller.auditoria_actividad import registrar_evento
+            registrar_evento("BUSQUEDA", origen="ventana_principal", base=base,
+                             detalle="consulta de registros")
             conn = get_conn_raw(ruta_db)
             cursor = conn.cursor()
 
