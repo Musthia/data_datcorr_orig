@@ -1089,9 +1089,6 @@ class DialogoEstadisticas(QDialog):
         self._crear_tab_auditoria()
         self._crear_tab_verificados()
         self._crear_tab_auditoria_planillas()
-        # Abrir mostrando la pestaña nueva y evitar que quede fuera de vista
-        # cuando el ancho de la ventana obliga a desplazar la barra de pestañas.
-        self.tabs.setCurrentWidget(self._tab_actividad)
 
         bases = lista_bases()
         if bases:
@@ -1183,6 +1180,10 @@ class DialogoEstadisticas(QDialog):
             return
 
         self.planillas_auditoria_rows = filas
+        self._registrar_actividad_exportacion(
+            "CONSULTA_AUDITORIA_PLANILLAS",
+            detalle=f"resultados={len(filas)}",
+        )
         self.planillas_tabla.setRowCount(len(filas))
         columnas = (
             "id", "fecha_utc", "evento", "usuario", "planilla",
@@ -1246,6 +1247,10 @@ class DialogoEstadisticas(QDialog):
                 ])
             ws.freeze_panes = "A2"
             wb.save(ruta)
+            self._registrar_actividad_exportacion(
+                "EXPORTACION_AUDITORIA_PLANILLAS",
+                detalle=f"formato=xlsx; filas={len(self.planillas_auditoria_rows)}",
+            )
             QMessageBox.information(
                 self, "Auditoría exportada", f"Archivo guardado en:\n{ruta}"
             )
@@ -1269,56 +1274,6 @@ class DialogoEstadisticas(QDialog):
         form.addRow(self.audit_btn); form.addRow(self.audit_export); form.addRow(self.audit_summary); form.addRow(self.audit_table)
         self.audit_btn.clicked.connect(self._consultar_auditoria); self.audit_export.clicked.connect(self._exportar_auditoria)
         self.audit_rows = []; self.tabs.addTab(tab, 'Auditoría de movimientos')
-        actividad = QWidget()
-        actividad.setObjectName("tab_auditoria_actividad")
-        actividad_layout = QVBoxLayout(actividad)
-        filtros = QHBoxLayout()
-        self.act_usuario = QLineEdit(); self.act_usuario.setPlaceholderText("Usuario")
-        self.act_accion = QLineEdit(); self.act_accion.setPlaceholderText("Acción")
-        self.act_base = QLineEdit(); self.act_base.setPlaceholderText("Base")
-        for widget in (self.act_usuario, self.act_accion, self.act_base):
-            filtros.addWidget(widget)
-        self.act_consultar = QPushButton("Consultar actividad")
-        self.act_consultar.clicked.connect(self._consultar_actividad)
-        filtros.addWidget(self.act_consultar)
-        actividad_layout.addLayout(filtros)
-        self.act_resumen = QLabel("Auditoría central: auditoria_actividad.db")
-        actividad_layout.addWidget(self.act_resumen)
-        self.act_tabla = QTableWidget(0, 7)
-        self.act_tabla.setHorizontalHeaderLabels(
-            ["ID", "Fecha", "Usuario", "Acción", "Origen", "Base", "Registro"]
-        )
-        actividad_layout.addWidget(self.act_tabla)
-        self.act_rows = []
-        self.tabs.addTab(actividad, "Auditoría de actividad")
-        self.tabs.setTabToolTip(
-            self.tabs.indexOf(actividad),
-            "Registro centralizado de inicios de sesión, consultas y cambios",
-        )
-        self._tab_actividad = actividad
-
-    def _consultar_actividad(self):
-        try:
-            from controller.auditoria_actividad import consultar_eventos
-            self.act_rows = consultar_eventos(
-                usuario=self.act_usuario.text().strip() or None,
-                accion=self.act_accion.text().strip() or None,
-                base=self.act_base.text().strip() or None,
-            )
-            self.act_tabla.setRowCount(len(self.act_rows))
-            for i, fila in enumerate(self.act_rows):
-                valores = [fila.get(c) for c in (
-                    "id", "ocurrido_en", "usuario", "accion",
-                    "origen", "base", "registro_id",
-                )]
-                for j, valor in enumerate(valores):
-                    self.act_tabla.setItem(i, j, QTableWidgetItem(str(valor or "")))
-            self.act_resumen.setText(
-                f"Eventos: {len(self.act_rows)} | Base: auditoria_actividad.db"
-            )
-        except Exception as exc:
-            QMessageBox.critical(self, "Error de auditoría", str(exc))
-
     def _consultar_auditoria(self):
         from controller.auditoria_movimientos import consultar_movimientos, resumen_movimientos
         base=self.combo_bases.currentText()
@@ -1326,6 +1281,11 @@ class DialogoEstadisticas(QDialog):
         hasta = self.audit_hasta.date().addDays(1).toString('yyyy-MM-ddT00:00:00.000Z') if self.audit_hasta.date().isValid() else None
         self.audit_rows=consultar_movimientos(base, inicio=desde, fin=hasta, identificador=self.audit_id.text().strip() or None, estado=self.audit_estado.text().strip() or None, usuario=self.audit_usuario.text().strip() or None)
         s = resumen_movimientos(self.audit_rows)
+        self._registrar_actividad_exportacion(
+            "CONSULTA_AUDITORIA_MOVIMIENTOS",
+            base=base,
+            detalle=f"resultados={len(self.audit_rows)}",
+        )
         self.audit_summary.setText(f"Movimientos: {s['total_movimientos']} | Registros únicos: {s['registros_unicos']}")
         self.audit_table.setRowCount(len(self.audit_rows))
         for i,r in enumerate(self.audit_rows):
@@ -1339,6 +1299,22 @@ class DialogoEstadisticas(QDialog):
         if path:
             from controller.auditoria_movimientos import exportar_movimientos_xlsx
             exportar_movimientos_xlsx(path,self.combo_bases.currentText(),self.audit_rows)
+            self._registrar_actividad_exportacion(
+                "EXPORTACION_AUDITORIA_MOVIMIENTOS",
+                base=self.combo_bases.currentText(),
+                detalle=f"formato=xlsx; filas={len(self.audit_rows)}",
+            )
+
+    @staticmethod
+    def _registrar_actividad_exportacion(accion, *, base=None, detalle=None):
+        try:
+            from controller.auditoria_actividad import registrar_evento
+            registrar_evento(
+                accion, origen="estadisticas", base=base, detalle=detalle
+            )
+        except Exception:
+            import logging
+            logging.exception("No se pudo registrar la exportación de estadísticas")
 
     # ─── Reportes de verificados ───
 
@@ -1532,6 +1508,11 @@ class DialogoEstadisticas(QDialog):
         if getattr(self, "_is_closing", False) or base != self._base_actual:
             return
         self.rep_actual = reporte
+        self._registrar_actividad_exportacion(
+            "CONSULTA_REPORTE_VERIFICADOS",
+            base=base,
+            detalle=f"modo={reporte.get('modo', 'periodo')}",
+        )
         if reporte.get("modo") == "historial":
             self._on_historial_cargado(reporte)
             return
@@ -1782,6 +1763,11 @@ class DialogoEstadisticas(QDialog):
         except Exception as e:
             QMessageBox.critical(self, "Error al exportar", f"No se pudo exportar:\n{e}")
             return
+        self._registrar_actividad_exportacion(
+            "EXPORTACION_REPORTE_VERIFICADOS",
+            base=base,
+            detalle=f"formato=xlsx; modo={self.rep_actual.get('modo', 'periodo')}",
+        )
         QMessageBox.information(
             self, "Exportación exitosa", f"Reporte exportado a:\n{os.path.basename(ruta)}"
         )

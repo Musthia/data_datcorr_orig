@@ -401,6 +401,26 @@ class VentanaPrincipal(QMainWindow):
         self.seccion_periodica.agregar_widget(self.ui.pushButton_restaurar_bases)
         self.seccion_periodica.agregar_widget(self.ui.pushButton_estadisticas)
 
+        self.ui.pushButton_auditoria_actividad = QPushButton(
+            "Auditoría de actividad", self.ui.centralwidget
+        )
+        self.ui.pushButton_auditoria_actividad.setObjectName(
+            "pushButton_auditoria_actividad"
+        )
+        self.ui.pushButton_auditoria_actividad.setCursor(
+            QCursor(Qt.CursorShape.PointingHandCursor)
+        )
+        self.ui.pushButton_auditoria_actividad.setStyleSheet(_push_style())
+        self.ui.pushButton_auditoria_actividad.setToolTip(
+            "Consultar inicios de sesión, búsquedas, cambios y exportaciones"
+        )
+        self.ui.pushButton_auditoria_actividad.clicked.connect(
+            self.abrir_dialogo_auditoria_actividad
+        )
+        self.seccion_periodica.agregar_widget(
+            self.ui.pushButton_auditoria_actividad
+        )
+
         # Crear botón "Crear Plantilla" dinámicamente
         self.ui.pushButton_crea_plantilla = QPushButton("Crear Plantilla", self.ui.centralwidget)
         self.ui.pushButton_crea_plantilla.setObjectName("pushButton_crea_plantilla")
@@ -1250,6 +1270,26 @@ class VentanaPrincipal(QMainWindow):
         self._dialogo_estadisticas.show()
         self._dialogo_estadisticas.raise_()
         self._dialogo_estadisticas.activateWindow()
+
+    def abrir_dialogo_auditoria_actividad(self):
+        from controller.dialogo_auditoria_actividad import DialogoAuditoriaActividad
+
+        if getattr(self, "_dialogo_auditoria_actividad", None) is not None:
+            try:
+                if self._dialogo_auditoria_actividad.isVisible():
+                    self._dialogo_auditoria_actividad.raise_()
+                    self._dialogo_auditoria_actividad.activateWindow()
+                    return
+            except RuntimeError:
+                self._dialogo_auditoria_actividad = None
+
+        self._dialogo_auditoria_actividad = DialogoAuditoriaActividad(parent=self)
+        self._dialogo_auditoria_actividad.finished.connect(
+            lambda: setattr(self, "_dialogo_auditoria_actividad", None)
+        )
+        self._dialogo_auditoria_actividad.show()
+        self._dialogo_auditoria_actividad.raise_()
+        self._dialogo_auditoria_actividad.activateWindow()
 
     def abrir_dialogo_crear_plantilla(self):
         from controller.dialogo_crear_plantilla import DialogoCrearPlantilla
@@ -2353,6 +2393,17 @@ class VentanaEdicionRegistro(QDialog):
         self.id_registro = id_registro
         self.ruta_db = ruta_db      # 👈 AHORA SÍ, PRIMERO
         self.campos = {}
+        self.gestor_planillas = gestor_planillas
+        self._exportacion_realizada = False
+        if gestor_planillas is not None:
+            try:
+                self._exportacion_realizada = gestor_planillas.registro_exportado(
+                    self.base, self.id_registro
+                )
+            except Exception:
+                logging.exception(
+                    "No se pudo consultar si el registro ya fue exportado a planilla"
+                )
 
         # ---------- VALIDACIÓN ----------
         if not isinstance(self.ruta_db, str) or not os.path.exists(self.ruta_db):
@@ -2421,17 +2472,13 @@ class VentanaEdicionRegistro(QDialog):
             btn_exportar.setStyleSheet(_push_style())
             btn_exportar.setAutoDefault(False)
             btn_exportar.setToolTip(
-                "Pregunta si crear una planilla nueva o usar una existente y "
-                "guarda el HTML imprimible solo, en la carpeta impresiones. "
+                "Exporta este registro a una planilla. Si ya se exportó, "
+                "pregunta antes de repetir la exportación. "
                 "El control total de impresión está en el botón "
                 "«Imprimir planilla» de la ventana principal"
             )
-            btn_exportar.clicked.connect(lambda: gestor_planillas.exportar_desde_editor(
-                self, self.base, self.id_registro, {
-                    campo: widget.currentText() if isinstance(widget, QComboBox) else widget.text()
-                    for campo, widget in self.campos.items()
-                }
-            ))
+            self.btn_exportar_planilla = btn_exportar
+            btn_exportar.clicked.connect(self.exportar_a_planilla)
             layout.addRow(btn_exportar)
 
         btn_guardar = QPushButton("Guardar cambios")
@@ -2440,6 +2487,35 @@ class VentanaEdicionRegistro(QDialog):
         btn_guardar.setAutoDefault(False)
 
         layout.addRow(btn_guardar) 
+
+    def exportar_a_planilla(self):
+        if self.gestor_planillas is None:
+            return
+        if self._exportacion_realizada:
+            respuesta = QMessageBox.question(
+                self,
+                "Registro ya exportado",
+                "Este registro ya fue exportado a una planilla de impresión. "
+                "¿Desea exportarlo nuevamente?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if respuesta != QMessageBox.StandardButton.Yes:
+                return
+
+        datos = {
+            campo: (
+                widget.currentText()
+                if isinstance(widget, QComboBox)
+                else widget.text()
+            )
+            for campo, widget in self.campos.items()
+        }
+        exportado = self.gestor_planillas.exportar_desde_editor(
+            self, self.base, self.id_registro, datos
+        )
+        if exportado:
+            self._exportacion_realizada = True
 
     def guardar_cambios(self):
         
@@ -2450,6 +2526,18 @@ class VentanaEdicionRegistro(QDialog):
                 f"No existe la base:\n{self.ruta_db}"
             )
             return
+
+        if not self._exportacion_realizada:
+            respuesta = QMessageBox.question(
+                self,
+                "Registro sin exportar",
+                "Este registro no se exportó a una planilla de impresión. "
+                "¿Desea continuar guardando los cambios sin exportarlo?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if respuesta != QMessageBox.StandardButton.Yes:
+                return
 
         columnas = list(self.campos.keys())
         valores = []

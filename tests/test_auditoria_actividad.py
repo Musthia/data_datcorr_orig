@@ -1,4 +1,5 @@
 from controller import auditoria_actividad as audit
+from types import SimpleNamespace
 
 
 def test_registra_consulta_y_filtra_eventos(tmp_path, monkeypatch):
@@ -38,3 +39,33 @@ def test_instrumenta_mutaciones_dao_sin_datos_de_campos(tmp_path, monkeypatch):
     assert [fila["registro_id"] for fila in reversed(filas)] == ["14", "14", "14"]
     assert all("secreto" not in str(fila) and "privado" not in str(fila)
                for fila in filas)
+
+
+def test_auditoria_actividad_se_separa_de_estadisticas(monkeypatch):
+    from PySide6.QtWidgets import QApplication, QTabWidget, QWidget
+    from controller.dialogo_estadisticas import DialogoEstadisticas
+    from controller.dialogo_auditoria_actividad import DialogoAuditoriaActividad
+
+    app = QApplication.instance() or QApplication([])
+    tabs = QTabWidget()
+    movimiento, reportes, actividad = QWidget(), QWidget(), QWidget()
+    tabs.addTab(movimiento, "Auditoría de movimientos")
+    tabs.addTab(reportes, "Reportes de verificados")
+    tabs.addTab(actividad, "Tab temporal")
+    dialogo = SimpleNamespace(
+        tabs=tabs,
+        _tab_auditoria=movimiento,
+        _tab_verificados=reportes,
+        _cargar_campos_busqueda=lambda base: None,
+    )
+
+    DialogoEstadisticas._limpiar_tabs(dialogo)
+    DialogoEstadisticas._restaurar_tabs_fijas(dialogo, "IPS")
+    assert tabs.count() == 2
+    assert tabs.indexOf(actividad) == -1
+
+    monkeypatch.setattr(audit, "consultar_eventos", lambda **kwargs: [])
+    ventana = DialogoAuditoriaActividad()
+    assert ventana.windowTitle() == "Auditoría de actividad"
+    assert ventana.tabla.columnCount() == 8
+    assert ventana.tabla.rowCount() == 0

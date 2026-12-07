@@ -44,6 +44,12 @@ class PlanillasImpresionTests(unittest.TestCase):
         self.assertEqual(self.gestor.ruta, self.carpeta / "planillas_impresion.db")
         self.assertTrue(self.gestor.ruta.is_file())
 
+    def test_base_legacy_se_abre_con_ruta_unc_nativa(self):
+        ruta_unc = r"\\192.168.109.120\datos\impresiones\planillas_impresion.sqlite3"
+        with patch.object(self.pi.sqlite3, "connect") as conectar:
+            self.pi._conectar_base_legacy(ruta_unc)
+        conectar.assert_called_once_with(ruta_unc, uri=False, timeout=30.0)
+
     def test_una_tabla_por_planilla(self):
         self.gestor.agregar(
             "IPS", "1", {"denominacion": "Perez Juan"}, nombre_nuevo="pedido"
@@ -118,6 +124,14 @@ class PlanillasImpresionTests(unittest.TestCase):
         self.assertTrue(all(fila["registro_id"] in ("", "18") for fila in eventos))
         resumen = self.gestor.resumen_auditoria(eventos)
         self.assertEqual(resumen["total_eventos"], len(eventos))
+
+    def test_consulta_si_un_registro_ya_fue_exportado(self):
+        self.assertFalse(self.gestor.registro_exportado("IPS", "18"))
+        self.gestor.agregar(
+            "IPS", "18", {"denominacion": "Perez Juan"}, nombre_nuevo="pedido"
+        )
+        self.assertTrue(self.gestor.registro_exportado("IPS", "18"))
+        self.assertFalse(self.gestor.registro_exportado("IPS", "19"))
 
     def test_migra_extension_sqlite3_sin_borrar_origen(self):
         self.gestor.agregar(

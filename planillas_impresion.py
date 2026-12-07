@@ -37,6 +37,12 @@ NOMBRE_BASE_ANTERIOR = "planillas_impresion.sqlite3"
 # Base anterior (junto a User_data.db) con las planillas ya exportadas.
 RUTA_BASE_ANTERIOR = Path("database") / NOMBRE_BASE_ANTERIOR
 
+
+def _conectar_base_legacy(ruta):
+    """Abre una DB legado mediante ruta nativa, compatible con rutas UNC."""
+    return sqlite3.connect(str(ruta), uri=False, timeout=30.0)
+
+
 _ESQUEMA = """
     CREATE TABLE IF NOT EXISTS planillas (
         id INTEGER PRIMARY KEY,
@@ -124,7 +130,11 @@ class GestorPlanillas:
         origen = next((ruta for ruta in candidatos if ruta.is_file()), None)
         if origen is None:
             return
-        src = sqlite3.connect(f"file:{origen.as_posix()}?mode=ro", uri=True)
+        # No convertir una ruta UNC (\\servidor\recurso) a URI file://:
+        # SQLite interpreta el nombre del servidor como autoridad URI y falla
+        # con "invalid uri authority". La ruta nativa existente se abre solo
+        # como origen de backup; nunca se escribe en ella.
+        src = _conectar_base_legacy(origen)
         dst = sqlite3.connect(self.ruta)
         try:
             src.backup(dst)
@@ -158,7 +168,8 @@ class GestorPlanillas:
         if not origen.is_file():
             return True
         try:
-            vieja = sqlite3.connect(f"file:{origen.as_posix()}?mode=ro", uri=True)
+            # Usar ruta nativa para que también funcione en carpetas UNC.
+            vieja = _conectar_base_legacy(origen)
         except (OSError, sqlite3.Error) as exc:
             logging.warning("No se pudo leer la base anterior de planillas: %s", exc)
             return False
@@ -252,6 +263,14 @@ class GestorPlanillas:
         # Guardado automático del HTML imprimible con cada fila exportada.
         self.actualizar_html(planilla)
         return nombre
+
+    def registro_exportado(self, base, registro_id):
+        """Indica si el registro ya se agregó al menos una vez a una planilla."""
+        with self.conectar() as conn:
+            return conn.execute(
+                "SELECT 1 FROM filas_origen WHERE base = ? AND registro_id = ? LIMIT 1",
+                (str(base or ""), str(registro_id or "")),
+            ).fetchone() is not None
 
     def _insertar_fila(self, conn, planilla, datos, base, registro_id):
         pares = self._columnas_de(datos)
@@ -389,6 +408,15 @@ class GestorPlanillas:
                 base=", ".join(bases), cantidad_filas=total,
                 destino=destino,
             )
+        try:
+            from controller.auditoria_actividad import registrar_evento as registrar_central
+            registrar_central(
+                f"PLANILLA_{evento}", origen="planillas_impresion",
+                base=", ".join(bases) or None,
+                detalle=f"filas={total}",
+            )
+        except Exception:
+            logging.exception("No se pudo centralizar la auditoría de planillas")
 
     def consultar_auditoria(
         self, *, desde=None, hasta=None, usuario=None,
@@ -681,7 +709,7 @@ tr {{ break-inside: avoid; }}
                         0, False,
                     )
                     if not ok:
-                        return
+                        return False
                     self.consulta_realizada = True
                     for fila in existentes:
                         if seleccion == self.etiqueta(fila):
@@ -694,20 +722,21 @@ tr {{ break-inside: avoid; }}
                         self._nombre_sugerido(base),
                     )
                     if nombre is None:
-                        return
+                        return False
                     nombre_nuevo = nombre
 
             nombre = self.agregar(base, registro_id, datos, nombre_nuevo)
             ruta = self.ruta_html(self.planilla_activa)
         except (OSError, sqlite3.Error, ValueError) as exc:
             self.mostrar_error(parent, exc)
-            return
+            return False
 
         # Aviso de importación: no pide aceptación, se cierra solo.
         self.avisar(
             parent, "Fila importada",
             f"Agregada a «{nombre}» · HTML guardado en {ruta}",
         )
+        return True
 
     def abrir_gestor(self, parent):
         """Permite imprimir o seguir cargando una planilla (actual o vieja)."""

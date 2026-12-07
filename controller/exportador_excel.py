@@ -214,6 +214,16 @@ def exportar_seleccion(view, parent=None):
 
         # Guardar
         wb.save(ruta)
+        try:
+            from controller.auditoria_actividad import registrar_evento
+            base = getattr(parent, "base_actual", None) if parent else None
+            registrar_evento(
+                "EXPORTACION", origen="exportador_excel", base=base,
+                detalle=f"formato=xlsx; filas={len(filas)}",
+            )
+        except Exception:
+            import logging
+            logging.exception("No se pudo registrar la exportación en auditoría")
 
         QMessageBox.information(
             parent,
