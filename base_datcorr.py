@@ -2,7 +2,6 @@
 
 from PySide6.QtWidgets import QMainWindow, QMessageBox, QApplication
 from PySide6.QtGui import QIcon
-from PySide6.QtCore import Qt, QTimer
 import sqlite3
 import os
 import sys
@@ -55,19 +54,6 @@ def iniciar_aplicacion_principal(*args, **kwargs):
     from ventana_principal import VentanaPrincipal
     ventana = VentanaPrincipal(*args, **kwargs)
     ventana.show()
-    # Recordatorio informativo breve: la comprobación de todas las bases es
-    # una herramienta manual de Herramientas Avanzadas, no una tarea de inicio.
-    aviso = QMessageBox(ventana)
-    aviso.setWindowTitle("Auditoría de bases")
-    aviso.setIcon(QMessageBox.Icon.Information)
-    aviso.setText(
-        "La verificación de auditoría es manual. "
-        "Puede ejecutarla desde Herramientas Avanzadas cuando lo considere."
-    )
-    aviso.setStandardButtons(QMessageBox.StandardButton.Ok)
-    aviso.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
-    QTimer.singleShot(0, aviso.open)
-    QTimer.singleShot(2000, aviso.accept)
     return ventana
 
 

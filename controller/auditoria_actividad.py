@@ -2,11 +2,34 @@
 from __future__ import annotations
 
 from datetime import datetime
+import inspect
 import logging
 from functools import wraps
 
 logger = logging.getLogger(__name__)
 _INSTRUMENTADOS = set()
+
+
+def _detalle_mutacion(original, accion, args, kwargs, registro_id):
+    """Describe los valores enviados al DAO, sin duplicar secretos ni binarios."""
+    if accion == "ELIMINACION":
+        return f"registro_id={registro_id}"
+    parametros = inspect.signature(original).bind(*args, **kwargs).arguments
+    if accion == "EDICION":
+        columna = parametros.get("columna", parametros.get("campo"))
+        valor = parametros.get("valor")
+        parametros = {str(columna): valor} if columna is not None else {}
+    partes = []
+    for nombre, valor in parametros.items():
+        if nombre in ("id_registro", "registro_id"):
+            continue
+        if any(s in nombre.lower() for s in ("password", "contrasena", "contraseña", "clave", "token")):
+            partes.append(f"{nombre}=[reservado]")
+        elif isinstance(valor, (bytes, bytearray, memoryview)):
+            partes.append(f"{nombre}=[datos binarios: {len(valor)} bytes]")
+        else:
+            partes.append(f"{nombre}={valor}")
+    return "; ".join(partes) or f"registro_id={registro_id}"
 
 
 def instrumentar_dao(dao, base, *, origen="plantilla"):
@@ -24,11 +47,14 @@ def instrumentar_dao(dao, base, *, origen="plantilla"):
         def envuelto(*args, __original=original, __accion=accion, **kwargs):
             resultado = __original(*args, **kwargs)
             registro_id = resultado if __accion == "ALTA" else (
-                args[0] if args else None
+                args[0] if args else kwargs.get("id_registro", kwargs.get("registro_id"))
             )
             try:
                 registrar_evento(__accion, origen=origen, base=base,
-                                 registro_id=registro_id)
+                                 registro_id=registro_id,
+                                 detalle=_detalle_mutacion(
+                                     __original, __accion, args, kwargs, registro_id
+                                 ))
             except Exception:
                 logger.exception("No se pudo persistir evento de actividad %s", __accion)
             return resultado
@@ -43,8 +69,8 @@ def ruta_auditoria():
 
 
 def registrar_evento(accion, *, usuario=None, origen=None, base=None,
-                    registro_id=None, detalle=None):
-    """Persiste un evento sin datos sensibles; errores se propagan al llamador."""
+                     registro_id=None, detalle=None):
+    """Persiste un evento; errores se propagan al llamador."""
     from controller.sesion_usuario import nombre_sesion
     from database.conexion import get_conn
     usuario = usuario or nombre_sesion()

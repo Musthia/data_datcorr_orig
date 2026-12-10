@@ -764,8 +764,6 @@ class VentanaPrincipal(QMainWindow):
 
         try:
             from controller.auditoria_actividad import registrar_evento
-            registrar_evento("BUSQUEDA_RANGO", origen="ventana_principal",
-                             base=base, detalle="criterio numerico")
             conn = get_conn_raw(ruta_db)
             cursor = conn.cursor()
 
@@ -829,6 +827,9 @@ class VentanaPrincipal(QMainWindow):
                         pass
 
             logging.debug(f"[BUSCAR RANGO] num={num_buscar} resultados={len(resultados)}")
+            registrar_evento("BUSQUEDA_RANGO", origen="ventana_principal",
+                             base=base,
+                             detalle=f"rango={num_buscar}; resultados={len(resultados)}")
 
             if not resultados:
                 QMessageBox.information(
@@ -860,10 +861,6 @@ class VentanaPrincipal(QMainWindow):
             QMessageBox.warning(self, "Campo vacío",
                                 "Ingrese el texto a buscar dentro de los PDF (OCR).")
             return
-        from controller.auditoria_actividad import registrar_evento
-        registrar_evento("BUSQUEDA_OCR", origen="ventana_principal",
-                         detalle="busqueda de texto en PDF")
-
         try:
             from controller.buscador_ocr import (
                 buscar_texto_en_pdfs, diagnostico_ocr, listar_pdfs,
@@ -944,6 +941,9 @@ class VentanaPrincipal(QMainWindow):
             logging.debug("[BUSCAR OCR] cancelado por usuario")
             return
 
+        from controller.auditoria_actividad import registrar_evento
+        registrar_evento("BUSQUEDA_OCR", origen="ventana_principal",
+                         detalle=f"texto={texto}; pdfs={len(pdfs)}; resultados={len(resultados)}")
         logging.debug(f"[BUSCAR OCR] texto='{texto}' resultados={len(resultados)}")
 
         if not resultados:
@@ -2043,8 +2043,6 @@ class VentanaPrincipal(QMainWindow):
 
         try:
             from controller.auditoria_actividad import registrar_evento
-            registrar_evento("BUSQUEDA", origen="ventana_principal", base=base,
-                             detalle="consulta de registros")
             conn = get_conn_raw(ruta_db)
             cursor = conn.cursor()
 
@@ -2073,6 +2071,8 @@ class VentanaPrincipal(QMainWindow):
             resultados = cursor.fetchall()
             conn.close()
 
+            registrar_evento("BUSQUEDA", origen="ventana_principal", base=base,
+                             detalle=f"criterio={criterio}; resultados={len(resultados)}")
             logging.debug(f"[BUSCAR] filas encontradas={len(resultados)}")
 
             if not resultados:

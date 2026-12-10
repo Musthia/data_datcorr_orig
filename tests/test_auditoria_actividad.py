@@ -13,7 +13,7 @@ def test_registra_consulta_y_filtra_eventos(tmp_path, monkeypatch):
     assert filas[0]["usuario"] == "Ana"
 
 
-def test_instrumenta_mutaciones_dao_sin_datos_de_campos(tmp_path, monkeypatch):
+def test_instrumenta_mutaciones_dao_con_datos_reales(tmp_path, monkeypatch):
     monkeypatch.setattr(audit, "ruta_auditoria", lambda: tmp_path / "actividad.db")
 
     class DAO:
@@ -37,8 +37,39 @@ def test_instrumenta_mutaciones_dao_sin_datos_de_campos(tmp_path, monkeypatch):
         "ALTA", "EDICION", "ELIMINACION"
     ]
     assert [fila["registro_id"] for fila in reversed(filas)] == ["14", "14", "14"]
-    assert all("secreto" not in str(fila) and "privado" not in str(fila)
-               for fila in filas)
+    assert [fila["detalle"] for fila in reversed(filas)] == [
+        "dato=secreto", "nombre=dato privado", "registro_id=14"
+    ]
+
+
+def test_detalle_dao_kwargs_y_datos_reservados(tmp_path, monkeypatch):
+    monkeypatch.setattr(audit, "ruta_auditoria", lambda: tmp_path / "actividad.db")
+
+    class DAO:
+        def insertar(self, nombre, contrasena, imagen):
+            return 5
+
+        def actualizar(self, id_registro, columna, valor):
+            return None
+
+        def eliminar(self, id_registro):
+            raise ValueError("no se eliminó")
+
+    dao = DAO()
+    audit.instrumentar_dao(dao, "IPS")
+    dao.insertar(nombre="Ana", contrasena="clave privada", imagen=b"\x00\x01")
+    dao.actualizar(id_registro=5, columna="estado", valor="Activo")
+    try:
+        dao.eliminar(5)
+    except ValueError:
+        pass
+
+    filas = list(reversed(audit.consultar_eventos()))
+    assert [fila["detalle"] for fila in filas] == [
+        "nombre=Ana; contrasena=[reservado]; imagen=[datos binarios: 2 bytes]",
+        "estado=Activo",
+    ]
+    assert [fila["registro_id"] for fila in filas] == ["5", "5"]
 
 
 def test_auditoria_actividad_se_separa_de_estadisticas(monkeypatch):
