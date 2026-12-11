@@ -234,6 +234,12 @@ class DynamicTemplateWidget(QWidget):
                 )
                 record_id = cursor.lastrowid
                 conn.commit()
+            from controller.auditoria_actividad import detalle_campos, registrar_evento_seguro
+            registrar_evento_seguro(
+                "ALTA", origen="plantilla_dinamica", base=self._db_path.stem,
+                registro_id=record_id,
+                detalle=detalle_campos(dict(zip(columns, values))),
+            )
             self._agregar_fila_sesion(values, record_id)
             self._limpiar_despues_guardar()
             from controller.helpers_campos import enfocar_campo_seleccionado
@@ -242,13 +248,17 @@ class DynamicTemplateWidget(QWidget):
             QMessageBox.critical(self, "Error al guardar", str(exc))
 
     def _agregar_fila_sesion(self, values: list[str], record_id):
-        row = self.table.rowCount()
-        self.table.insertRow(row)
-        for column, value in enumerate(values):
-            item = QTableWidgetItem("" if value is None else str(value))
-            item.setData(Qt.ItemDataRole.UserRole, record_id)
-            self.table.setItem(row, column, item)
-        self.table.selectRow(row)
+        previo = self.table.blockSignals(True)
+        try:
+            row = self.table.rowCount()
+            self.table.insertRow(row)
+            for column, value in enumerate(values):
+                item = QTableWidgetItem("" if value is None else str(value))
+                item.setData(Qt.ItemDataRole.UserRole, record_id)
+                self.table.setItem(row, column, item)
+            self.table.selectRow(row)
+        finally:
+            self.table.blockSignals(previo)
 
     def _celda_editada(self, item: QTableWidgetItem):
         record_id = item.data(Qt.ItemDataRole.UserRole)
@@ -258,6 +268,14 @@ class DynamicTemplateWidget(QWidget):
         field_name = self._fields[column].name
         try:
             with get_conn(str(self._db_path)) as conn:
+                anterior = conn.execute(
+                    f"SELECT {_quote_identifier(field_name)} "
+                    f"FROM {_quote_identifier(TABLE_NAME)} "
+                    f"WHERE {_quote_identifier(self._id_column)} = ?",
+                    (record_id,),
+                ).fetchone()
+                if anterior is None or anterior[0] == item.text():
+                    return
                 conn.execute(
                     f"UPDATE {_quote_identifier(TABLE_NAME)} "
                     f"SET {_quote_identifier(field_name)} = ? "
@@ -265,6 +283,12 @@ class DynamicTemplateWidget(QWidget):
                     (item.text(), record_id),
                 )
                 conn.commit()
+            from controller.auditoria_actividad import detalle_campos, registrar_evento_seguro
+            registrar_evento_seguro(
+                "EDICION", origen="plantilla_dinamica", base=self._db_path.stem,
+                registro_id=record_id,
+                detalle=detalle_campos({field_name: item.text()}),
+            )
         except Exception as exc:
             QMessageBox.critical(self, "Error al editar fila", str(exc))
 
@@ -293,6 +317,12 @@ class DynamicTemplateWidget(QWidget):
                     (record_id,),
                 )
                 conn.commit()
+            from controller.auditoria_actividad import registrar_evento_seguro
+            registrar_evento_seguro(
+                "ELIMINACION", origen="plantilla_dinamica",
+                base=self._db_path.stem, registro_id=record_id,
+                detalle=f"registro_id={record_id}",
+            )
             self.table.removeRow(row)
         except Exception as exc:
             QMessageBox.critical(self, "Error al eliminar fila", str(exc))

@@ -23,7 +23,7 @@ bin/
 scripts/
 include/
 recursos/
-pdf_email/
+pdf/
 pyvenv.cfg
 
 # =========================

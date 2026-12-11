@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QPushButton,
     QFormLayout,
+    QFileDialog,
     QMessageBox,
     QInputDialog,
     QTreeView,
@@ -43,6 +44,7 @@ from PySide6.QtCore import (
     Signal,
     QThread,
     QSortFilterProxyModel,
+    QUrl,
 )
 
 # =========================
@@ -53,6 +55,7 @@ from PySide6.QtGui import (
     QAction,
     QColor,
     QCursor,
+    QDesktopServices,
     QStandardItemModel,
     QStandardItem,
 )
@@ -393,6 +396,22 @@ class VentanaPrincipal(QMainWindow):
         self.ui.pushButton_lectura_email.clicked.connect(self.abrir_lector_email)
         self.seccion_basica.agregar_widget(self.ui.pushButton_lectura_email)
 
+        self.ui.pushButton_cargar_pdfs_ocr = QPushButton(
+            "Cargar PDF para OCR", self.ui.centralwidget
+        )
+        self.ui.pushButton_cargar_pdfs_ocr.setObjectName(
+            "pushButton_cargar_pdfs_ocr"
+        )
+        self.ui.pushButton_cargar_pdfs_ocr.setCursor(
+            QCursor(Qt.CursorShape.PointingHandCursor)
+        )
+        self.ui.pushButton_cargar_pdfs_ocr.setStyleSheet(_push_style())
+        self.ui.pushButton_cargar_pdfs_ocr.setToolTip(
+            "Copiar archivos PDF a pdf para consultarlos con la búsqueda OCR"
+        )
+        self.ui.pushButton_cargar_pdfs_ocr.clicked.connect(self.cargar_pdfs_ocr)
+        self.seccion_basica.agregar_widget(self.ui.pushButton_cargar_pdfs_ocr)
+
         # 4. Grupo colapsable: Herramientas Avanzadas
         self.seccion_periodica = WidgetColapsable(titulo="Herramientas Avanzadas", parent=self)
         self.seccion_periodica.toggle_button.setStyleSheet(_push_style())
@@ -559,7 +578,7 @@ class VentanaPrincipal(QMainWindow):
         col_rango.addWidget(self._entry_buscar_rango)
         fila_buscadores.addLayout(col_rango, 2)
 
-        # Columna: Buscar texto OCR (pdf_email)
+        # Columna: Buscar texto OCR (pdf)
         col_ocr = QVBoxLayout()
         col_ocr.setSpacing(2)
         self._lbl_ocr = QLabel("Buscar texto OCR (PDF):")
@@ -572,14 +591,14 @@ class VentanaPrincipal(QMainWindow):
         self._entry_buscar_ocr.setObjectName("entry_buscar_ocr")
         self._entry_buscar_ocr.setPlaceholderText("Ej: limpieza… (Enter)")
         self._entry_buscar_ocr.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._entry_buscar_ocr.setToolTip("Busca texto dentro de los PDF de pdf_email (texto nativo + OCR)")
+        self._entry_buscar_ocr.setToolTip("Busca texto dentro de los PDF de pdf (texto nativo + OCR)")
         self._entry_buscar_ocr.returnPressed.connect(self._buscar_por_ocr)
         fila_ocr_campo.addWidget(self._entry_buscar_ocr, 1)
         self._btn_buscar_ocr = QPushButton("Buscar OCR")
         self._btn_buscar_ocr.setObjectName("pushButton_buscar_ocr")
         self._btn_buscar_ocr.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self._btn_buscar_ocr.setStyleSheet(_push_style())
-        self._btn_buscar_ocr.setToolTip("Busca dentro del texto por OCR en pdf_email y abre el visor")
+        self._btn_buscar_ocr.setToolTip("Busca dentro del texto por OCR en pdf y abre el visor")
         self._btn_buscar_ocr.clicked.connect(self._buscar_por_ocr)
         fila_ocr_campo.addWidget(self._btn_buscar_ocr, 0)
         col_ocr.addLayout(fila_ocr_campo)
@@ -623,6 +642,26 @@ class VentanaPrincipal(QMainWindow):
         )
         fila_switch.addWidget(
             self.ui.pushButton_imprimir_planilla,
+            alignment=Qt.AlignmentFlag.AlignLeft,
+        )
+        self.ui.pushButton_abrir_carpeta_impresiones = QPushButton(
+            "Abrir carpeta de impresiones", self.ui.centralwidget
+        )
+        self.ui.pushButton_abrir_carpeta_impresiones.setObjectName(
+            "pushButton_abrir_carpeta_impresiones"
+        )
+        self.ui.pushButton_abrir_carpeta_impresiones.setCursor(
+            QCursor(Qt.CursorShape.PointingHandCursor)
+        )
+        self.ui.pushButton_abrir_carpeta_impresiones.setStyleSheet(_push_style())
+        self.ui.pushButton_abrir_carpeta_impresiones.setToolTip(
+            "Abrir la carpeta donde se guardan las planillas de impresión"
+        )
+        self.ui.pushButton_abrir_carpeta_impresiones.clicked.connect(
+            self.abrir_carpeta_impresiones
+        )
+        fila_switch.addWidget(
+            self.ui.pushButton_abrir_carpeta_impresiones,
             alignment=Qt.AlignmentFlag.AlignLeft,
         )
         self._actualizar_boton_imprimir()
@@ -850,8 +889,38 @@ class VentanaPrincipal(QMainWindow):
             logging.exception("[BUSCAR RANGO] Error")
             QMessageBox.critical(self, "Error", str(e))
 
+    def cargar_pdfs_ocr(self):
+        """Carga varios PDF en la misma carpeta que consulta el buscador OCR."""
+        rutas, _ = QFileDialog.getOpenFileNames(
+            self, "Seleccionar PDF para OCR", "", "Archivos PDF (*.pdf)"
+        )
+        if not rutas:
+            return
+        try:
+            from controller.cargador_pdfs_ocr import importar_pdfs
+            from controller.buscador_ocr import preparar_carpeta_pdf
+            from controller.auditoria_actividad import registrar_evento_seguro
+
+            carpeta = preparar_carpeta_pdf()
+            importados, errores = importar_pdfs(rutas, carpeta=carpeta)
+            for ruta in importados:
+                registrar_evento_seguro(
+                    "CARGA_PDF_OCR", origen="ventana_principal",
+                    detalle=f"archivo={ruta.name}",
+                )
+            mensaje = f"PDF disponibles para búsqueda OCR: {len(importados)}\nCarpeta: {carpeta}"
+            if errores:
+                mensaje += "\n\nNo se pudieron cargar:\n" + "\n".join(errores[:10])
+            if errores:
+                QMessageBox.warning(self, "Carga de PDF para OCR", mensaje)
+            else:
+                QMessageBox.information(self, "Carga de PDF para OCR", mensaje)
+        except Exception as exc:
+            logging.exception("Error al cargar archivos PDF para OCR")
+            QMessageBox.critical(self, "Carga de PDF para OCR", str(exc))
+
     def _buscar_por_ocr(self):
-        """Busca texto dentro de pdf_email (texto nativo + OCR) y abre el visor."""
+        """Busca texto dentro de pdf (texto nativo + OCR) y abre el visor."""
         texto = ""
         try:
             texto = self._entry_buscar_ocr.text().strip()
@@ -876,14 +945,50 @@ class VentanaPrincipal(QMainWindow):
             QMessageBox.information(
                 self, "Sin PDFs",
                 f"No hay archivos .pdf en la carpeta:\n{carpeta}\n\n"
-                f"Copie los PDF junto al exe en pdf_email/ "
+                f"Copie los PDF junto al exe en pdf/ "
                 f"y repita la búsqueda.")
             return
 
         # Pre-chequeo de Tesseract (el instalador no siempre queda en PATH).
         # Sin él, los PDF escaneados no dan texto y la búsqueda sale vacía.
         diag = diagnostico_ocr()
+        if diag.get("error", "").startswith("pytesseract no instalado"):
+            QMessageBox.critical(
+                self, "Dependencia OCR faltante",
+                "La aplicación no incluye la biblioteca Python de OCR. "
+                "El instalador de Tesseract no resuelve este problema:\n"
+                + diag["error"],
+            )
+            return
         if not diag.get("exe"):
+            from controller.requisitos_sistema import buscar_instalador, instalar
+            instalador = buscar_instalador("tesseract")
+            if instalador is not None:
+                instalar_ahora = QMessageBox.question(
+                    self, "Instalar Tesseract OCR",
+                    "Tesseract OCR no está disponible en esta PC. Se necesita "
+                    "para consultar PDF escaneados; los PDF con texto nativo "
+                    "pueden consultarse sin él.\n\n"
+                    f"Instalador disponible: {instalador}\n\n"
+                    "¿Desea instalarlo en esta PC? Windows solicitará permiso "
+                    "de administrador. La instalación no se hace en el servidor.",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No,
+                )
+                if instalar_ahora == QMessageBox.StandardButton.Yes:
+                    try:
+                        instalar("tesseract")
+                    except Exception as exc:
+                        QMessageBox.critical(
+                            self, "Instalación de Tesseract", str(exc)
+                        )
+                    else:
+                        QMessageBox.information(
+                            self, "Instalación de Tesseract",
+                            "Complete el instalador y repita la búsqueda OCR. "
+                            "Si no se detecta Tesseract, reinicie la aplicación.",
+                        )
+                    return
             r = QMessageBox.warning(
                 self, "Tesseract no encontrado",
                 f"{diag.get('error')}\n\n"
@@ -960,7 +1065,7 @@ class VentanaPrincipal(QMainWindow):
                             "texto nativo.")
             QMessageBox.information(
                 self, "Sin resultados",
-                f"No se encontró '{texto}' dentro de los PDF de pdf_email.\n{detalle}")
+                f"No se encontró '{texto}' dentro de los PDF de pdf.\n{detalle}")
             return
 
         self._mostrar_resultados_ocr(texto, resultados)
@@ -991,7 +1096,7 @@ class VentanaPrincipal(QMainWindow):
         if not valido:
             visor = VisorOCR(parent=self)
             self._visor_ocr = visor
-            titulo = f"OCR pdf_email ({len(resultados)})"
+            titulo = f"OCR pdf ({len(resultados)})"
             self.ui.tabwidget_resultados_consulta.addTab(visor, titulo)
         else:
             idx = self.ui.tabwidget_resultados_consulta.indexOf(visor)
@@ -1431,6 +1536,16 @@ class VentanaPrincipal(QMainWindow):
             QMessageBox.critical(self, "Planillas de impresión", str(exc))
         finally:
             self._actualizar_boton_imprimir()
+
+    def abrir_carpeta_impresiones(self):
+        """Abre la carpeta que utiliza el gestor de planillas actual."""
+        try:
+            carpeta = self.gestor_planillas.carpeta
+            carpeta.mkdir(parents=True, exist_ok=True)
+            if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(carpeta))):
+                raise OSError(f"No se pudo abrir la carpeta: {carpeta}")
+        except Exception as exc:
+            QMessageBox.critical(self, "Carpeta de impresiones", str(exc))
 
     def _actualizar_boton_imprimir(self):
         """Deja visible en el botón la planilla que está recibiendo filas."""
@@ -2565,6 +2680,12 @@ class VentanaEdicionRegistro(QDialog):
             cursor.execute(query, valores + [self.id_registro])
             conn.commit()
             conn.close()
+            from controller.auditoria_actividad import detalle_campos, registrar_evento_seguro
+            registrar_evento_seguro(
+                "EDICION", origen="ventana_principal", base=self.base,
+                registro_id=self.id_registro,
+                detalle=detalle_campos(dict(zip(columnas, valores))),
+            )
 
             # 👉 emitir señal con los datos nuevos
             self.datos_actualizados.emit(

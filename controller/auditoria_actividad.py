@@ -7,7 +7,21 @@ import logging
 from functools import wraps
 
 logger = logging.getLogger(__name__)
-_INSTRUMENTADOS = set()
+
+
+def detalle_campos(campos):
+    """Formatea campos modificados sin incluir contraseñas ni datos binarios."""
+    partes = []
+    for nombre, valor in campos.items():
+        if nombre in ("id_registro", "registro_id"):
+            continue
+        if any(s in nombre.lower() for s in ("password", "contrasena", "contraseña", "clave", "token")):
+            partes.append(f"{nombre}=[reservado]")
+        elif isinstance(valor, (bytes, bytearray, memoryview)):
+            partes.append(f"{nombre}=[datos binarios: {len(valor)} bytes]")
+        else:
+            partes.append(f"{nombre}={valor}")
+    return "; ".join(partes)
 
 
 def _detalle_mutacion(original, accion, args, kwargs, registro_id):
@@ -19,17 +33,7 @@ def _detalle_mutacion(original, accion, args, kwargs, registro_id):
         columna = parametros.get("columna", parametros.get("campo"))
         valor = parametros.get("valor")
         parametros = {str(columna): valor} if columna is not None else {}
-    partes = []
-    for nombre, valor in parametros.items():
-        if nombre in ("id_registro", "registro_id"):
-            continue
-        if any(s in nombre.lower() for s in ("password", "contrasena", "contraseña", "clave", "token")):
-            partes.append(f"{nombre}=[reservado]")
-        elif isinstance(valor, (bytes, bytearray, memoryview)):
-            partes.append(f"{nombre}=[datos binarios: {len(valor)} bytes]")
-        else:
-            partes.append(f"{nombre}={valor}")
-    return "; ".join(partes) or f"registro_id={registro_id}"
+    return detalle_campos(parametros) or f"registro_id={registro_id}"
 
 
 def instrumentar_dao(dao, base, *, origen="plantilla"):
@@ -39,8 +43,9 @@ def instrumentar_dao(dao, base, *, origen="plantilla"):
     for metodo, accion in (("insertar", "ALTA"), ("actualizar", "EDICION"),
                            ("eliminar", "ELIMINACION")):
         original = getattr(dao, metodo, None)
-        clave = (id(dao), metodo)
-        if not callable(original) or clave in _INSTRUMENTADOS:
+        # El id() de un DAO destruido puede reutilizarse para otra plantilla.
+        # Marcar el método envuelto, no mantener IDs globales indefinidamente.
+        if not callable(original) or getattr(original, "_datcorr_auditado", False):
             continue
 
         @wraps(original)
@@ -59,8 +64,8 @@ def instrumentar_dao(dao, base, *, origen="plantilla"):
                 logger.exception("No se pudo persistir evento de actividad %s", __accion)
             return resultado
 
+        envuelto._datcorr_auditado = True
         setattr(dao, metodo, envuelto)
-        _INSTRUMENTADOS.add(clave)
 
 
 def ruta_auditoria():
@@ -94,6 +99,14 @@ def registrar_evento(accion, *, usuario=None, origen=None, base=None,
              None if registro_id is None else str(registro_id), detalle),
         )
         conn.commit()
+
+
+def registrar_evento_seguro(accion, **datos):
+    """No convierte una operación ya confirmada en un error de interfaz."""
+    try:
+        registrar_evento(accion, **datos)
+    except Exception:
+        logger.exception("No se pudo persistir evento de actividad %s", accion)
 
 
 def consultar_eventos(*, desde=None, hasta=None, usuario=None, accion=None,

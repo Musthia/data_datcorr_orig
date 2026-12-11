@@ -12,7 +12,9 @@ from unittest.mock import patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import (
+    QApplication, QMessageBox, QLineEdit, QPushButton, QVBoxLayout, QWidget,
+)
 
 from controller.creador_plantillas import _generar_dao_py, _generar_ui_xml, _generar_wrapper_py
 from controller.helpers_campos import instalar_navegacion_enter, instalar_retorno_foco_sesion
@@ -58,6 +60,36 @@ class GeneratedTemplateTests(unittest.TestCase):
     def rows(self):
         with closing(sqlite3.connect(self.db)) as conn:
             return conn.execute("SELECT primero, segundo, ultimo FROM Datcorr_database").fetchall()
+
+    def test_alias_de_ips_no_salta_ultimo_movimiento(self):
+        plantilla = QWidget()
+        plantilla.MAPEO_COLUMNAS_DB = {
+            "Egreso": "egreso",
+            "Últ. Mov.": "ultimo_movimiento",
+        }
+        layout = QVBoxLayout(plantilla)
+        egreso = QLineEdit(plantilla)
+        egreso.setObjectName("line_egreso")
+        ultimo = QLineEdit(plantilla)
+        ultimo.setObjectName("line_ult_mov")
+        boton = QPushButton("Guardar", plantilla)
+        for widget in (egreso, ultimo, boton):
+            layout.addWidget(widget)
+        plantilla.show()
+        self.app.processEvents()
+        self.addCleanup(plantilla.close)
+        instalar_navegacion_enter(plantilla)
+        egreso.setFocus()
+        QTest.keyClick(egreso, Qt.Key.Key_Return)
+        self.assertIs(self.app.focusWidget(), ultimo)
+        QTest.keyClick(ultimo, Qt.Key.Key_Return)
+        self.assertIs(self.app.focusWidget(), boton)
+
+        ultimo.setEnabled(False)
+        instalar_navegacion_enter(plantilla)
+        egreso.setFocus()
+        QTest.keyClick(egreso, Qt.Key.Key_Return)
+        self.assertIs(self.app.focusWidget(), boton)
 
     def test_enter_from_last_field_focuses_save_then_enter_saves_once(self):
         widget = self.make_widget()

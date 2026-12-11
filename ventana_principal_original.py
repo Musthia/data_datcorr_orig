@@ -535,7 +535,7 @@ class VentanaPrincipal(QMainWindow):
         col_rango.addWidget(self._entry_buscar_rango)
         fila_buscadores.addLayout(col_rango, 2)
 
-        # Columna: Buscar texto OCR (pdf_email)
+        # Columna: Buscar texto OCR (pdf)
         col_ocr = QVBoxLayout()
         col_ocr.setSpacing(2)
         self._lbl_ocr = QLabel("Buscar texto OCR (PDF):")
@@ -548,14 +548,14 @@ class VentanaPrincipal(QMainWindow):
         self._entry_buscar_ocr.setObjectName("entry_buscar_ocr")
         self._entry_buscar_ocr.setPlaceholderText("Ej: limpieza… (Enter)")
         self._entry_buscar_ocr.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._entry_buscar_ocr.setToolTip("Busca texto dentro de los PDF de pdf_email (texto nativo + OCR)")
+        self._entry_buscar_ocr.setToolTip("Busca texto dentro de los PDF de pdf (texto nativo + OCR)")
         self._entry_buscar_ocr.returnPressed.connect(self._buscar_por_ocr)
         fila_ocr_campo.addWidget(self._entry_buscar_ocr, 1)
         self._btn_buscar_ocr = QPushButton("Buscar OCR")
         self._btn_buscar_ocr.setObjectName("pushButton_buscar_ocr")
         self._btn_buscar_ocr.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self._btn_buscar_ocr.setStyleSheet(_push_style())
-        self._btn_buscar_ocr.setToolTip("Busca dentro del texto por OCR en pdf_email y abre el visor")
+        self._btn_buscar_ocr.setToolTip("Busca dentro del texto por OCR en pdf y abre el visor")
         self._btn_buscar_ocr.clicked.connect(self._buscar_por_ocr)
         fila_ocr_campo.addWidget(self._btn_buscar_ocr, 0)
         col_ocr.addLayout(fila_ocr_campo)
@@ -800,7 +800,7 @@ class VentanaPrincipal(QMainWindow):
             QMessageBox.critical(self, "Error", str(e))
 
     def _buscar_por_ocr(self):
-        """Busca texto dentro de pdf_email (texto nativo + OCR) y abre el visor."""
+        """Busca texto dentro de pdf (texto nativo + OCR) y abre el visor."""
         texto = ""
         try:
             texto = self._entry_buscar_ocr.text().strip()
@@ -826,7 +826,7 @@ class VentanaPrincipal(QMainWindow):
             QMessageBox.information(
                 self, "Sin PDFs",
                 f"No hay archivos .pdf en la carpeta:\n{carpeta}\n\n"
-                f"Copie los PDF junto al exe en pdf_email/ "
+                f"Copie los PDF junto al exe en pdf/ "
                 f"y repita la búsqueda.")
             return
 
@@ -907,7 +907,7 @@ class VentanaPrincipal(QMainWindow):
                             "texto nativo.")
             QMessageBox.information(
                 self, "Sin resultados",
-                f"No se encontró '{texto}' dentro de los PDF de pdf_email.\n{detalle}")
+                f"No se encontró '{texto}' dentro de los PDF de pdf.\n{detalle}")
             return
 
         self._mostrar_resultados_ocr(texto, resultados)
@@ -938,7 +938,7 @@ class VentanaPrincipal(QMainWindow):
         if not valido:
             visor = VisorOCR(parent=self)
             self._visor_ocr = visor
-            titulo = f"OCR pdf_email ({len(resultados)})"
+            titulo = f"OCR pdf ({len(resultados)})"
             self.ui.tabwidget_resultados_consulta.addTab(visor, titulo)
         else:
             idx = self.ui.tabwidget_resultados_consulta.indexOf(visor)

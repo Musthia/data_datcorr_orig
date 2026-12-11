@@ -10,6 +10,31 @@ import unicodedata
 from database.conexion import get_conn
 
 
+_ALIAS_LINE_EDIT = {
+    "ultimo_movimiento": "line_ult_mov",
+    "hh_cc": "line_hh_cc",
+    "n_lote": "line_n_lote",
+    "timbrado_fiscal": "line_timbrado_fiscal",
+    "nombre_apellido": "line_nombre_apellido",
+    "año": "line_ano",
+    "anio": "line_anio_listado_nuevo",
+    "señal": "line_senal",
+    "carpetas": "line_carpetas_listado_nuevo",
+    "caja": "line_caja_listado_nuevo",
+    "observacion": "line_observaciones_listado_nuevo",
+    "prefijo": "line_prefijo_listado_nuevo",
+    "legajo": "line_legajo_listado_nuevo",
+    "legajoo": "line_legajo_listado_nuevo",
+    "localidad": "line_localidad_listado_nuevo",
+    "entidad": "line_entidad_listado_nuevo",
+    "expediente": "line_expediente_listado_nuevo",
+    "documento": "line_documento_listado_nuevo",
+    "estado": "line_estado_listado_nuevo",
+    "ingreso": "line_ingreso_listado_nuevo",
+    "egreso": "line_egreso_listado_nuevo",
+}
+
+
 def _sanitize_widget_col(col):
     """Convierte db_col con ñ/acentos a nombre de widget ASCII: año -> ano"""
     try:
@@ -29,51 +54,7 @@ def aplicar_campos_habilitados(plantilla, campos_habilitados):
     habilitados = set(campos_habilitados)
     plantilla.campos_habilitados = habilitados
     for db_col in _todos_columnas_posibles(plantilla):
-        widget = None
-        sanit = _sanitize_widget_col(db_col)
-        sanit_lower = sanit.lower()
-        db_lower = db_col.lower()
-        alias = {
-            "ultimo_movimiento": "line_ult_mov",
-            "hh_cc": "line_hh_cc",
-            "n_lote": "line_n_lote",
-            "timbrado_fiscal": "line_timbrado_fiscal",
-            "nombre_apellido": "line_nombre_apellido",
-            "año": "line_ano",
-            "anio": "line_anio_listado_nuevo",
-            "señal": "line_senal",
-            "carpetas": "line_carpetas_listado_nuevo",
-            "caja": "line_caja_listado_nuevo",
-            "observacion": "line_observaciones_listado_nuevo",
-            "prefijo": "line_prefijo_listado_nuevo",
-            "legajo": "line_legajo_listado_nuevo",
-            "legajoo": "line_legajo_listado_nuevo",
-            "localidad": "line_localidad_listado_nuevo",
-            "entidad": "line_entidad_listado_nuevo",
-            "expediente": "line_expediente_listado_nuevo",
-            "documento": "line_documento_listado_nuevo",
-            "estado": "line_estado_listado_nuevo",
-            "ingreso": "line_ingreso_listado_nuevo",
-            "egreso": "line_egreso_listado_nuevo",
-        }
-        nombres_a_probar = []
-        if db_col in alias:
-            nombres_a_probar.append(alias[db_col])
-        nombres_a_probar.extend([
-            f"line_{sanit}", f"line_{sanit_lower}", f"line_{db_col}",
-            f"line_{db_lower}",
-        ])
-        mapeo = getattr(plantilla, "MAPEO_COLUMNAS_DB", {})
-        for display, mapped in mapeo.items():
-            if mapped == db_col:
-                nombres_a_probar.extend([
-                    f"line_{_sanitize_widget_col(display)}",
-                    f"line_{str(display).lower()}",
-                ])
-        for candidate in dict.fromkeys(nombres_a_probar):
-            widget = _find_line_edit(plantilla, candidate)
-            if widget is not None:
-                break
+        widget = _widget_campo(plantilla, db_col)
         if widget is None:
             continue
         if db_col not in habilitados:
@@ -121,6 +102,31 @@ def _find_line_edit(plantilla, object_name):
     for candidate in plantilla.findChildren(QLineEdit):
         if candidate.objectName() == object_name:
             return candidate
+    return None
+
+
+def _widget_campo(plantilla, db_col):
+    if hasattr(plantilla, "_widget_for_campo"):
+        try:
+            widget = plantilla._widget_for_campo(db_col)
+            if isinstance(widget, QLineEdit):
+                return widget
+        except Exception:
+            pass
+    sanit = _sanitize_widget_col(db_col)
+    nombres = [
+        _ALIAS_LINE_EDIT.get(db_col),
+        f"line_{sanit}", f"line_{sanit.lower()}",
+        f"line_{db_col}", f"line_{db_col.lower()}",
+    ]
+    for display, mapped in (getattr(plantilla, "MAPEO_COLUMNAS_DB", {}) or {}).items():
+        if mapped == db_col:
+            nombres.extend((f"line_{_sanitize_widget_col(display)}",
+                            f"line_{str(display).lower()}"))
+    for nombre in dict.fromkeys(n for n in nombres if n):
+        widget = _find_line_edit(plantilla, nombre)
+        if widget is not None:
+            return widget
     return None
 
 
@@ -306,14 +312,7 @@ def enfocar_campo_seleccionado(plantilla):
     for db_col, check in (getattr(plantilla, "_checks_foco", {}) or {}).items():
         if not check.isChecked():
             continue
-        widget = None
-        if hasattr(plantilla, "_widget_for_campo"):
-            try:
-                widget = plantilla._widget_for_campo(db_col)
-            except Exception:
-                pass
-        if widget is None:
-            widget = _find_line_edit(plantilla, f"line_{_sanitize_widget_col(db_col)}")
+        widget = _widget_campo(plantilla, db_col)
         if widget is not None and widget.isEnabled():
             widget.setFocus()
             widget.selectAll()
@@ -443,14 +442,7 @@ def instalar_navegacion_enter(plantilla):
     campos = []
     vistos = set()
     for db_col in mapping.values():
-        widget = None
-        if hasattr(plantilla, "_widget_for_campo"):
-            try:
-                widget = plantilla._widget_for_campo(db_col)
-            except Exception:
-                pass
-        if widget is None:
-            widget = _find_line_edit(plantilla, f"line_{_sanitize_widget_col(db_col)}")
+        widget = _widget_campo(plantilla, db_col)
         if isinstance(widget, QLineEdit) and id(widget) not in vistos:
             vistos.add(id(widget))
             campos.append(widget)

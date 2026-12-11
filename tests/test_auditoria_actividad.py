@@ -1,4 +1,5 @@
 from controller import auditoria_actividad as audit
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 
@@ -70,6 +71,44 @@ def test_detalle_dao_kwargs_y_datos_reservados(tmp_path, monkeypatch):
         "estado=Activo",
     ]
     assert [fila["registro_id"] for fila in filas] == ["5", "5"]
+
+
+def test_instrumentacion_repetida_y_nuevas_plantillas(tmp_path, monkeypatch):
+    monkeypatch.setattr(audit, "ruta_auditoria", lambda: tmp_path / "actividad.db")
+
+    class DAO:
+        def insertar(self, valor):
+            return valor
+
+    for base in ("IPS", "DPEC"):
+        dao = DAO()
+        audit.instrumentar_dao(dao, base)
+        audit.instrumentar_dao(dao, base)
+        dao.insertar(1)
+        dao.insertar(2)
+
+    filas = list(reversed(audit.consultar_eventos()))
+    assert [(fila["base"], fila["registro_id"]) for fila in filas] == [
+        ("IPS", "1"), ("IPS", "2"), ("DPEC", "1"), ("DPEC", "2")
+    ]
+
+
+def test_sesiones_concurrentes_no_pierden_eventos(tmp_path, monkeypatch):
+    monkeypatch.setattr(audit, "ruta_auditoria", lambda: tmp_path / "actividad.db")
+
+    def sesion(usuario):
+        for numero in range(12):
+            audit.registrar_evento(
+                "EDICION", usuario=usuario, base="IPS", registro_id=numero
+            )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(sesion, ("Ana", "Luis")))
+
+    filas = audit.consultar_eventos()
+    assert len(filas) == 24
+    assert {usuario: sum(f["usuario"] == usuario for f in filas)
+            for usuario in ("Ana", "Luis")} == {"Ana": 12, "Luis": 12}
 
 
 def test_auditoria_actividad_se_separa_de_estadisticas(monkeypatch):

@@ -23,7 +23,8 @@ bases_g\
 RECURSOS OPCIONALES, SOLO SI SE UTILIZAN
 ----------------------------------------
 
-pdf_email\              PDF usados por busqueda/OCR
+pdf\                    PDF usados por busqueda/OCR
+requerimientos\         Instaladores opcionales (Tesseract OCR, Access Engine)
 recursos\               MBOX y archivos de correo
 aplicaciones\           Accesos directos y ejecutables del lanzador
 backups_bases\          Destino de respaldos
@@ -53,6 +54,13 @@ RUTAS Y SEGURIDAD
 - Al editar una plantilla, el manifiesto y el .ui generado se guardan en ui\ junto
   al EXE para que los cambios persistan fuera de cualquier carpeta temporal.
 - No coloque bases, PDF ni documentos dentro de _MEI o _internal.
+- En equipos que abren el EXE mediante acceso directo de red, Tesseract OCR se
+  instala en CADA equipo que consulte PDF escaneados, no en el servidor.
+  La aplicacion ofrece el instalador al iniciar esa busqueda si falta OCR:
+  solicita confirmacion/UAC y copia el EXE instalador al equipo antes de abrirlo.
+- Access Database Engine no se instala automaticamente: la app actual usa SQLite
+  y no requiere el controlador de Access. Conserve el instalador para una funcion
+  futura que realmente lo necesite.
 
 DISTRIBUCION
 ------------

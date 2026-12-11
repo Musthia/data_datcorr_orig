@@ -23,7 +23,8 @@ bases_g\
 RECURSOS OPCIONALES, SOLO SI SE UTILIZAN
 ----------------------------------------
 
-pdf_email\              PDF usados por busqueda/OCR
+pdf\                    PDF usados por busqueda/OCR
+requerimientos\         Instaladores opcionales (Tesseract OCR, Access Engine)
 recursos\               MBOX y archivos de correo
 aplicaciones\           Accesos directos y ejecutables del lanzador
 backups_bases\          Destino de respaldos

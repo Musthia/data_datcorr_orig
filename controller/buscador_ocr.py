@@ -1,6 +1,6 @@
 # controller/buscador_ocr.py
 """
-Búsqueda de texto dentro de los PDF de la carpeta pdf_email.
+Búsqueda de texto dentro de los PDF de la carpeta pdf.
 
 Estrategia:
   1. Intenta extraer la capa de texto nativa del PDF (rápido, PyMuPDF).
@@ -9,7 +9,7 @@ Estrategia:
   3. Busca el criterio (insensible a mayúsculas) y devuelve fragmentos
      de contexto para mostrar en el visor.
 
-Caché: pdf_email/.cache_ocr.json guarda por archivo {mtime, dpi, textos}
+Caché: pdf/.cache_ocr.json guarda por archivo {mtime, dpi, textos}
 para no re-ejecutar OCR en cada búsqueda.
 """
 import json
@@ -17,6 +17,7 @@ import logging
 import os
 import sys
 import threading
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from collections import OrderedDict
 
@@ -52,8 +53,7 @@ def _import_mupdf():
         ) from e
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CARPETA_PDF = os.path.join(BASE_DIR, "pdf_email")
-ARCHIVO_CACHE = os.path.join(CARPETA_PDF, ".cache_ocr.json")
+CARPETA_PDF = os.path.join(BASE_DIR, "pdf")
 
 DPI_OCR = 150
 MIN_CHARS_TEXTO_NATIVO = 30
@@ -62,13 +62,34 @@ CACHE_VERSION = 1
 MAX_WORKERS_OCR = min(4, (os.cpu_count() or 4))
 
 
+def ruta_carpeta_pdf() -> str:
+    """Ruta usada tanto por la carga como por la búsqueda OCR."""
+    return (os.path.join(os.path.dirname(sys.executable), "pdf")
+            if getattr(sys, 'frozen', False) else CARPETA_PDF)
+
+
+def preparar_carpeta_pdf() -> str:
+    """Conserva los PDF de instalaciones anteriores al cambiar de nombre."""
+    carpeta = Path(ruta_carpeta_pdf())
+    anterior = carpeta.with_name("pdf_email")
+    if not carpeta.exists() and anterior.is_dir():
+        try:
+            anterior.rename(carpeta)
+        except FileExistsError:
+            # Otra sesión pudo migrarla al mismo tiempo.
+            pass
+    return str(carpeta)
+
+
+ARCHIVO_CACHE = os.path.join(ruta_carpeta_pdf(), ".cache_ocr.json")
+
+
 def obtener_carpeta_pdf() -> str:
-    """Devuelve pdf_email sin crear recursos externos automáticamente."""
-    carpeta = (os.path.join(os.path.dirname(sys.executable), "pdf_email")
-               if getattr(sys, 'frozen', False) else CARPETA_PDF)
+    """Devuelve pdf sin crear recursos externos automáticamente."""
+    carpeta = preparar_carpeta_pdf()
     if not os.path.isdir(carpeta):
         raise FileNotFoundError(
-            f"Recurso faltante: no existe la carpeta externa pdf_email ({carpeta})."
+            f"Recurso faltante: no existe la carpeta externa pdf ({carpeta})."
         )
     return carpeta
 
@@ -406,7 +427,7 @@ def buscar_texto_en_pdfs(texto_busqueda: str, carpeta: str | None = None,
                          usar_cache: bool = True, debe_cancelar=None,
                          info: dict | None = None):
     """
-    Busca texto_busqueda dentro de todos los PDF de pdf_email.
+    Busca texto_busqueda dentro de todos los PDF de pdf.
 
     Devuelve lista de dicts:
       {archivo, ruta, pagina (1-index), fragmento, uso_ocr}
